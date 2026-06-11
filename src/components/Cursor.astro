@@ -41,6 +41,8 @@
       body.classList.remove("custom-cursor-disabled");
     }
 
+    let isVisible = false;
+
     const toggleBtn = document.getElementById("cursor-toggle");
 
     if (toggleBtn) {
@@ -80,8 +82,6 @@
       cursorDot &&
       cursorFollower
     ) {
-      let isVisible = false;
-
       const mousemoveHandler = (e: MouseEvent) => {
         if (!isVisible) {
           gsap.set([cursorDot, cursorFollower], {
@@ -95,18 +95,15 @@
           return;
         }
 
-        gsap.to(cursorDot, {
+        gsap.set(cursorDot, {
           x: e.clientX,
           y: e.clientY,
-          duration: 0.1,
-          ease: "none",
-          overwrite: "auto",
         });
 
         gsap.to(cursorFollower, {
           x: e.clientX,
           y: e.clientY,
-          duration: 0.5,
+          duration: 0.25,
           ease: "power2.out",
           overwrite: "auto",
         });
@@ -164,7 +161,9 @@
     left: 0;
     border-radius: 50%;
     pointer-events: none;
-    z-index: 9999;
+    /* Above the preloader (10000) so the custom cursor stays visible
+       during the initial reveal animation */
+    z-index: 10001;
     opacity: 0;
     transform: translate(-50%, -50%);
     will-change: transform;
@@ -201,7 +200,7 @@
     height: 8px;
     background-color: var(--color-text);
     mix-blend-mode: normal; /* "difference" can be unpredictable on complex light backgrounds */
-    z-index: 10000;
+    z-index: 10002;
   }
 
   .cursor-follower {

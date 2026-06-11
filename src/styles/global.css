@@ -93,7 +93,25 @@ body {
    crossfade into a blank page. GSAP handles hiding on subsequent loads. */
 :root.js:not(.js-loaded) .fade-up {
     opacity: 0;
-    transform: translateY(50px);
+    transform: translateY(40px);
+}
+
+/* Keyboard focus — visible, on-brand, never on mouse click */
+:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+    border-radius: 2px;
+}
+
+/* Press feedback for pill buttons and interactive chips */
+.view-all-link:active,
+.footer-link:active,
+.submit-btn:active,
+.home-btn:active,
+.cursor-toggle:active,
+.theme-toggle:active {
+    transform: scale(0.96);
+    transition-duration: 0.1s;
 }
 
 a {
@@ -195,4 +213,16 @@ a {
 
 .hover-glow:hover {
     box-shadow: 0 0 20px var(--color-brand-gold);
+}
+
+/* Respect reduced motion for pure-CSS animations (GSAP guards itself in JS) */
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
 }

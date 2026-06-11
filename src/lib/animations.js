@@ -4,6 +4,15 @@ import Lenis from 'lenis';
 
 gsap.registerPlugin(ScrollTrigger);
 
+// Unified motion system — all scroll entrances share these values so the
+// whole site moves with one voice. Mirrors --duration-* / --ease-* in CSS.
+export const MOTION = {
+    ease: 'power3.out',
+    duration: 0.8,
+    stagger: 0.08,
+    distance: 40,
+};
+
 let lenis = null;
 let globalResizeObserver = null;
 let hasInitialized = false;
@@ -78,7 +87,7 @@ function initFadeUpAnimations(isFirstLoad) {
             }
         }
 
-        gsap.set(element, { y: 50, opacity: 0 });
+        gsap.set(element, { y: MOTION.distance, opacity: 0 });
 
         ScrollTrigger.create({
             trigger: element,
@@ -87,8 +96,8 @@ function initFadeUpAnimations(isFirstLoad) {
                 gsap.to(element, {
                     y: 0,
                     opacity: 1,
-                    duration: 1,
-                    ease: 'power3.out',
+                    duration: MOTION.duration,
+                    ease: MOTION.ease,
                     onComplete: () => {
                         // Clear transform so CSS hover effects can work
                         if (getComputedStyle(element).transition !== 'all 0s ease 0s') {
@@ -110,7 +119,7 @@ function initServicesAnimation() {
 
     const items = servicesList.querySelectorAll('.service-item');
 
-    gsap.set(items, { y: 50, opacity: 0 });
+    gsap.set(items, { y: MOTION.distance, opacity: 0 });
 
     ScrollTrigger.create({
         trigger: servicesList,
@@ -119,9 +128,9 @@ function initServicesAnimation() {
             gsap.to(items, {
                 y: 0,
                 opacity: 1,
-                duration: 0.8,
-                stagger: 0.1,
-                ease: 'power3.out',
+                duration: MOTION.duration,
+                stagger: MOTION.stagger,
+                ease: MOTION.ease,
                 onComplete: () => {
                     gsap.set(items, { clearProps: "transform" });
                 }
@@ -173,13 +182,15 @@ function initMagneticLinks() {
 }
 
 function initProjectCardsAnimation() {
+    if (prefersReducedMotion()) return;
+
     const projectsGrid = document.querySelector('.projects-grid');
     if (!projectsGrid) return;
 
     const cards = projectsGrid.querySelectorAll('.project-card');
 
     cards.forEach((card, i) => {
-        gsap.set(card, { y: 50, opacity: 0 });
+        gsap.set(card, { y: MOTION.distance, opacity: 0 });
 
         ScrollTrigger.create({
             trigger: card,
@@ -188,12 +199,42 @@ function initProjectCardsAnimation() {
                 gsap.to(card, {
                     y: 0,
                     opacity: 1,
-                    duration: 0.8,
-                    ease: 'power3.out',
-                    delay: (i % 2) * 0.1,
+                    duration: MOTION.duration,
+                    ease: MOTION.ease,
+                    delay: (i % 2) * MOTION.stagger,
                     onComplete: () => {
                         gsap.set(card, { clearProps: "transform" });
                     }
+                });
+            },
+            once: true,
+        });
+    });
+}
+
+function initStatCounters() {
+    if (prefersReducedMotion()) return;
+
+    document.querySelectorAll('.stat-number').forEach(el => {
+        // Parse values like "3+", "20+", "100%" — animate the number, keep the suffix
+        const match = el.textContent.trim().match(/^(\d+)(.*)$/);
+        if (!match) return;
+
+        const target = parseInt(match[1], 10);
+        const suffix = match[2];
+        const counter = { value: 0 };
+
+        ScrollTrigger.create({
+            trigger: el,
+            start: 'top 90%',
+            onEnter: () => {
+                gsap.to(counter, {
+                    value: target,
+                    duration: 1.2,
+                    ease: 'power2.out',
+                    onUpdate: () => {
+                        el.textContent = Math.round(counter.value) + suffix;
+                    },
                 });
             },
             once: true,
@@ -236,6 +277,7 @@ export function initAnimations() {
     initServicesAnimation();
     initMagneticLinks();
     initProjectCardsAnimation();
+    initStatCounters();
     setupAnchorLinks();
 
     ScrollTrigger.refresh();

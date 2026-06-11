@@ -128,6 +128,20 @@
     width: 18px;
     height: 18px;
     display: none;
+    /* Re-runs whenever the icon flips from display:none to block */
+    animation: icon-in var(--duration-fast) var(--ease-out-quart);
+  }
+
+  @keyframes icon-in {
+    from {
+      transform: rotate(-60deg) scale(0.6);
+      opacity: 0;
+    }
+
+    to {
+      transform: rotate(0deg) scale(1);
+      opacity: 1;
+    }
   }
 
   .theme-toggle[data-theme="system"] .icon-system,

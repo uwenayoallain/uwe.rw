@@ -47,7 +47,6 @@ Barrel-exported from `src/lib/utils/index.ts`:
 - `math.ts` — clamp, lerp, map range
 - `animation.ts` — RAF loop manager, Lenis factory, GSAP timeline helpers, `animateIn`, `scrubValue`, lazy-loaded `scrollTo`
 - `dom.ts` — event listener cleanup helpers (`on`, `onResize`, `onIntersect`), scroll lock, CSS var setter, media query checks
-- `three.ts` — Three.js helpers
 
 ### Layout
 

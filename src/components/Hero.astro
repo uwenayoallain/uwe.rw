@@ -578,6 +578,13 @@ import profileLight from "../assets/uwe-light.png";
     height: 16px;
   }
 
+  /* The custom cursor only exists for fine pointers — hide the toggle on touch */
+  @media (pointer: coarse) {
+    .cursor-toggle {
+      display: none;
+    }
+  }
+
   @keyframes float {
     0%,
     100% {

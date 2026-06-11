@@ -69,39 +69,6 @@ const services = [
     </div>
 </section>
 
-<script>
-    import gsap from "gsap";
-
-    function initServices() {
-        const items = document.querySelectorAll(".service-item");
-
-        items.forEach((item) => {
-            const icon = item.querySelector(".service-icon");
-            if (!icon) return;
-
-            item.addEventListener("mouseenter", () => {
-                gsap.to(icon, {
-                    x: 0,
-                    opacity: 1,
-                    duration: 0.3,
-                    ease: "power2.out",
-                });
-            });
-
-            item.addEventListener("mouseleave", () => {
-                gsap.to(icon, {
-                    x: -10,
-                    opacity: 0,
-                    duration: 0.2,
-                    ease: "power2.in",
-                });
-            });
-        });
-    }
-
-    document.addEventListener("astro:page-load", initServices);
-</script>
-
 <style>
     .services {
         padding: var(--space-2xl) 0;
@@ -151,12 +118,22 @@ const services = [
         font-size: var(--text-sm);
         color: var(--color-text-muted);
         padding-left: var(--space-sm);
+        transition: color var(--duration-fast) var(--ease-out-quart);
+    }
+
+    .service-item:hover .service-id {
+        color: var(--color-accent);
     }
 
     .service-title {
         font-size: var(--text-2xl);
         font-weight: 500;
         margin-bottom: var(--space-xs);
+        transition: transform var(--duration-base) var(--ease-out-expo);
+    }
+
+    .service-item:hover .service-title {
+        transform: translateX(var(--space-xs));
     }
 
     .service-description {
@@ -171,7 +148,9 @@ const services = [
         padding-right: var(--space-sm);
         opacity: 0;
         transform: translateX(-10px);
-        transition: all 0.3s ease;
+        transition:
+            opacity var(--duration-fast) var(--ease-out-quart),
+            transform var(--duration-fast) var(--ease-out-quart);
     }
 
     .service-item:hover .service-icon {

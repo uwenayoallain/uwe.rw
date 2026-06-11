@@ -112,7 +112,14 @@ const posts = (await getCollection("posts")).sort(
             gsap.set(previewContainer, { x: e.clientX, y: e.clientY });
             positionReady = true;
           }
-          const isDark = document.documentElement.classList.contains("dark");
+          // Dark is the default theme (no class on :root) — only treat as
+          // light when .light is set or the system prefers it un-overridden
+          const root = document.documentElement;
+          const isLight =
+            root.classList.contains("light") ||
+            (!root.classList.contains("dark") &&
+              window.matchMedia("(prefers-color-scheme: light)").matches);
+          const isDark = !isLight;
           const lightImage = link.getAttribute("data-image");
           const darkImage = link.getAttribute("data-image-dark");
           const imageUrl = isDark ? darkImage || lightImage : lightImage;
@@ -195,7 +202,6 @@ const posts = (await getCollection("posts")).sort(
     background: var(--color-surface-hover);
     padding-left: var(--space-md);
     padding-right: var(--space-md);
-    transform: scale(1.02);
   }
 
   .index {

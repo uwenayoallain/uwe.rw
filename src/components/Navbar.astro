@@ -81,7 +81,26 @@ import ThemeToggle from "./ThemeToggle.astro";
         navLinks.classList.toggle("active");
         (newMenuToggle as HTMLElement).classList.toggle("active");
       });
+
+      // Close the mobile menu when a link is chosen
+      navLinks.querySelectorAll("a").forEach((link) => {
+        link.addEventListener("click", () => {
+          navLinks.classList.remove("active");
+          (newMenuToggle as HTMLElement).classList.remove("active");
+        });
+      });
     }
+
+    // Mark the current page in the nav
+    const currentPath = window.location.pathname;
+    document.querySelectorAll(".nav-link").forEach((link) => {
+      const href = link.getAttribute("href");
+      if (href && href !== "/" && currentPath.startsWith(href)) {
+        link.setAttribute("aria-current", "page");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    });
   }
 
   document.addEventListener("astro:page-load", initNavbar);
@@ -196,6 +215,15 @@ import ThemeToggle from "./ThemeToggle.astro";
   .nav-link:hover::after {
     transform: scaleX(1);
     transform-origin: left;
+  }
+
+  .nav-link[aria-current="page"] {
+    opacity: 1;
+  }
+
+  .nav-link[aria-current="page"]::after {
+    transform: scaleX(1);
+    background-color: var(--color-accent);
   }
 
   .nav-right-mobile {

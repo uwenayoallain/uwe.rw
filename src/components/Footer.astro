@@ -184,6 +184,9 @@ const currentYear = new Date().getFullYear();
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const formData = new FormData(form);
+        const submitBtn = form.querySelector(".submit-btn") as HTMLButtonElement;
+        submitBtn.disabled = true;
+        submitBtn.classList.add("sending");
 
         try {
           const response = await fetch(form.action, {
@@ -205,6 +208,9 @@ const currentYear = new Date().getFullYear();
           setTimeout(() => {
             errorMessage.classList.add("hidden");
           }, 5000);
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.classList.remove("sending");
         }
       });
     }
@@ -292,7 +298,7 @@ const currentYear = new Date().getFullYear();
 
   .form-input:focus {
     outline: none;
-    border-bottom-color: var(--color-text);
+    border-bottom-color: var(--color-accent);
     padding-left: var(--space-sm);
     background: rgba(255, 255, 255, 0.02);
   }
@@ -327,6 +333,46 @@ const currentYear = new Date().getFullYear();
     transform: translateY(-2px);
     background: transparent;
     color: var(--color-text);
+  }
+
+  .submit-btn:hover .arrow {
+    transform: translate(2px, -2px);
+  }
+
+  .submit-btn .arrow {
+    display: inline-block;
+    transition: transform var(--duration-fast) var(--ease-out-quart);
+  }
+
+  .submit-btn.sending {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  .submit-btn.sending .arrow {
+    animation: arrow-fly 0.8s var(--ease-out-quart) infinite;
+  }
+
+  @keyframes arrow-fly {
+    0% {
+      transform: translate(0, 0);
+      opacity: 1;
+    }
+
+    50% {
+      transform: translate(8px, -8px);
+      opacity: 0;
+    }
+
+    51% {
+      transform: translate(-8px, 8px);
+      opacity: 0;
+    }
+
+    100% {
+      transform: translate(0, 0);
+      opacity: 1;
+    }
   }
 
   .success-message {
@@ -431,6 +477,15 @@ const currentYear = new Date().getFullYear();
     color: var(--color-bg);
     border-color: var(--color-text);
     transform: translateY(-2px);
+  }
+
+  .footer-link .arrow {
+    display: inline-block;
+    transition: transform var(--duration-fast) var(--ease-out-quart);
+  }
+
+  .footer-link:hover .arrow {
+    transform: translate(2px, -2px);
   }
 
   .footer-right {

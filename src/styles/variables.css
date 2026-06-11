@@ -42,8 +42,12 @@
     --radius-md: 16px;
     --radius-lg: 24px;
 
-    /* Animation */
+    /* Animation — unified motion system */
     --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+    --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+    --duration-fast: 0.3s;
+    --duration-base: 0.5s;
+    --duration-slow: 0.8s;
 }
 
 @media (prefers-color-scheme: light) {
