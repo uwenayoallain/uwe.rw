@@ -16,9 +16,6 @@
 
 <script>
     import gsap from "gsap";
-    import { ScrollTrigger } from "gsap/ScrollTrigger";
-
-    gsap.registerPlugin(ScrollTrigger);
 
     async function initPreloader() {
         const preloader = document.getElementById("preloader");
@@ -30,9 +27,7 @@
         }
 
         sessionStorage.setItem("preloaderShown", "true");
-        document.body.style.overflow = "hidden";
 
-        // Wait for fonts to load before starting animation
         await document.fonts.ready;
 
         const words = preloader.querySelectorAll(".word");
@@ -46,10 +41,6 @@
         const tl = gsap.timeline({
             onComplete: () => {
                 preloader.style.display = "none";
-                document.body.style.overflow = "";
-                // Recalculate all ScrollTrigger positions now that overflow:hidden
-                // is removed and the page can scroll at its full height
-                ScrollTrigger.refresh();
             },
         });
 

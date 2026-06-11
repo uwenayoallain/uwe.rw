@@ -60,16 +60,16 @@ const { title, description = "UWENAYO Alain Pacifique - Software Developer" } =
     <div class='noise-overlay'></div>
     <GridBackground />
     <Navbar />
-    <Preloader />
-    <Cursor />
-    <slot />
-    <Footer />
     <script>
       import { initAnimations, cleanupAnimations } from "../lib/animations.js";
 
       document.addEventListener("astro:before-swap", cleanupAnimations);
       document.addEventListener("astro:page-load", initAnimations);
     </script>
+    <Preloader />
+    <Cursor />
+    <slot />
+    <Footer />
   </body>
 </html>
 
