@@ -98,11 +98,33 @@ const services = [
         display: grid;
         grid-template-columns: 1fr 3fr 1fr;
         align-items: flex-start;
-        padding: var(--space-lg) 0;
+        padding: var(--space-lg) var(--space-md);
         border-top: 1px solid var(--color-border);
-        transition: background-color 0.3s ease;
+        transition: background-color 0.3s ease, border-color 0.4s ease;
         text-decoration: none;
         color: inherit;
+        border-radius: var(--radius-sm);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .service-item::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: radial-gradient(350px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), rgba(244, 214, 25, 0.04), transparent 80%);
+        opacity: 0;
+        transition: opacity 0.4s ease;
+        pointer-events: none;
+        z-index: 5;
+        border-radius: var(--radius-sm);
+    }
+
+    .service-item:hover::before {
+        opacity: 1;
     }
 
     .service-item:last-child {
@@ -117,7 +139,7 @@ const services = [
         font-family: var(--font-mono);
         font-size: var(--text-sm);
         color: var(--color-text-muted);
-        padding-left: var(--space-sm);
+        padding-left: 0;
         transition: color var(--duration-fast) var(--ease-out-quart);
     }
 
@@ -145,7 +167,7 @@ const services = [
     .service-icon {
         display: flex;
         justify-content: flex-end;
-        padding-right: var(--space-sm);
+        padding-right: 0;
         opacity: 0;
         transform: translateX(-10px);
         transition:
@@ -162,7 +184,7 @@ const services = [
         .service-item {
             grid-template-columns: auto 1fr;
             gap: var(--space-md);
-            padding: var(--space-md) 0;
+            padding: var(--space-md) var(--space-sm);
         }
 
         .service-id {
@@ -184,3 +206,45 @@ const services = [
         }
     }
 </style>
+
+<script>
+    let cleanupFns: (() => void)[] = [];
+
+    function cleanupSpotlights() {
+        cleanupFns.forEach((fn) => fn());
+        cleanupFns = [];
+    }
+
+    function initSpotlights() {
+        cleanupSpotlights();
+        const items = document.querySelectorAll(".service-item");
+        items.forEach((item) => {
+            const handleMouseMove = (e: MouseEvent) => {
+                const rect = item.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                (item as HTMLElement).style.setProperty("--mouse-x", `${x}px`);
+                (item as HTMLElement).style.setProperty("--mouse-y", `${y}px`);
+            };
+            item.addEventListener("mousemove", handleMouseMove as EventListener, {
+                passive: true,
+            });
+            cleanupFns.push(() =>
+                item.removeEventListener("mousemove", handleMouseMove as EventListener),
+            );
+        });
+    }
+
+    let lastBody: HTMLElement | null = null;
+    function initOnce() {
+        if (document.body === lastBody) return;
+        lastBody = document.body;
+        initSpotlights();
+    }
+
+    document.addEventListener("astro:page-load", initOnce);
+    document.addEventListener("astro:before-swap", cleanupSpotlights);
+    if (document.readyState !== "loading") {
+        initOnce();
+    }
+</script>

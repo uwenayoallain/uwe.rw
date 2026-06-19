@@ -86,14 +86,31 @@ const posts = (await getCollection("posts")).sort(
         opacity: 0,
       });
 
+      const getClampedCoords = (clientX: number, clientY: number) => {
+        const margin = 20;
+        const halfWidth = previewContainer.offsetWidth / 2;
+        const halfHeight = previewContainer.offsetHeight / 2;
+
+        const x = Math.max(
+          halfWidth + margin,
+          Math.min(clientX, window.innerWidth - halfWidth - margin)
+        );
+        const y = Math.max(
+          halfHeight + margin,
+          Math.min(clientY, window.innerHeight - halfHeight - margin)
+        );
+        return { x, y };
+      };
+
       const mousemoveHandler = (e: MouseEvent) => {
+        const { x, y } = getClampedCoords(e.clientX, e.clientY);
         if (!positionReady) {
-          gsap.set(previewContainer, { x: e.clientX, y: e.clientY });
+          gsap.set(previewContainer, { x, y });
           positionReady = true;
         }
         gsap.to(previewContainer, {
-          x: e.clientX,
-          y: e.clientY,
+          x,
+          y,
           duration: 0.8,
           ease: "power3.out",
           overwrite: "auto",
@@ -109,7 +126,8 @@ const posts = (await getCollection("posts")).sort(
         const enterHandler = (e: MouseEvent) => {
           // Set position immediately if mousemove hasn't fired yet
           if (!positionReady) {
-            gsap.set(previewContainer, { x: e.clientX, y: e.clientY });
+            const { x, y } = getClampedCoords(e.clientX, e.clientY);
+            gsap.set(previewContainer, { x, y });
             positionReady = true;
           }
           // Dark is the default theme (no class on :root) — only treat as
@@ -153,8 +171,18 @@ const posts = (await getCollection("posts")).sort(
     }
   }
 
-  document.addEventListener("astro:page-load", initBlogs);
+  let lastBody: HTMLElement | null = null;
+  function initBlogsOnce() {
+    if (document.body === lastBody) return;
+    lastBody = document.body;
+    initBlogs();
+  }
+
+  document.addEventListener("astro:page-load", initBlogsOnce);
   document.addEventListener("astro:before-swap", cleanupBlogs);
+  if (document.readyState !== "loading") {
+    initBlogsOnce();
+  }
 </script>
 
 <style>
@@ -231,6 +259,13 @@ const posts = (await getCollection("posts")).sort(
     overflow: hidden;
     border-radius: var(--radius-sm);
     will-change: transform;
+  }
+
+  @media (max-width: 440px) {
+    .blog-preview-image {
+      width: calc(100vw - 40px);
+      height: calc((100vw - 40px) * 0.625);
+    }
   }
 
   .preview-inner {

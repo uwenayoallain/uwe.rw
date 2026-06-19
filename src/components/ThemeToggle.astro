@@ -99,7 +99,17 @@
     });
   }
 
-  document.addEventListener("astro:page-load", initThemeToggle);
+  let lastBody: HTMLElement | null = null;
+  function initThemeToggleOnce() {
+    if (document.body === lastBody) return;
+    lastBody = document.body;
+    initThemeToggle();
+  }
+
+  document.addEventListener("astro:page-load", initThemeToggleOnce);
+  if (document.readyState !== "loading") {
+    initThemeToggleOnce();
+  }
 </script>
 
 <style>

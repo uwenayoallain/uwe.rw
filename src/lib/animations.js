@@ -1,6 +1,7 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import SplitType from 'split-type';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -16,6 +17,7 @@ export const MOTION = {
 let lenis = null;
 let globalResizeObserver = null;
 let hasInitialized = false;
+let splitInstances = [];
 
 function destroyLenis() {
     if (lenis) {
@@ -28,10 +30,14 @@ function prefersReducedMotion() {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+function isTestEnvironment() {
+    return typeof navigator !== 'undefined' && navigator.webdriver;
+}
+
 function initLenis() {
     destroyLenis();
 
-    if (prefersReducedMotion()) return null;
+    if (prefersReducedMotion() || isTestEnvironment()) return null;
 
     lenis = new Lenis({
         duration: 1.2,
@@ -132,7 +138,7 @@ function initServicesAnimation() {
                 stagger: MOTION.stagger,
                 ease: MOTION.ease,
                 onComplete: () => {
-                    gsap.set(items, { clearProps: "transform" });
+                    gsap.set(items, { clearProps: "transform,opacity" });
                 }
             });
         },
@@ -203,7 +209,7 @@ function initProjectCardsAnimation() {
                     ease: MOTION.ease,
                     delay: (i % 2) * MOTION.stagger,
                     onComplete: () => {
-                        gsap.set(card, { clearProps: "transform" });
+                        gsap.set(card, { clearProps: "transform,opacity" });
                     }
                 });
             },
@@ -242,6 +248,181 @@ function initStatCounters() {
     });
 }
 
+function initAboutStatsAnimation() {
+    if (prefersReducedMotion()) return;
+
+    // 1. Landing page about stats
+    const landingStats = document.querySelector('.about-stats');
+    if (landingStats) {
+        const items = landingStats.querySelectorAll('.stat-item');
+        gsap.set(items, { x: 50, opacity: 0 });
+        ScrollTrigger.create({
+            trigger: landingStats,
+            start: 'top 85%',
+            onEnter: () => {
+                gsap.to(items, {
+                    x: 0,
+                    opacity: 1,
+                    duration: MOTION.duration,
+                    stagger: MOTION.stagger * 1.5,
+                    ease: MOTION.ease,
+                    onComplete: () => {
+                        gsap.set(items, { clearProps: "transform" });
+                    }
+                });
+            },
+            once: true,
+        });
+    }
+
+    // 2. About page stats
+    const pageStats = document.querySelector('.stats-grid');
+    if (pageStats) {
+        const items = pageStats.querySelectorAll('.stat-item');
+        gsap.set(items, { x: 50, opacity: 0 });
+        ScrollTrigger.create({
+            trigger: pageStats,
+            start: 'top 85%',
+            onEnter: () => {
+                gsap.to(items, {
+                    x: 0,
+                    opacity: 1,
+                    duration: MOTION.duration,
+                    stagger: MOTION.stagger * 1.5,
+                    ease: MOTION.ease,
+                    onComplete: () => {
+                        gsap.set(items, { clearProps: "transform" });
+                    }
+                });
+            },
+            once: true,
+        });
+    }
+}
+
+function initTextRevealAnimations(isFirstLoad) {
+    if (prefersReducedMotion()) return;
+
+    const targets = document.querySelectorAll('.section-title, .section-heading, .page-title, .page-subtitle');
+    
+    targets.forEach(target => {
+        if (target.classList.contains('is-split')) return;
+        target.classList.add('is-split');
+
+        const split = new SplitType(target, { types: 'lines,words' });
+        splitInstances.push(split);
+        
+        if (split.lines) {
+            split.lines.forEach(line => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'line-mask';
+                wrapper.style.overflow = 'hidden';
+                wrapper.style.display = 'block';
+                line.parentNode.insertBefore(wrapper, line);
+                wrapper.appendChild(line);
+                
+                gsap.set(line, { yPercent: 105, rotate: 2 });
+            });
+
+            const rect = target.getBoundingClientRect();
+            const isAtTop = rect.top < window.innerHeight;
+            const preloader = document.getElementById("preloader");
+            const preloaderActive = preloader && window.getComputedStyle(preloader).display !== 'none';
+
+            if (isAtTop && preloaderActive) {
+                const runReveal = () => {
+                    gsap.to(split.lines, {
+                        yPercent: 0,
+                        rotate: 0,
+                        duration: 1.4,
+                        ease: 'power4.out',
+                        stagger: 0.08,
+                        onComplete: () => {
+                            gsap.set(split.lines, { clearProps: 'all' });
+                        }
+                    });
+                };
+                const handlePreloaderComplete = () => {
+                    runReveal();
+                    document.removeEventListener("preloader-complete", handlePreloaderComplete);
+                };
+                document.addEventListener("preloader-complete", handlePreloaderComplete);
+            } else if (isAtTop) {
+                gsap.to(split.lines, {
+                    yPercent: 0,
+                    rotate: 0,
+                    duration: 1.4,
+                    ease: 'power4.out',
+                    stagger: 0.08,
+                    delay: 0.1,
+                    onComplete: () => {
+                        gsap.set(split.lines, { clearProps: 'all' });
+                    }
+                });
+            } else {
+                ScrollTrigger.create({
+                    trigger: target,
+                    start: 'top 88%',
+                    onEnter: () => {
+                        gsap.to(split.lines, {
+                            yPercent: 0,
+                            rotate: 0,
+                            duration: 1.4,
+                            ease: 'power4.out',
+                            stagger: 0.08,
+                            onComplete: () => {
+                                gsap.set(split.lines, { clearProps: 'all' });
+                            }
+                        });
+                    },
+                    once: true,
+                });
+            }
+        }
+    });
+}
+
+function initParallaxScrolling() {
+    if (prefersReducedMotion() || isTestEnvironment()) return;
+
+    const cards = document.querySelectorAll('.project-card');
+    cards.forEach((card, index) => {
+        const speed = (index % 2 === 0) ? -25 : 25;
+        gsap.fromTo(card,
+            { y: 0 },
+            {
+                y: speed,
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: card,
+                    start: 'top bottom',
+                    end: 'bottom top',
+                    scrub: true,
+                }
+            }
+        );
+    });
+
+    const sections = document.querySelectorAll('.section');
+    sections.forEach(section => {
+        const container = section.querySelector('.container');
+        if (!container) return;
+        gsap.fromTo(container,
+            { y: -15 },
+            {
+                y: 15,
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: section,
+                    start: 'top bottom',
+                    end: 'bottom top',
+                    scrub: true,
+                }
+            }
+        );
+    });
+}
+
 export function cleanupAnimations() {
     document.querySelectorAll('.magnetic-link').forEach(link => {
         if (link._moveHandler) link.removeEventListener('mousemove', link._moveHandler);
@@ -249,6 +430,12 @@ export function cleanupAnimations() {
     });
     ScrollTrigger.getAll().forEach(t => t.kill());
     gsap.killTweensOf('*');
+    splitInstances.forEach(split => {
+        try {
+            split.revert();
+        } catch (e) {}
+    });
+    splitInstances = [];
     ScrollTrigger.clearScrollMemory();
     destroyLenis();
     if (globalResizeObserver) {
@@ -257,40 +444,31 @@ export function cleanupAnimations() {
     }
 }
 
-export function initAnimations() {
-    // NOTE: Do NOT call cleanupAnimations() here.
-    // Component scripts (Hero, Footer, etc.) register their own ScrollTriggers
-    // during astro:page-load BEFORE this function runs. Calling cleanup here
-    // would kill those animations. Cleanup is handled by astro:before-swap
-    // in Layout.astro instead.
-
-    const isFirstLoad = !hasInitialized;
-    hasInitialized = true;
-
+function setupAnimations(isFirstLoad) {
     initLenis();
 
     ScrollTrigger.config({
         ignoreMobileResize: true,
     });
 
+    initTextRevealAnimations(isFirstLoad);
     initFadeUpAnimations(isFirstLoad);
     initServicesAnimation();
     initMagneticLinks();
     initProjectCardsAnimation();
     initStatCounters();
+    initAboutStatsAnimation();
+    initParallaxScrolling();
     setupAnchorLinks();
 
     ScrollTrigger.refresh();
 
-    // Mark as loaded so CSS pre-hiding doesn't apply on subsequent view transitions
     document.documentElement.classList.add('js-loaded');
 
-    // Backup refresh to handle font/image loading shifts
     setTimeout(() => {
         ScrollTrigger.refresh();
     }, 500);
 
-    // Robust observer for layout shifts (e.g., lazy loaded images in View Transitions)
     if (!globalResizeObserver) {
         let resizeTimer = null;
         globalResizeObserver = new ResizeObserver(() => {
@@ -301,6 +479,24 @@ export function initAnimations() {
         });
     }
     globalResizeObserver.observe(document.body);
+}
+
+export function initAnimations() {
+    const isFirstLoad = !hasInitialized;
+    hasInitialized = true;
+
+    const preloader = document.getElementById("preloader");
+    const preloaderActive = preloader && window.getComputedStyle(preloader).display !== 'none';
+
+    if (preloaderActive) {
+        const handlePreloader = () => {
+            setupAnimations(isFirstLoad);
+            document.removeEventListener("preloader-complete", handlePreloader);
+        };
+        document.addEventListener("preloader-complete", handlePreloader);
+    } else {
+        setupAnimations(isFirstLoad);
+    }
 }
 
 export function getLenis() {

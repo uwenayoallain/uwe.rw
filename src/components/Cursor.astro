@@ -149,8 +149,18 @@
     }
   }
 
-  document.addEventListener("astro:page-load", initCursor);
+  let lastBody: HTMLElement | null = null;
+  function initCursorOnce() {
+    if (document.body === lastBody) return;
+    lastBody = document.body;
+    initCursor();
+  }
+
+  document.addEventListener("astro:page-load", initCursorOnce);
   document.addEventListener("astro:before-swap", cleanupCursor);
+  if (document.readyState !== "loading") {
+    initCursorOnce();
+  }
 </script>
 
 <style>

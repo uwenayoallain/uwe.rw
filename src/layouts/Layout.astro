@@ -63,8 +63,18 @@ const { title, description = "UWENAYO Alain Pacifique - Software Developer" } =
     <script>
       import { initAnimations, cleanupAnimations } from "../lib/animations.js";
 
+      let lastBody: HTMLElement | null = null;
+      function initAnimationsOnce() {
+        if (document.body === lastBody) return;
+        lastBody = document.body;
+        initAnimations();
+      }
+
       document.addEventListener("astro:before-swap", cleanupAnimations);
-      document.addEventListener("astro:page-load", initAnimations);
+      document.addEventListener("astro:page-load", initAnimationsOnce);
+      if (document.readyState !== "loading") {
+        initAnimationsOnce();
+      }
     </script>
     <Preloader />
     <Cursor />

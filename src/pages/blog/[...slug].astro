@@ -132,7 +132,17 @@ const { Content } = await render(post);
     });
   }
 
-  document.addEventListener("astro:page-load", initBlogPost);
+  let lastBody: HTMLElement | null = null;
+  function initBlogPostOnce() {
+    if (document.body === lastBody) return;
+    lastBody = document.body;
+    initBlogPost();
+  }
+
+  document.addEventListener("astro:page-load", initBlogPostOnce);
+  if (document.readyState !== "loading") {
+    initBlogPostOnce();
+  }
 </script>
 
 <style>

@@ -32,30 +32,36 @@ const currentYear = new Date().getFullYear();
               <input
                 type='text'
                 name='name'
-                placeholder='Name'
+                id='name'
+                placeholder=' '
                 aria-label='Name'
                 required
                 class='form-input'
               />
+              <label for='name' class='form-label'>Name</label>
             </div>
             <div class='form-group'>
               <input
                 type='email'
                 name='email'
-                placeholder='Email'
+                id='email'
+                placeholder=' '
                 aria-label='Email'
                 required
                 class='form-input'
               />
+              <label for='email' class='form-label'>Email</label>
             </div>
             <div class='form-group'>
               <textarea
                 name='message'
-                placeholder='Message'
+                id='message'
+                placeholder=' '
                 aria-label='Message'
                 rows='3'
                 required
                 class='form-input'></textarea>
+              <label for='message' class='form-label'>Message</label>
             </div>
             <button type='submit' class='submit-btn magnetic-link'>
               Send Message <span class='arrow'>&nearr;</span>
@@ -135,23 +141,30 @@ const currentYear = new Date().getFullYear();
     ) as HTMLElement;
 
     if (ctaText) {
-      const gold = "var(--color-brand-gold)";
-      const blue = "var(--color-brand-navy)";
-      const colors = [gold, blue];
-
-      let currentIndex = Math.floor(Math.random() * colors.length);
-      ctaText.style.setProperty("--hover-color", colors[currentIndex]);
-
-      ctaText.addEventListener("mouseenter", () => {
-        ctaText.style.setProperty("--hover-color", colors[currentIndex]);
-      });
-
-      ctaText.addEventListener("mouseleave", () => {
-        currentIndex = (currentIndex + 1) % colors.length;
-      });
-
       // SplitText Animation for large CTA
-      splitCta = new SplitType(ctaText, { types: "lines,words" });
+      splitCta = new SplitType(ctaText, { types: "lines,words,chars" });
+
+      if (splitCta.chars) {
+        const gold = "var(--color-brand-gold)";
+        const navy = "var(--color-brand-navy)";
+
+        splitCta.chars.forEach((char) => {
+          char.style.transition = "color 0.4s var(--ease-out-expo)";
+          let colorIndex = 0;
+
+          char.addEventListener("mouseenter", () => {
+            const colors = [gold, navy];
+            char.style.color = colors[colorIndex];
+            colorIndex = (colorIndex + 1) % colors.length;
+          });
+
+          char.addEventListener("mouseleave", () => {
+            setTimeout(() => {
+              if (char) char.style.color = "";
+            }, 800);
+          });
+        });
+      }
 
       if (splitCta.words) {
         const isViewTransition = document.documentElement.classList.contains("js-loaded");
@@ -216,8 +229,18 @@ const currentYear = new Date().getFullYear();
     }
   }
 
-  document.addEventListener("astro:page-load", initFooter);
+  let lastBody: HTMLElement | null = null;
+  function initFooterOnce() {
+    if (document.body === lastBody) return;
+    lastBody = document.body;
+    initFooter();
+  }
+
+  document.addEventListener("astro:page-load", initFooterOnce);
   document.addEventListener("astro:before-swap", cleanupFooter);
+  if (document.readyState !== "loading") {
+    initFooterOnce();
+  }
 </script>
 
 <style>
@@ -239,10 +262,6 @@ const currentYear = new Date().getFullYear();
     cursor: default;
     font-size: clamp(3.5rem, 14vw, 12rem);
     font-weight: 800;
-  }
-
-  .cta-text:hover {
-    color: var(--hover-color, var(--color-accent));
   }
 
   .footer-grid {
@@ -283,12 +302,17 @@ const currentYear = new Date().getFullYear();
     gap: var(--space-md);
   }
 
+  .form-group {
+    position: relative;
+    margin-top: 12px;
+  }
+
   .form-input {
     width: 100%;
     background: transparent;
     border: none;
     border-bottom: 2px solid var(--color-border);
-    padding: var(--space-md) 0;
+    padding: var(--space-md) 0 var(--space-xs) 0;
     color: var(--color-text);
     font-family: var(--font-mono);
     font-size: var(--text-base);
@@ -299,15 +323,28 @@ const currentYear = new Date().getFullYear();
   .form-input:focus {
     outline: none;
     border-bottom-color: var(--color-accent);
-    padding-left: var(--space-sm);
-    background: rgba(255, 255, 255, 0.02);
   }
 
-  .form-input::placeholder {
+  .form-label {
+    position: absolute;
+    top: var(--space-md);
+    left: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-base);
     color: var(--color-text-muted);
-    opacity: 0.5;
     text-transform: uppercase;
     letter-spacing: 0.1em;
+    pointer-events: none;
+    transition: all 0.3s var(--ease-out-expo);
+    opacity: 0.5;
+  }
+
+  .form-input:focus ~ .form-label,
+  .form-input:not(:placeholder-shown) ~ .form-label {
+    top: -12px;
+    font-size: 0.75rem;
+    color: var(--color-accent);
+    opacity: 1;
   }
 
   .submit-btn {

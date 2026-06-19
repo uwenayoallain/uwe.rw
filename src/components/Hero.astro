@@ -6,6 +6,7 @@ import profileLight from "../assets/uwe-light.png";
 
 <section class='hero section'>
   <div class='hero-background'>
+    <canvas id='hero-game-of-life' class='hero-canvas'></canvas>
     <div class='gradient-orb gold'></div>
     <div class='gradient-orb blue'></div>
   </div>
@@ -124,6 +125,371 @@ import profileLight from "../assets/uwe-light.png";
   let splitInstances: SplitType[] = [];
   let scrollTriggers: ScrollTrigger[] = [];
   let cleanupFns: (() => void)[] = [];
+  let entranceTimeline: gsap.core.Timeline | null = null;
+
+  class GameOfLife {
+    canvas: HTMLCanvasElement;
+    ctx: CanvasRenderingContext2D;
+    cellSize = 16;
+    cols = 0;
+    rows = 0;
+    grid!: Uint8Array;
+    nextGrid!: Uint8Array;
+    colorGrid!: Uint8Array;
+    nextColorGrid!: Uint8Array;
+    ageGrid!: Uint16Array;
+    trailGrid!: Float32Array;
+    tickRate = 120;
+    lastTick = 0;
+    rafId = 0;
+    isLooping = false;
+    lastMouseCell = { x: -1, y: -1 };
+    decayRate = 0.04;
+    buckets!: number[][];
+    colorCache!: string[][];
+    glowCache!: string[][];
+    lastFrameTime = 0;
+
+    constructor(canvas: HTMLCanvasElement) {
+      this.canvas = canvas;
+      const ctxOptions = { alpha: true };
+      this.ctx = canvas.getContext("2d", ctxOptions) as CanvasRenderingContext2D;
+      this.buckets = [];
+      for (let i = 0; i < 202; i++) {
+        this.buckets.push([]);
+      }
+      this.initColorCaches();
+      this.resize();
+    }
+
+    initColorCaches() {
+      this.colorCache = [];
+      this.glowCache = [];
+      const colors = [
+        { r: 27, g: 72, b: 123 },  // Navy
+        { r: 244, g: 214, b: 25 }  // Gold
+      ];
+      for (let type = 0; type < 2; type++) {
+        const c = colors[type];
+        const typeColors = [];
+        const typeGlows = [];
+        for (let opacityPercent = 0; opacityPercent <= 100; opacityPercent++) {
+          const opacity = opacityPercent / 100;
+          typeColors.push(`rgba(${c.r}, ${c.g}, ${c.b}, ${opacity})`);
+          typeGlows.push(`rgba(${c.r}, ${c.g}, ${c.b}, ${opacity * 0.2})`);
+        }
+        this.colorCache.push(typeColors);
+        this.glowCache.push(typeGlows);
+      } // end type loop
+    }
+
+    resize(force = false) {
+      const dpr = window.devicePixelRatio || 1;
+      const width = this.canvas.clientWidth;
+      const height = this.canvas.clientHeight;
+      
+      if (force || !this.grid || this.canvas.width !== Math.floor(width * dpr) || this.canvas.height !== Math.floor(height * dpr)) {
+        this.canvas.width = Math.floor(width * dpr);
+        this.canvas.height = Math.floor(height * dpr);
+        
+        this.ctx.restore();
+        this.ctx.save();
+        this.ctx.scale(dpr, dpr);
+        
+        this.cols = Math.ceil(width / this.cellSize);
+        this.rows = Math.ceil(height / this.cellSize);
+        
+        this.grid = new Uint8Array(this.cols * this.rows);
+        this.nextGrid = new Uint8Array(this.cols * this.rows);
+        this.colorGrid = new Uint8Array(this.cols * this.rows);
+        this.nextColorGrid = new Uint8Array(this.cols * this.rows);
+        this.ageGrid = new Uint16Array(this.cols * this.rows);
+        this.trailGrid = new Float32Array(this.cols * this.rows);
+        
+        this.reseed();
+      }
+    }
+
+    reseed() {
+      this.seedUWE();
+    }
+
+    clearGrid() {
+      if (this.grid) this.grid.fill(0);
+      if (this.colorGrid) this.colorGrid.fill(0);
+      if (this.ageGrid) this.ageGrid.fill(0);
+      if (this.trailGrid) this.trailGrid.fill(0);
+    }
+
+    seedUWE() {
+      this.clearGrid();
+      const midX = Math.floor(this.cols / 2);
+      const midY = Math.floor(this.rows / 2);
+      
+      const uCoords = [
+        [-5,-2], [-5,-1], [-5,0], [-5,1], [-5,2],
+        [-4,2], [-3,2],
+        [-2,2], [-2,1], [-2,0], [-2,-1], [-2,-2]
+      ];
+      
+      const wCoords = [
+        [0,-2], [0,-1], [0,0], [0,1],
+        [1,2],
+        [2,0], [2,1],
+        [3,2],
+        [4,-2], [4,-1], [4,0], [4,1]
+      ];
+      
+      const eCoords = [
+        [6,-2], [6,-1], [6,0], [6,1], [6,2],
+        [7,-2], [8,-2], [9,-2],
+        [7,0], [8,0],
+        [7,2], [8,2], [9,2]
+      ];
+
+      const writeCoords = (coords: number[][]) => {
+        coords.forEach(([dx, dy]) => {
+          const x = midX + dx;
+          const y = midY + dy;
+          if (x >= 0 && x < this.cols && y >= 0 && y < this.rows) {
+            const idx = y * this.cols + x;
+            this.grid[idx] = 1;
+            this.colorGrid[idx] = Math.random() < 0.5 ? 0 : 1;
+            this.ageGrid[idx] = 1;
+            this.trailGrid[idx] = 1.0;
+          }
+        });
+      };
+
+      writeCoords(uCoords);
+      writeCoords(wCoords);
+      writeCoords(eCoords);
+    }
+
+    countNeighbors(x: number, y: number) {
+      let count = 0;
+      for (let i = -1; i <= 1; i++) {
+        for (let j = -1; j <= 1; j++) {
+          if (i === 0 && j === 0) continue;
+          const nx = (x + j + this.cols) % this.cols;
+          const ny = (y + i + this.rows) % this.rows;
+          count += this.grid[ny * this.cols + nx];
+        }
+      }
+      return count;
+    }
+
+    step() {
+      for (let y = 0; y < this.rows; y++) {
+        for (let x = 0; x < this.cols; x++) {
+          const idx = y * this.cols + x;
+          const neighbors = this.countNeighbors(x, y);
+          const isAlive = this.grid[idx] === 1;
+
+          if (isAlive) {
+            if (neighbors === 2 || neighbors === 3) {
+              this.nextGrid[idx] = 1;
+              this.nextColorGrid[idx] = this.colorGrid[idx];
+              this.ageGrid[idx] = Math.min(100, this.ageGrid[idx] + 1);
+            } else {
+              this.nextGrid[idx] = 0;
+            }
+          } else {
+            if (neighbors === 3) {
+              this.nextGrid[idx] = 1;
+              this.nextColorGrid[idx] = Math.random() < 0.5 ? 0 : 1;
+              this.ageGrid[idx] = 1;
+            } else {
+              this.nextGrid[idx] = 0;
+            }
+          }
+        }
+      }
+      
+      const temp = this.grid;
+      this.grid = this.nextGrid;
+      this.nextGrid = temp;
+
+      const tempColor = this.colorGrid;
+      this.colorGrid = this.nextColorGrid;
+      this.nextColorGrid = tempColor;
+    }
+
+    draw() {
+      this.ctx.clearRect(0, 0, this.canvas.clientWidth, this.canvas.clientHeight);
+      const isLightMode = document.documentElement.classList.contains("light");
+      const baseOpacity = isLightMode ? 0.65 : 0.85;
+
+      for (let i = 0; i < 202; i++) {
+        this.buckets[i].length = 0;
+      }
+
+      for (let y = 0; y < this.rows; y++) {
+        for (let x = 0; x < this.cols; x++) {
+          const idx = y * this.cols + x;
+          const trail = this.trailGrid[idx];
+          
+          if (trail > 0) {
+            const colorType = this.colorGrid[idx] || 0;
+            const opacity = trail * baseOpacity;
+            const opacityIndex = Math.min(100, Math.max(0, Math.round(opacity * 100)));
+            
+            if (opacityIndex > 0) {
+              const key = colorType * 101 + opacityIndex;
+              this.buckets[key].push(x, y);
+            }
+          }
+        }
+      }
+
+      for (let key = 0; key < 202; key++) {
+        const coords = this.buckets[key];
+        if (coords.length === 0) continue;
+
+        const colorType = Math.floor(key / 101);
+        const opacityIndex = key % 101;
+        const cellColor = this.colorCache[colorType][opacityIndex];
+        const glowColor = this.glowCache[colorType][opacityIndex];
+
+        const rGlow = this.cellSize * 0.25;
+        this.ctx.fillStyle = glowColor;
+        this.ctx.beginPath();
+        for (let i = 0; i < coords.length; i += 2) {
+          const x = coords[i];
+          const y = coords[i + 1];
+          const cx = x * this.cellSize;
+          const cy = y * this.cellSize;
+          if (typeof this.ctx.roundRect === "function") {
+            this.ctx.roundRect(cx, cy, this.cellSize, this.cellSize, rGlow);
+          } else {
+            this.ctx.rect(cx, cy, this.cellSize, this.cellSize);
+          }
+        }
+        this.ctx.fill();
+
+        const rCell = (this.cellSize - 4) * 0.25;
+        this.ctx.fillStyle = cellColor;
+        this.ctx.beginPath();
+        for (let i = 0; i < coords.length; i += 2) {
+          const x = coords[i];
+          const y = coords[i + 1];
+          const cx = x * this.cellSize + 2;
+          const cy = y * this.cellSize + 2;
+          const sz = this.cellSize - 4;
+          if (typeof this.ctx.roundRect === "function") {
+            this.ctx.roundRect(cx, cy, sz, sz, rCell);
+          } else {
+            this.ctx.rect(cx, cy, sz, sz);
+          }
+        }
+        this.ctx.fill();
+
+        const rBorder = (this.cellSize - 2) * 0.25;
+        this.ctx.strokeStyle = cellColor;
+        this.ctx.lineWidth = 0.5;
+        this.ctx.beginPath();
+        for (let i = 0; i < coords.length; i += 2) {
+          const x = coords[i];
+          const y = coords[i + 1];
+          const cx = x * this.cellSize + 1;
+          const cy = y * this.cellSize + 1;
+          const sz = this.cellSize - 2;
+          if (typeof this.ctx.roundRect === "function") {
+            this.ctx.roundRect(cx, cy, sz, sz, rBorder);
+          } else {
+            this.ctx.rect(cx, cy, sz, sz);
+          }
+        }
+        this.ctx.stroke();
+      }
+    }
+
+    updateTrails(deltaTime: number = 16.67) {
+      const scaledDecay = this.decayRate * (deltaTime / 16.67);
+      for (let i = 0; i < this.grid.length; i++) {
+        if (this.grid[i] === 1) {
+          this.trailGrid[i] = Math.min(1.0, this.trailGrid[i] + 0.15);
+        } else {
+          this.trailGrid[i] = Math.max(0.0, this.trailGrid[i] - scaledDecay);
+        }
+      }
+    }
+
+    loop(timestamp: number) {
+      if (!this.isLooping) return;
+
+      if (!this.lastTick) this.lastTick = timestamp;
+      const elapsed = timestamp - this.lastTick;
+
+      if (elapsed >= this.tickRate) {
+        this.step();
+        this.lastTick = timestamp - (elapsed % this.tickRate);
+      }
+
+      const deltaTime = this.lastFrameTime ? timestamp - this.lastFrameTime : 16.67;
+      this.lastFrameTime = timestamp;
+
+      this.updateTrails(deltaTime);
+      this.draw();
+      
+      this.rafId = requestAnimationFrame((t) => this.loop(t));
+    }
+
+    start() {
+      if (this.isLooping) return;
+      this.isLooping = true;
+      this.lastTick = 0;
+      this.lastFrameTime = 0;
+      this.rafId = requestAnimationFrame((t) => this.loop(t));
+    }
+
+    stop() {
+      this.isLooping = false;
+      cancelAnimationFrame(this.rafId);
+    }
+
+    spawnCluster(mx: number, my: number) {
+      if (mx === this.lastMouseCell.x && my === this.lastMouseCell.y) return;
+      this.lastMouseCell = { x: mx, y: my };
+
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const x = mx + dx;
+          const y = my + dy;
+          if (x >= 0 && x < this.cols && y >= 0 && y < this.rows) {
+            if (Math.random() < 0.45) {
+              const idx = y * this.cols + x;
+              this.grid[idx] = 1;
+              this.colorGrid[idx] = Math.random() < 0.5 ? 0 : 1;
+              this.ageGrid[idx] = 1;
+              this.trailGrid[idx] = 1.0;
+            }
+          }
+        }
+      }
+    }
+
+    spawnBurst(cx: number, cy: number) {
+      const R = 5;
+      for (let dy = -R; dy <= R; dy++) {
+        for (let dx = -R; dx <= R; dx++) {
+          if (dx*dx + dy*dy <= R*R) {
+            const x = cx + dx;
+            const y = cy + dy;
+            if (x >= 0 && x < this.cols && y >= 0 && y < this.rows) {
+              if (Math.random() < 0.65) {
+                const idx = y * this.cols + x;
+                this.grid[idx] = 1;
+                this.colorGrid[idx] = Math.random() < 0.5 ? 0 : 1;
+                this.ageGrid[idx] = 1;
+                this.trailGrid[idx] = 1.0;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 
   function updateTime() {
     const timeElement = document.getElementById("local-time");
@@ -144,19 +510,148 @@ import profileLight from "../assets/uwe-light.png";
     splitInstances.forEach(instance => instance.revert());
     scrollTriggers.forEach(st => st.kill());
     cleanupFns.forEach(fn => fn());
+    if (entranceTimeline) {
+      entranceTimeline.kill();
+      entranceTimeline = null;
+    }
     splitInstances = [];
     scrollTriggers = [];
     cleanupFns = [];
   }
 
   function initHero() {
-    const hero = document.querySelector(".hero");
+    const hero = document.querySelector(".hero") as HTMLElement;
     if (!hero) return;
 
     cleanupHero();
 
     updateTime();
     timeInterval = setInterval(updateTime, 1000);
+
+    const canvasEl = document.getElementById("hero-game-of-life") as HTMLCanvasElement;
+    if (canvasEl) {
+      const game = new GameOfLife(canvasEl);
+
+
+
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        game.start();
+      } else {
+        game.updateTrails();
+        game.draw();
+      }
+
+      const handleMouseMove = (e: MouseEvent) => {
+        const rect = canvasEl.getBoundingClientRect();
+        const clientX = e.clientX - rect.left;
+        const clientY = e.clientY - rect.top;
+        const mx = Math.floor(clientX / game.cellSize);
+        const my = Math.floor(clientY / game.cellSize);
+        
+        game.spawnCluster(mx, my);
+
+        const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (isReduced) {
+          game.updateTrails();
+          game.draw();
+        }
+
+        const isTouch = window.matchMedia("(pointer: coarse)").matches;
+        if (!isTouch && !isReduced) {
+          const xPercent = (e.clientX / window.innerWidth - 0.5) * 20;
+          const yPercent = (e.clientY / window.innerHeight - 0.5) * 20;
+          gsap.to(canvasEl, {
+            x: xPercent,
+            y: yPercent,
+            duration: 1.0,
+            ease: "power2.out"
+          });
+        }
+      };
+
+      const handleClick = (e: MouseEvent) => {
+        const rect = canvasEl.getBoundingClientRect();
+        const clientX = e.clientX - rect.left;
+        const clientY = e.clientY - rect.top;
+        const cx = Math.floor(clientX / game.cellSize);
+        const cy = Math.floor(clientY / game.cellSize);
+        game.spawnBurst(cx, cy);
+
+        const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (isReduced) {
+          game.updateTrails();
+          game.draw();
+        }
+      };
+
+      const handleMouseLeave = () => {
+        game.lastMouseCell = { x: -1, y: -1 };
+        const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const isTouch = window.matchMedia("(pointer: coarse)").matches;
+        if (!isTouch && !isReduced) {
+          gsap.to(canvasEl, {
+            x: 0,
+            y: 0,
+            duration: 1.0,
+            ease: "power2.out"
+          });
+        }
+      };
+
+      hero.addEventListener("mousemove", handleMouseMove);
+      hero.addEventListener("click", handleClick);
+      hero.addEventListener("mouseleave", handleMouseLeave);
+
+      let resizeTimeout: ReturnType<typeof setTimeout>;
+      const handleResize = () => {
+        clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(() => {
+          game.resize();
+          if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            game.updateTrails();
+            game.draw();
+          }
+        }, 150);
+      };
+      window.addEventListener("resize", handleResize);
+
+      const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const handleMotionChange = (e: MediaQueryListEvent) => {
+        if (e.matches) {
+          game.stop();
+          game.draw();
+        } else {
+          game.start();
+        }
+      };
+      motionQuery.addEventListener("change", handleMotionChange);
+
+      const themeObserver = new MutationObserver(() => {
+        game.draw();
+      });
+      themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class"]
+      });
+
+      const systemThemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+      const handleSystemTheme = () => {
+        game.draw();
+      };
+      systemThemeQuery.addEventListener("change", handleSystemTheme);
+
+      cleanupFns.push(() => {
+        game.stop();
+        hero.removeEventListener("mousemove", handleMouseMove);
+        hero.removeEventListener("click", handleClick);
+        hero.removeEventListener("mouseleave", handleMouseLeave);
+        window.removeEventListener("resize", handleResize);
+        motionQuery.removeEventListener("change", handleMotionChange);
+        themeObserver.disconnect();
+        systemThemeQuery.removeEventListener("change", handleSystemTheme);
+        gsap.set(canvasEl, { x: 0, y: 0 });
+      });
+    }
 
     const nameEl = document.querySelector(".name") as HTMLElement;
     const roleEl = document.querySelector(".role") as HTMLElement;
@@ -169,30 +664,10 @@ import profileLight from "../assets/uwe-light.png";
     const introHeadline = new SplitType(introEl, { types: "lines,words" });
     splitInstances.push(title, role, introHeadline);
 
-    // Detect view transition (not first load) — show immediately, no entrance animation
-    const isViewTransition = document.documentElement.classList.contains("js-loaded");
+    const runEntrance = () => {
+      entranceTimeline = gsap.timeline({ defaults: { ease: "power3.out" } });
 
-    if (isViewTransition) {
-      gsap.set([title.lines, role.lines, introHeadline.lines], { y: 0, opacity: 1 });
-      gsap.set(".location-wrapper", { x: 0, opacity: 1 });
-      gsap.set(".intro-subtext", { y: 0, opacity: 1 });
-      gsap.set(".hero-image-wrapper", { clipPath: "inset(0% 0% 0% 0%)", scale: 1 });
-      gsap.set(".rgb-layer", { scale: 1 });
-    } else {
-      // Set initial states for clean subtle fade up
-      gsap.set([title.lines, role.lines], { y: 30, opacity: 0 });
-      gsap.set(".location-wrapper", { x: -10, opacity: 0 });
-      gsap.set(introHeadline.lines, { y: 20, opacity: 0 });
-      gsap.set(".intro-subtext", { y: 20, opacity: 0 });
-      gsap.set(".hero-image-wrapper", {
-        clipPath: "inset(100% 0% 0% 0%)",
-        scale: 1.1,
-      });
-      gsap.set(".rgb-layer", { scale: 1.2 });
-
-      const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-
-      tl.to(role.lines, {
+      entranceTimeline.to(role.lines, {
         y: 0,
         opacity: 1,
         duration: 1.2,
@@ -247,6 +722,40 @@ import profileLight from "../assets/uwe-light.png";
           },
           "<",
         );
+    };
+
+    const isViewTransition = document.documentElement.classList.contains("js-loaded");
+
+    if (isViewTransition) {
+      gsap.set([title.lines, role.lines, introHeadline.lines], { y: 0, opacity: 1 });
+      gsap.set(".location-wrapper", { x: 0, opacity: 1 });
+      gsap.set(".intro-subtext", { y: 0, opacity: 1 });
+      gsap.set(".hero-image-wrapper", { clipPath: "inset(0% 0% 0% 0%)", scale: 1 });
+      gsap.set(".rgb-layer", { scale: 1 });
+    } else {
+      gsap.set([title.lines, role.lines], { y: 30, opacity: 0 });
+      gsap.set(".location-wrapper", { x: -10, opacity: 0 });
+      gsap.set(introHeadline.lines, { y: 20, opacity: 0 });
+      gsap.set(".intro-subtext", { y: 20, opacity: 0 });
+      gsap.set(".hero-image-wrapper", {
+        clipPath: "inset(100% 0% 0% 0%)",
+        scale: 1.1,
+      });
+      gsap.set(".rgb-layer", { scale: 1.2 });
+
+      const preloader = document.getElementById("preloader");
+      const preloaderActive = preloader && window.getComputedStyle(preloader).display !== "none";
+
+      if (preloaderActive) {
+        const handlePreloader = () => {
+          runEntrance();
+          document.removeEventListener("preloader-complete", handlePreloader);
+        };
+        document.addEventListener("preloader-complete", handlePreloader);
+        cleanupFns.push(() => document.removeEventListener("preloader-complete", handlePreloader));
+      } else {
+        runEntrance();
+      }
     }
 
     ScrollTrigger.matchMedia({
@@ -289,6 +798,7 @@ import profileLight from "../assets/uwe-light.png";
           y: y * 0.2,
           duration: 0.5,
           ease: "power2.out",
+          overwrite: "auto",
         });
 
         layers.forEach((layer, i) => {
@@ -309,6 +819,7 @@ import profileLight from "../assets/uwe-light.png";
             y: moveY,
             duration: 0.4,
             ease: "power2.out",
+            overwrite: "auto",
           });
         });
       };
@@ -319,6 +830,7 @@ import profileLight from "../assets/uwe-light.png";
           y: 0,
           duration: 0.8,
           ease: "elastic.out(1, 0.3)",
+          overwrite: "auto",
         });
       };
 
@@ -328,12 +840,23 @@ import profileLight from "../assets/uwe-light.png";
       cleanupFns.push(() => {
         magneticItem.removeEventListener("mousemove", moveHandler as EventListener);
         magneticItem.removeEventListener("mouseleave", leaveHandler);
+        gsap.set([magneticItem, ...Array.from(layers)], { x: 0, y: 0 });
       });
     }
   }
 
-  document.addEventListener("astro:page-load", initHero);
+  let lastBody: HTMLElement | null = null;
+  function initHeroOnce() {
+    if (document.body === lastBody) return;
+    lastBody = document.body;
+    initHero();
+  }
+
+  document.addEventListener("astro:page-load", initHeroOnce);
   document.addEventListener("astro:before-swap", cleanupHero);
+  if (document.readyState !== "loading") {
+    initHeroOnce();
+  }
 </script>
 
 <style>
@@ -358,6 +881,17 @@ import profileLight from "../assets/uwe-light.png";
     pointer-events: none;
     overflow: hidden;
     will-change: transform;
+  }
+
+  .hero-canvas {
+    position: absolute;
+    top: -20px;
+    left: -20px;
+    width: calc(100% + 40px);
+    height: calc(100% + 40px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.25;
   }
 
 
@@ -584,6 +1118,8 @@ import profileLight from "../assets/uwe-light.png";
       display: none;
     }
   }
+
+
 
   @keyframes float {
     0%,

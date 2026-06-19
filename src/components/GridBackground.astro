@@ -75,8 +75,18 @@
         });
     }
 
-    document.addEventListener("astro:page-load", initGrid);
+    let lastBody: HTMLElement | null = null;
+    function initGridOnce() {
+        if (document.body === lastBody) return;
+        lastBody = document.body;
+        initGrid();
+    }
+
+    document.addEventListener("astro:page-load", initGridOnce);
     document.addEventListener("astro:before-swap", cleanupGrid);
+    if (document.readyState !== "loading") {
+        initGridOnce();
+    }
 </script>
 
 <style>

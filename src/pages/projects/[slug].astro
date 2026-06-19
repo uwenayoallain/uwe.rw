@@ -161,7 +161,17 @@ const { project } = Astro.props;
     });
   }
 
-  document.addEventListener("astro:page-load", initProjectDetail);
+  let lastBody: HTMLElement | null = null;
+  function initProjectDetailOnce() {
+    if (document.body === lastBody) return;
+    lastBody = document.body;
+    initProjectDetail();
+  }
+
+  document.addEventListener("astro:page-load", initProjectDetailOnce);
+  if (document.readyState !== "loading") {
+    initProjectDetailOnce();
+  }
 </script>
 
 <style>

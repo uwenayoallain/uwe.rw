@@ -28,7 +28,10 @@
 
         sessionStorage.setItem("preloaderShown", "true");
 
-        await document.fonts.ready;
+        await Promise.race([
+            document.fonts?.ready || Promise.resolve(),
+            new Promise((resolve) => setTimeout(resolve, 1000))
+        ]);
 
         const words = preloader.querySelectorAll(".word");
 
@@ -41,6 +44,7 @@
         const tl = gsap.timeline({
             onComplete: () => {
                 preloader.style.display = "none";
+                document.dispatchEvent(new CustomEvent("preloader-complete"));
             },
         });
 
@@ -70,7 +74,17 @@
             );
     }
 
-    document.addEventListener("astro:page-load", initPreloader);
+    let lastBody: HTMLElement | null = null;
+    function initPreloaderOnce() {
+        if (document.body === lastBody) return;
+        lastBody = document.body;
+        initPreloader();
+    }
+
+    document.addEventListener("astro:page-load", initPreloaderOnce);
+    if (document.readyState !== "loading") {
+        initPreloaderOnce();
+    }
 </script>
 
 <style>

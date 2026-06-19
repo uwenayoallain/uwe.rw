@@ -45,6 +45,7 @@ import ThemeToggle from "./ThemeToggle.astro";
     if (!navbar) return;
 
     let lastScroll = window.scrollY;
+    let cumulativeScroll = 0;
     const scrollThreshold = 10;
 
     scrollHandler = () => {
@@ -58,9 +59,14 @@ import ThemeToggle from "./ThemeToggle.astro";
         navbar.classList.remove("scrolled");
       }
 
-      if (isScrolled && scrollDelta > scrollThreshold) {
+      if ((scrollDelta > 0 && cumulativeScroll < 0) || (scrollDelta < 0 && cumulativeScroll > 0)) {
+        cumulativeScroll = 0;
+      }
+      cumulativeScroll += scrollDelta;
+
+      if (isScrolled && cumulativeScroll > scrollThreshold) {
         navbar.classList.add("nav-hidden");
-      } else if (scrollDelta < -scrollThreshold || currentScroll < 50) {
+      } else if (cumulativeScroll < -scrollThreshold || currentScroll < 50) {
         navbar.classList.remove("nav-hidden");
       }
 
@@ -103,8 +109,18 @@ import ThemeToggle from "./ThemeToggle.astro";
     });
   }
 
-  document.addEventListener("astro:page-load", initNavbar);
+  let lastBody: HTMLElement | null = null;
+  function initNavbarOnce() {
+    if (document.body === lastBody) return;
+    lastBody = document.body;
+    initNavbar();
+  }
+
+  document.addEventListener("astro:page-load", initNavbarOnce);
   document.addEventListener("astro:before-swap", cleanupNavbar);
+  if (document.readyState !== "loading") {
+    initNavbarOnce();
+  }
 </script>
 
 <style>
@@ -124,30 +140,26 @@ import ThemeToggle from "./ThemeToggle.astro";
   }
 
   .navbar.scrolled {
-    padding: var(--space-sm) var(--space-md);
+    padding: var(--space-sm) 0;
   }
 
   .nav-content {
     display: flex;
     align-items: center;
     gap: var(--space-md);
-    padding: 0;
+    padding: var(--space-xs) var(--space-sm);
     border: 1px solid transparent;
-    border-radius: 0;
+    border-radius: 100px;
     background: transparent;
     transition: background 0.5s var(--ease-out-expo),
                 border-radius 0.5s var(--ease-out-expo),
                 border-color 0.5s var(--ease-out-expo),
                 box-shadow 0.5s var(--ease-out-expo),
-                padding 0.5s var(--ease-out-expo),
-                max-width 0.5s var(--ease-out-expo);
+                padding 0.5s var(--ease-out-expo);
   }
 
   .navbar.scrolled .nav-content {
-    max-width: fit-content;
-    margin: 0 auto;
     padding: var(--space-xs) var(--space-md);
-    border-radius: 100px;
     background: var(--color-glass);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
