@@ -3,6 +3,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import SplitType from 'split-type';
 import { coverElement, dissolveCover } from './pixel-dissolve';
+import { isTouchDevice } from './utils/dom';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -38,7 +39,9 @@ function isTestEnvironment() {
 function initLenis() {
     destroyLenis();
 
-    if (prefersReducedMotion() || isTestEnvironment()) return null;
+    // On touch devices native momentum scroll feels better than Lenis
+    // scroll-jacking, and avoids the scrub-parallax misalignment it causes.
+    if (prefersReducedMotion() || isTestEnvironment() || isTouchDevice()) return null;
 
     lenis = new Lenis({
         duration: 1.2,
@@ -148,7 +151,9 @@ function initServicesAnimation() {
 }
 
 function initMagneticLinks() {
-    if (prefersReducedMotion()) return;
+    // Hover-follow is meaningless on touch and can leave a stale transform
+    // after a tap, so skip it on coarse pointers.
+    if (prefersReducedMotion() || isTouchDevice()) return;
 
     const links = document.querySelectorAll('.magnetic-link');
 
@@ -262,7 +267,7 @@ function initPixelReveals() {
 }
 
 function initProjectImageParallax() {
-    if (prefersReducedMotion() || isTestEnvironment()) return;
+    if (prefersReducedMotion() || isTestEnvironment() || isTouchDevice()) return;
 
     // Subtle depth: the oversized image wrapper drifts vertically inside its
     // overflow-hidden container as it crosses the viewport. The wrapper is
@@ -451,7 +456,9 @@ function initTextRevealAnimations(isFirstLoad) {
 }
 
 function initParallaxScrolling() {
-    if (prefersReducedMotion() || isTestEnvironment()) return;
+    // scrub parallax drifts out of sync with native touch scrolling, so this
+    // is disabled on touch — the main source of mobile jank/misalignment.
+    if (prefersReducedMotion() || isTestEnvironment() || isTouchDevice()) return;
 
     const cards = document.querySelectorAll('.project-card');
     cards.forEach((card, index) => {
