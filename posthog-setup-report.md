@@ -1,6 +1,7 @@
 # PostHog post-wizard report
 
-The wizard integrated PostHog into this static Astro portfolio using environment-backed configuration, a reusable initialization component in the shared layout, default autocapture and session recording behavior, SPA-aware pageview capture for Astro transitions, seven custom business events, and exception reporting for contact-form failures. The `posthog-js` dependency was installed with Bun, and the production build completed successfully.
+The wizard integrated PostHog into this static Astro portfolio using environment-backed configuration, a reusable initialization component in the shared layout, default autocapture and session recording behavior, SPA-aware pageview capture for Astro transitions, seven custom business events, and exception reporting for contact-form failures. The `posthog-js` dependency was originally installed with Bun; the project has since standardized on
+pnpm (`bun.lock` removed and gitignored), and the production build completes successfully.
 
 | Event | Description | File |
 |---|---|---|

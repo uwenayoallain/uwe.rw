@@ -27,3 +27,7 @@ pnpm-debug.log*
 .agents/
 test-results/
 
+
+# lockfile: this project standardizes on pnpm
+bun.lock
+bun.lockb

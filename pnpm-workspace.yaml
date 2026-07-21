@@ -1,4 +1,6 @@
 allowBuilds:
+  # core-js' postinstall only prints a funding notice — nothing to build.
+  core-js: false
   esbuild: true
   sharp: true
 minimumReleaseAgeExclude:
