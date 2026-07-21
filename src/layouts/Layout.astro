@@ -7,6 +7,7 @@ import GridBackground from "../components/GridBackground.astro";
 import Navbar from "../components/Navbar.astro";
 import Marquee from "../components/Marquee.astro";
 import Footer from "../components/Footer.astro";
+import PostHog from "../components/posthog.astro";
 
 interface Props {
   title: string;
@@ -42,6 +43,8 @@ const { title, description = "UWENAYO Alain Pacifique - Software Developer" } =
     <meta property='twitter:creator' content='@uwenayoallain' />
 
     <link rel='canonical' href={Astro.url} />
+
+    <PostHog />
 
     <script is:inline>
       (function () {

@@ -561,12 +561,19 @@ const currentYear = new Date().getFullYear();
           });
 
           if (response.ok) {
+            window.posthog?.capture("contact_form_submitted", {
+              form_location: "site_footer",
+            });
             formContainer.classList.add("submitted");
             form.reset();
           } else {
             throw new Error("Form submission failed");
           }
         } catch (error) {
+          window.posthog?.capture("contact_form_failed", {
+            form_location: "site_footer",
+          });
+          window.posthog?.captureException(error);
           errorMessage.classList.remove("hidden");
           setTimeout(() => {
             errorMessage.classList.add("hidden");

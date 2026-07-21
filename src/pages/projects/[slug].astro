@@ -78,7 +78,9 @@ const { project } = Astro.props;
                 href={project.liveUrl}
                 target='_blank'
                 rel='noopener noreferrer'
-                class='link-btn primary'>
+                class='link-btn primary'
+                data-project-link='live'
+                data-project-slug={project.slug}>
                 Visit Live Site <span class='arrow-icon'>↗</span>
               </a>
             )
@@ -89,7 +91,9 @@ const { project } = Astro.props;
                 href={project.repoUrl}
                 target='_blank'
                 rel='noopener noreferrer'
-                class='link-btn secondary'>
+                class='link-btn secondary'
+                data-project-link='repository'
+                data-project-slug={project.slug}>
                 View Code <span class='github-icon'>⌘</span>
               </a>
             )
@@ -108,6 +112,16 @@ const { project } = Astro.props;
   gsap.registerPlugin(ScrollTrigger);
 
   function initProjectDetail() {
+    document.querySelectorAll("[data-project-link]").forEach((link) => {
+      link.addEventListener("click", () => {
+        const element = link as HTMLElement;
+        window.posthog?.capture("project_link_clicked", {
+          project_slug: element.dataset.projectSlug,
+          destination_type: element.dataset.projectLink,
+        });
+      });
+    });
+
     gsap.to(".progress-bar", {
       scaleX: 1,
       ease: "none",

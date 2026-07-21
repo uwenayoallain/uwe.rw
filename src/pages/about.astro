@@ -227,6 +227,9 @@ import profileLight from "../assets/uwe-light.png";
       if (lenis) on ? lenis.stop() : lenis.start();
 
       if (on) {
+        window.posthog?.capture("terminal_opened", {
+          trigger: moveFocus ? "visitor_action" : "navigation_restore",
+        });
         // Unhide first, then flip the class on the next frame so the
         // transition has a starting state to animate from
         termShell.hidden = false;
@@ -325,6 +328,11 @@ import profileLight from "../assets/uwe-light.png";
       const args = trimmed.split(" ");
       const command = args[0].toLowerCase();
       const subArg = args.slice(1).join(" ").toLowerCase();
+
+      window.posthog?.capture("terminal_command_run", {
+        command,
+        has_argument: subArg.length > 0,
+      });
 
       printOutput(`<span class="terminal-command-echo">guest@uwe.rw:~$ ${cmd}</span>`);
 

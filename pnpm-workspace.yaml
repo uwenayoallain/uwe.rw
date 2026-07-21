@@ -3,3 +3,6 @@ allowBuilds:
   sharp: true
 minimumReleaseAgeExclude:
   - astro@7.0.1
+  - '@posthog/core@1.44.0'
+  - '@posthog/types@1.397.1'
+  - posthog-js@1.405.3

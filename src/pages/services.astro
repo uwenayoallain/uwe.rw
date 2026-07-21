@@ -87,10 +87,22 @@ const services = [
         <section class="cta-section fade-up">
             <h2 class="cta-title">Ready to elevate your brand?</h2>
             <p class="cta-text">Let's craft an experience that resonates.</p>
-            <a href="/#contact" class="cta-button magnetic-link">Work With Me</a>
+            <a href="/#contact" class="cta-button magnetic-link" id="services-cta">Work With Me</a>
         </section>
     </main>
 </Layout>
+
+<script>
+    const captureServicesCta = () => {
+        window.posthog?.capture("services_cta_clicked", {
+            destination: "contact_form",
+        });
+    };
+
+    document.addEventListener("astro:page-load", () => {
+        document.getElementById("services-cta")?.addEventListener("click", captureServicesCta, { once: true });
+    });
+</script>
 
 <style>
     .services-page {

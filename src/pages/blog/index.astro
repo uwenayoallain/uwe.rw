@@ -29,6 +29,7 @@ const posts = (await getCollection("posts"))
                                 <a
                                     href={`/blog/${post.id}/`}
                                     class="blog-card fade-up"
+                                    data-post-slug={post.id}
                                 >
                                     <div class="blog-image-container" data-pixel-reveal>
                                         {post.data.heroImage && (
@@ -90,6 +91,18 @@ const posts = (await getCollection("posts"))
         </section>
     </main>
 </Layout>
+
+<script>
+    document.addEventListener("astro:page-load", () => {
+        document.querySelectorAll(".blog-card").forEach((card) => {
+            card.addEventListener("click", () => {
+                window.posthog?.capture("blog_post_opened", {
+                    post_slug: (card as HTMLElement).dataset.postSlug,
+                });
+            }, { once: true });
+        });
+    });
+</script>
 
 <style>
     .blog-page {
