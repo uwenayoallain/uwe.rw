@@ -135,8 +135,10 @@ const { project } = Astro.props;
 
     animateHeroText(".split-text");
 
+    // scrub parallax fights native touch scrolling — skip it on coarse pointers.
+    const isTouch = window.matchMedia("(pointer: coarse)").matches;
     const heroImages = document.querySelectorAll(".hero-image");
-    if (heroImages.length > 0) {
+    if (heroImages.length > 0 && !isTouch) {
       gsap.to(heroImages, {
         yPercent: 30,
         ease: "none",
@@ -429,5 +431,37 @@ const { project } = Astro.props;
   .arrow-icon,
   .github-icon {
     font-family: system-ui; /* simple fix to ensure icon rendering */
+  }
+
+  /* Mobile: the page relied only on fluid type but kept the fixed 8rem
+     (--space-2xl) block spacing, leaving huge empty gaps on phones. Tighten
+     the vertical rhythm, size body text for small screens, and guard long
+     unbreakable strings (URLs, code) from causing horizontal overflow. */
+  @media (max-width: 768px) {
+    .project-detail {
+      padding-top: var(--space-xl);
+      padding-bottom: var(--space-xl);
+    }
+
+    .post-header {
+      margin-bottom: var(--space-xl);
+    }
+
+    .hero-image-wrapper {
+      margin-bottom: var(--space-xl);
+    }
+
+    .content {
+      font-size: 1.0625rem;
+      overflow-wrap: break-word;
+    }
+
+    .content h2 {
+      margin-top: var(--space-xl);
+    }
+
+    .content h3 {
+      margin-top: var(--space-lg);
+    }
   }
 </style>

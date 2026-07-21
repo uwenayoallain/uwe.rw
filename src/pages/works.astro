@@ -173,4 +173,14 @@ import { Image } from "astro:assets";
       gap: var(--space-xl);
     }
   }
+
+  /* Tablet (769–1024px): keep 2 columns, shrink the 128px desktop gap and the
+     192px vertical padding so cards don't float in dead space. Desktop ≥1025px
+     is untouched. */
+  @media (min-width: 769px) and (max-width: 1024px) {
+    .projects-grid {
+      gap: var(--space-lg);
+      padding: var(--space-2xl) 0;
+    }
+  }
 </style>

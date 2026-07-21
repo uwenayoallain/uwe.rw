@@ -336,6 +336,19 @@ import { Image } from "astro:assets";
       font-size: var(--text-2xl);
     }
   }
+
+  /* Tablet (769–1024px): keep the 2-column grid but the desktop 192px/128px
+     gaps and the 15vh even-card stagger leave huge dead space at this width.
+     Tighten the gaps and drop the stagger. Gated ≤1024px — desktop unchanged. */
+  @media (min-width: 769px) and (max-width: 1024px) {
+    .projects-grid {
+      gap: var(--space-xl) var(--space-lg);
+    }
+
+    .project-card:nth-child(even) {
+      margin-top: 0;
+    }
+  }
 </style>
 
 <script>

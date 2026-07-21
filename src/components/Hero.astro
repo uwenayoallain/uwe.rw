@@ -1105,10 +1105,17 @@ import profileLight from "../assets/uwe-light.png";
     .name {
       animation: slide-up 1.2s var(--ease-out-expo) forwards;
       animation-delay: 0.4s;
+      /* Cap below the desktop --text-giant floor (6rem) so the longest word
+         ("PACIFIQUE"), offset by .indent, clears the right edge inside .hero's
+         overflow:hidden with breathing room down to ~360px viewports. */
+      font-size: clamp(2.25rem, 11.5vw, 5rem);
     }
 
     .indent {
-      margin-left: 15vw;
+      /* Was 15vw — combined with the giant type it pushed "ALAIN PACIFIQUE"
+         off the right edge on phones. Drop the indent so the name reads as a
+         clean left-aligned stack that can't clip at any phone width. */
+      margin-left: 0;
       color: var(--color-brand-gold);
       display: block;
     }
@@ -1163,6 +1170,26 @@ import profileLight from "../assets/uwe-light.png";
         opacity: 1;
         transform: scale(1);
       }
+    }
+  }
+
+  /* Tablet (769–1024px): the desktop --text-giant (18vw) name plus its 10vw
+     indent clips "PACIFIQUE" inside .hero's overflow:hidden across this whole
+     band, and the 128px hero-footer gap crushes the text column. Keep the
+     desktop character (indented accent second line, side-by-side footer) but
+     cap the type and shrink the gap so nothing clips or gets pinched.
+     Everything here is gated ≤1024px so the ≥1025px desktop is untouched. */
+  @media (min-width: 769px) and (max-width: 1024px) {
+    .name {
+      font-size: clamp(3.5rem, 9vw, 7rem);
+    }
+
+    .indent {
+      margin-left: 4vw;
+    }
+
+    .hero-footer {
+      gap: var(--space-lg);
     }
   }
 </style>
