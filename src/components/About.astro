@@ -121,7 +121,10 @@
         letter-spacing: 0.05em;
     }
 
-    @media (max-width: 900px) {
+    /* Raised 900 → 1024 so the whole tablet band gets the single-column bio +
+       3-across stats layout instead of the desktop 1fr/1fr, which squeezed the
+       --text-4xl stat numbers into a ~290px column. Desktop ≥1025px unchanged. */
+    @media (max-width: 1024px) {
         .about-grid {
             grid-template-columns: 1fr;
             gap: var(--space-xl);
@@ -137,11 +140,28 @@
             grid-template-columns: repeat(3, 1fr);
             gap: var(--space-md);
         }
+
+        /* Grid items default to min-width:auto, so the huge --text-4xl stat
+           numbers ("Full-Stack") force the 1fr columns wider than a third and
+           overflow the row. Let the columns shrink and cap the number to a size
+           that fits three-across without clipping. */
+        .stat-item {
+            min-width: 0;
+        }
+
+        .stat-number {
+            font-size: clamp(1.75rem, 5vw, 3rem);
+        }
     }
 
     @media (max-width: 600px) {
         .about-stats {
             grid-template-columns: 1fr;
+        }
+
+        /* Back to one stat per row — room for the full-size number again. */
+        .stat-number {
+            font-size: var(--text-4xl);
         }
     }
 </style>

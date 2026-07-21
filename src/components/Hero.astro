@@ -1172,4 +1172,24 @@ import profileLight from "../assets/uwe-light.png";
       }
     }
   }
+
+  /* Tablet (769–1024px): the desktop --text-giant (18vw) name plus its 10vw
+     indent clips "PACIFIQUE" inside .hero's overflow:hidden across this whole
+     band, and the 128px hero-footer gap crushes the text column. Keep the
+     desktop character (indented accent second line, side-by-side footer) but
+     cap the type and shrink the gap so nothing clips or gets pinched.
+     Everything here is gated ≤1024px so the ≥1025px desktop is untouched. */
+  @media (min-width: 769px) and (max-width: 1024px) {
+    .name {
+      font-size: clamp(3.5rem, 9vw, 7rem);
+    }
+
+    .indent {
+      margin-left: 4vw;
+    }
+
+    .hero-footer {
+      gap: var(--space-lg);
+    }
+  }
 </style>

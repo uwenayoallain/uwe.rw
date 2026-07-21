@@ -126,6 +126,15 @@ a {
     padding: 0 var(--space-sm);
 }
 
+/* Tablet (769–1024px): widen the flat 16px gutters to 32px so content on
+   tablets isn't jammed against the screen edges. Gated ≤1024px — the desktop
+   container padding is unchanged. */
+@media (min-width: 769px) and (max-width: 1024px) {
+    .container {
+        padding: 0 var(--space-md);
+    }
+}
+
 /* Typography Utilities */
 .text-display {
     font-family: var(--font-sans);
