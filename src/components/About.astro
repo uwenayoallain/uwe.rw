@@ -24,18 +24,18 @@
                 >
             </div>
 
-            <div class='about-stats'>
+            <div class='about-stats fade-up'>
                 <div class='stat-item'>
-                    <span class='stat-number'>3+</span>
-                    <span class='stat-label'>Years Experience</span>
-                </div>
-                <div class='stat-item'>
-                    <span class='stat-number'>20+</span>
-                    <span class='stat-label'>Projects Delivered</span>
+                    <span class='stat-number'>Sub-200ms</span>
+                    <span class='stat-label'>High-Performance Speed</span>
                 </div>
                 <div class='stat-item'>
                     <span class='stat-number'>100%</span>
-                    <span class='stat-label'>Client Satisfaction</span>
+                    <span class='stat-label'>Type-Safe Architecture</span>
+                </div>
+                <div class='stat-item'>
+                    <span class='stat-number'>Full-Stack</span>
+                    <span class='stat-label'>Client & Server Scope</span>
                 </div>
             </div>
         </div>
@@ -106,10 +106,10 @@
     }
 
     .stat-number {
-        font-size: var(--text-3xl);
-        font-weight: 700;
-        color: var(--color-accent);
-        line-height: 1;
+        font-size: var(--text-4xl);
+        font-weight: 800;
+        color: var(--color-brand-gold);
+        line-height: 1.1;
         margin-bottom: var(--space-xs);
     }
 
@@ -130,8 +130,10 @@
         .about-stats {
             padding-left: 0;
             border-left: none;
-            border-top: 1px solid var(--color-border);
+            border-top: 2px solid transparent;
+            border-image: var(--pixel-rule) 2;
             padding-top: var(--space-xl);
+            display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: var(--space-md);
         }

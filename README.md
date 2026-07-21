@@ -1,5 +1,9 @@
 # Astro Starter Kit: Basics
 
+Project-specific visual guidance lives in
+[`docs/image-covers.md`](docs/image-covers.md), including the light/dark cover
+workflow and per-post local draft previews.
+
 ```sh
 pnpm create astro@latest -- --template basics
 ```

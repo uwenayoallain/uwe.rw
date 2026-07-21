@@ -1,109 +1,150 @@
 ---
 
 const links = [
-  { name: "GitHub", url: "https://github.com/uwenayoallain", label: "Code" },
+  {
+    name: "GitHub",
+    url: "https://github.com/uwenayoallain",
+    label: "Code",
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="social-icon"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/></svg>`
+  },
   {
     name: "LinkedIn",
     url: "https://linkedin.com/in/uwenayoallain",
     label: "Connect",
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="social-icon"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/></svg>`
   },
-  { name: "Email", url: "mailto:hello@uwe.rw", label: "Contact" },
-  { name: "Twitter/X", url: "https://x.com/uwenayoallain", label: "Follow" },
+  {
+    name: "Email",
+    url: "mailto:hello@uwe.rw",
+    label: "Contact",
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="social-icon"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>`
+  },
+  {
+    name: "Twitter/X",
+    url: "https://x.com/uwenayoallain",
+    label: "Follow",
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="social-icon"><path d="M4 4l11.733 16h4.267l-11.733 -16z"/><path d="M4 20l6.768 -6.768m2.46 -2.46l6.772 -6.772"/></svg>`
+  },
 ];
 
 const currentYear = new Date().getFullYear();
 ---
 
 <footer id='contact' class='footer section'>
-  <div class='footer-content'>
-    <div class='footer-grid'>
-      <h2 class='cta-text text-giant font-mono'>
-        LET'S<br />WORK<br />TOGETHER
-      </h2>
+  <div class='container'>
+    <div class='footer-content'>
+      <div class='footer-grid'>
+        <h2 class='cta-text text-giant font-mono'>
+          LET'S<br />WORK<br />TOGETHER
+        </h2>
 
-      <div class='form-container glass'>
-        <form
-          id='contact-form'
-          class='contact-form'
-          action='https://formspree.io/f/mdkjrdgq'
-          method='POST'>
-          <div class='form-content'>
-            <div class='form-group'>
-              <input
-                type='text'
-                name='name'
-                id='name'
-                placeholder=' '
-                aria-label='Name'
-                required
-                class='form-input'
-              />
-              <label for='name' class='form-label'>Name</label>
+        <div class='form-container glass'>
+          <form
+            id='contact-form'
+            class='contact-form'
+            action='https://formspree.io/f/mdkjrdgq'
+            method='POST'>
+            <div class='form-content'>
+              <div class='form-group'>
+                <input
+                  type='text'
+                  name='name'
+                  id='name'
+                  placeholder=' '
+                  aria-label='Name'
+                  required
+                  class='form-input'
+                />
+                <label for='name' class='form-label'>Name</label>
+              </div>
+              <div class='form-group'>
+                <input
+                  type='email'
+                  name='email'
+                  id='email'
+                  placeholder=' '
+                  aria-label='Email'
+                  required
+                  class='form-input'
+                />
+                <label for='email' class='form-label'>Email</label>
+              </div>
+              <div class='form-group'>
+                <textarea
+                  name='message'
+                  id='message'
+                  placeholder=' '
+                  aria-label='Message'
+                  rows='3'
+                  required
+                  class='form-input'></textarea>
+                <label for='message' class='form-label'>Message</label>
+              </div>
+              <button type='submit' class='submit-btn magnetic-link'>
+                Send Message <span class='arrow'>&nearr;</span>
+              </button>
             </div>
-            <div class='form-group'>
-              <input
-                type='email'
-                name='email'
-                id='email'
-                placeholder=' '
-                aria-label='Email'
-                required
-                class='form-input'
-              />
-              <label for='email' class='form-label'>Email</label>
+          </form>
+
+          <div class='success-message'>
+            <div class="success-icon-wrapper">
+              <svg class="success-checkmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52">
+                <circle class="checkmark-circle" cx="26" cy="26" r="25" fill="none" />
+                <path class="checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8" />
+              </svg>
             </div>
-            <div class='form-group'>
-              <textarea
-                name='message'
-                id='message'
-                placeholder=' '
-                aria-label='Message'
-                rows='3'
-                required
-                class='form-input'></textarea>
-              <label for='message' class='form-label'>Message</label>
-            </div>
-            <button type='submit' class='submit-btn magnetic-link'>
-              Send Message <span class='arrow'>&nearr;</span>
-            </button>
+            <h3 class='success-title'>MESSAGE SENT</h3>
+            <p class='success-text'>
+              Thank you for reaching out. I'll get back to you shortly.
+            </p>
           </div>
-        </form>
 
-        <div class='success-message'>
-          <h3 class='success-title'>MESSAGE<br />SENT</h3>
-          <p class='success-text'>
-            Thank you for reaching out.<br />I'll get back to you shortly.
-          </p>
+          <div class='error-message hidden'>
+            <p>Something went wrong. Please try again.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class='footer-bottom'>
+        <div class='links-grid'>
+          {
+            links.map((link, i) => (
+              <a
+                href={link.url}
+                target='_blank'
+                rel='noopener noreferrer'
+                class='footer-link'
+                aria-label={`${link.label} — ${link.name}`}>
+                <span class='link-index font-mono'>
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <span class='link-flip'>
+                  <span class='link-face link-face-out'>
+                    <span class='link-name'>{link.name}</span>
+                  </span>
+                  <span class='link-face link-face-in' aria-hidden='true'>
+                    <Fragment set:html={link.icon} />
+                    <span class='link-name'>{link.label}</span>
+                  </span>
+                </span>
+                <span class='arrow'>&nearr;</span>
+              </a>
+            ))
+          }
         </div>
 
-        <div class='error-message hidden'>
-          <p>Something went wrong. Please try again.</p>
+        <div class='footer-right'>
+          <div class='copyright text-muted font-mono'>
+            &copy; {currentYear} UWENAYO Alain Pacifique.
+          </div>
         </div>
       </div>
     </div>
+  </div>
 
-    <div class='footer-bottom'>
-      <div class='links-grid'>
-        {
-          links.map((link) => (
-            <a
-              href={link.url}
-              target='_blank'
-              rel='noopener noreferrer'
-              class='footer-link magnetic-link'>
-              <span class='link-name'>{link.name}</span>
-              <span class='arrow'>&nearr;</span>
-            </a>
-          ))
-        }
-      </div>
-
-      <div class='footer-right'>
-        <div class='copyright text-muted font-mono'>
-          &copy; {currentYear} UWENAYO Alain Pacifique.
-        </div>
-      </div>
-    </div>
+  <!-- Signal horizon — layered waveforms drifting at the footer's base -->
+  <div class='footer-horizon'>
+    <canvas id='horizon-canvas'></canvas>
   </div>
 </footer>
 
@@ -117,7 +158,316 @@ const currentYear = new Date().getFullYear();
   let splitCta: SplitType | null = null;
   let ctaScrollTrigger: ScrollTrigger | null = null;
 
+  // Signal Horizon — layered waveforms drifting at the footer's base, resolved
+  // onto a dot-matrix grid: everything is drawn as discrete squares, never
+  // smooth strokes, echoing the site's pixel-dissolve identity.
+  const CELL = 9; // grid pitch
+  const DOT = 7; // drawn square size (pitch minus gutter)
+  let cellBuf: Float32Array | null = null;
+  let bufCols = 0;
+  let bufRows = 0;
+  let horizonRafId: number | null = null;
+  let canvasResizeObserver: ResizeObserver | null = null;
+  let themeObserver: MutationObserver | null = null;
+  let footerObserver: IntersectionObserver | null = null;
+  let mouseListener: ((e: MouseEvent) => void) | null = null;
+  let mouseLeaveListener: (() => void) | null = null;
+  let waves: any[] = [];
+  let horizonCanvas: HTMLCanvasElement | null = null;
+  let horizonCtx: CanvasRenderingContext2D | null = null;
+  let lastTime = 0;
+  let time = 0;
+  let mouseX = -9999;
+  let targetMouseX = -9999;
+  let isFooterVisible = false;
+
+  function createRandom(seed: number) {
+    let s = seed;
+    return function () {
+      s = Math.sin(s) * 10000;
+      return s - Math.floor(s);
+    };
+  }
+
+  function generateScene(width: number, height: number) {
+    const isLight = document.documentElement.classList.contains("light");
+
+    // Brand ink: light mode needs deeper tones to read on the pale bg
+    let navy = isLight ? [27, 72, 123] : [76, 130, 192];
+    let gold = isLight ? [196, 166, 14] : [244, 214, 25];
+
+    // Time-of-day tint: the horizon quietly follows the visitor's clock —
+    // blush dawn, golden dusk, deep navy night.
+    const hour = new Date().getHours();
+    let tone: number[] | null = null;
+    let amount = 0;
+    if (hour >= 5 && hour < 9) {
+      tone = [234, 202, 175]; // dawn — brand blush
+      amount = 0.16;
+    } else if (hour >= 17 && hour < 21) {
+      tone = [244, 214, 25]; // dusk — brand gold
+      amount = 0.16;
+    } else if (hour >= 21 || hour < 5) {
+      tone = isLight ? [27, 72, 123] : [10, 22, 44]; // night — navy depths
+      amount = 0.24;
+    }
+    if (tone) {
+      const t = tone;
+      const mix = (c: number[]) => c.map((v, i) => Math.round(v + (t[i] - v) * amount));
+      navy = mix(navy);
+      gold = mix(gold);
+    }
+
+    // Back to front: far waves are faint and slow; near waves darker, faster,
+    // and more responsive to the cursor. The gold wave is the one accent.
+    const defs = [
+      { base: 0.4, amp: 0.15, speed: 0.16, color: navy, line: isLight ? 0.3 : 0.35, fill: isLight ? 0.04 : 0.08, width: 1.25 },
+      { base: 0.52, amp: 0.13, speed: 0.22, color: navy, line: isLight ? 0.38 : 0.45, fill: isLight ? 0.05 : 0.11, width: 1.5 },
+      { base: 0.64, amp: 0.11, speed: 0.28, color: gold, line: isLight ? 0.55 : 0.6, fill: isLight ? 0.06 : 0.07, width: 1.75 },
+      { base: 0.76, amp: 0.09, speed: 0.34, color: navy, line: isLight ? 0.5 : 0.55, fill: isLight ? 0.09 : 0.18, width: 2 },
+      { base: 0.88, amp: 0.07, speed: 0.4, color: navy, line: isLight ? 0.42 : 0.48, fill: isLight ? 0.13 : 0.3, width: 2 },
+    ];
+
+    const rand = createRandom(7);
+    waves = defs.map((d, i) => ({
+      baseY: height * d.base,
+      amp1: height * d.amp * (0.6 + rand() * 0.25),
+      amp2: height * d.amp * (0.3 + rand() * 0.15),
+      k1: (Math.PI * 2) / (width * (0.85 + rand() * 0.5)),
+      k2: (Math.PI * 2) / (width * (0.3 + rand() * 0.18)),
+      speed1: d.speed,
+      speed2: d.speed * 1.6,
+      phase1: rand() * Math.PI * 2,
+      phase2: rand() * Math.PI * 2,
+      mouseDepth: (i + 1) / defs.length,
+      color: d.color,
+      lineAlpha: d.line,
+      fillAlpha: d.fill,
+    }));
+
+    // Sized to the grid, reused across frames
+    bufCols = Math.ceil(width / CELL) + 1;
+    bufRows = Math.ceil(height / CELL) + 1;
+    cellBuf = new Float32Array(bufCols * bufRows * 4);
+  }
+
+  function drawScene(width: number, height: number) {
+    const ctx = horizonCtx;
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, width, height);
+
+    const buf = cellBuf;
+    if (!buf) return;
+    const cols = bufCols;
+    const rows = bufRows;
+    buf.fill(0);
+
+    // Resolve every wave onto the grid back-to-front, compositing per cell, so
+    // the horizon paints in one pass of squares with no overdraw seams.
+    for (const wave of waves) {
+      const [sr, sg, sb] = wave.color;
+
+      for (let c = 0; c < cols; c++) {
+        const x = c * CELL + CELL / 2;
+
+        let y =
+          wave.baseY +
+          Math.sin(x * wave.k1 + time * wave.speed1 + wave.phase1) * wave.amp1 +
+          Math.sin(x * wave.k2 - time * wave.speed2 + wave.phase2) * wave.amp2;
+
+        if (mouseX !== -9999) {
+          // The signal peaks toward the cursor: a tall, narrow rise that falls
+          // off fast, so only the columns under the pointer build into a
+          // mountain. Quantising the result makes them step up a row at a time.
+          const dx = x - mouseX;
+          y -= Math.exp(-(dx * dx) / (2 * 78 * 78)) * 78 * wave.mouseDepth;
+        }
+
+        const crest = Math.round(y / CELL);
+        if (crest >= rows) continue;
+
+        for (let r = Math.max(crest, 0); r < rows; r++) {
+          // The two rows at the crest read as the wave's edge; below is body
+          const depth = r - crest;
+          const sa =
+            depth === 0
+              ? wave.lineAlpha
+              : depth === 1
+                ? wave.lineAlpha * 0.45 + wave.fillAlpha
+                : wave.fillAlpha;
+          if (sa <= 0) continue;
+
+          const i = (r * cols + c) * 4;
+          const da = buf[i + 3];
+          const na = sa + da * (1 - sa);
+          if (na <= 0) continue;
+          const w = (da * (1 - sa)) / na;
+          const v = sa / na;
+          buf[i] = sr * v + buf[i] * w;
+          buf[i + 1] = sg * v + buf[i + 1] * w;
+          buf[i + 2] = sb * v + buf[i + 2] * w;
+          buf[i + 3] = na;
+        }
+      }
+    }
+
+    // Single pass of squares. Alpha is quantised so runs of cells share a
+    // fillStyle and the string churn stays bounded.
+    const offset = (CELL - DOT) / 2;
+    let lastStyle = "";
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const i = (r * cols + c) * 4;
+        const a = buf[i + 3];
+        if (a < 0.02) continue;
+        const style = `rgba(${Math.round(buf[i])},${Math.round(buf[i + 1])},${Math.round(buf[i + 2])},${(Math.round(a * 32) / 32).toFixed(3)})`;
+        if (style !== lastStyle) {
+          ctx.fillStyle = style;
+          lastStyle = style;
+        }
+        ctx.fillRect(c * CELL + offset, r * CELL + offset, DOT, DOT);
+      }
+    }
+  }
+
+  function cleanupHorizon() {
+    if (horizonRafId) {
+      cancelAnimationFrame(horizonRafId);
+      horizonRafId = null;
+    }
+    if (themeObserver) {
+      themeObserver.disconnect();
+      themeObserver = null;
+    }
+    if (canvasResizeObserver) {
+      canvasResizeObserver.disconnect();
+      canvasResizeObserver = null;
+    }
+    if (footerObserver) {
+      footerObserver.disconnect();
+      footerObserver = null;
+    }
+    if (mouseListener) {
+      window.removeEventListener("mousemove", mouseListener);
+      mouseListener = null;
+    }
+    if (mouseLeaveListener) {
+      window.removeEventListener("mouseleave", mouseLeaveListener);
+      mouseLeaveListener = null;
+    }
+    horizonCanvas = null;
+    horizonCtx = null;
+    isFooterVisible = false;
+  }
+
+  function initHorizon() {
+    cleanupHorizon();
+
+    horizonCanvas = document.getElementById("horizon-canvas") as HTMLCanvasElement | null;
+    horizonCtx = horizonCanvas ? horizonCanvas.getContext("2d") : null;
+    if (!horizonCanvas || !horizonCtx) return;
+    const canvas = horizonCanvas;
+
+    let logicalWidth = 0;
+    let logicalHeight = 0;
+
+    function handleResize() {
+      if (!horizonCanvas || !horizonCtx) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      horizonCtx.scale(dpr, dpr);
+      logicalWidth = rect.width;
+      logicalHeight = rect.height;
+      generateScene(logicalWidth, logicalHeight);
+      drawScene(logicalWidth, logicalHeight);
+    }
+
+    canvasResizeObserver = new ResizeObserver(() => handleResize());
+    canvasResizeObserver.observe(canvas);
+    handleResize();
+
+    themeObserver = new MutationObserver(() => {
+      if (!horizonCanvas) return;
+      generateScene(logicalWidth, logicalHeight);
+      drawScene(logicalWidth, logicalHeight);
+    });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
+    lastTime = 0;
+    time = 0;
+
+    function animate(timestamp: number) {
+      if (!isFooterVisible || !horizonCtx) {
+        horizonRafId = null;
+        return;
+      }
+
+      const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (!lastTime) lastTime = timestamp;
+      const delta = (timestamp - lastTime) / 1000;
+      lastTime = timestamp;
+      if (!prefersReduced) {
+        time += Math.min(delta, 0.1);
+      }
+
+      if (targetMouseX === -9999) {
+        if (mouseX !== -9999) {
+          mouseX += (-9999 - mouseX) * 0.1;
+          if (Math.abs(mouseX - -9999) < 1) mouseX = -9999;
+        }
+      } else {
+        if (mouseX === -9999) mouseX = targetMouseX;
+        else mouseX += (targetMouseX - mouseX) * 0.15;
+      }
+
+      drawScene(logicalWidth, logicalHeight);
+
+      if (!prefersReduced) {
+        horizonRafId = requestAnimationFrame(animate);
+      } else {
+        horizonRafId = null;
+      }
+    }
+
+    if (window.matchMedia("(pointer: fine)").matches) {
+      mouseListener = (e: MouseEvent) => {
+        const rect = canvas.getBoundingClientRect();
+        targetMouseX = e.clientX - rect.left;
+      };
+      mouseLeaveListener = () => {
+        targetMouseX = -9999;
+      };
+      window.addEventListener("mousemove", mouseListener);
+      window.addEventListener("mouseleave", mouseLeaveListener);
+    }
+
+    footerObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        isFooterVisible = entry.isIntersecting;
+        if (isFooterVisible) {
+          if (!horizonRafId) {
+            lastTime = 0;
+            horizonRafId = requestAnimationFrame(animate);
+          }
+        } else if (horizonRafId) {
+          cancelAnimationFrame(horizonRafId);
+          horizonRafId = null;
+        }
+      });
+    }, { threshold: 0.01 });
+
+    const footerElement = document.querySelector(".footer");
+    if (footerElement) {
+      footerObserver.observe(footerElement);
+    }
+  }
+
   function cleanupFooter() {
+    cleanupHorizon();
     if (splitCta) {
       splitCta.revert();
       splitCta = null;
@@ -130,6 +480,7 @@ const currentYear = new Date().getFullYear();
 
   function initFooter() {
     cleanupFooter();
+    initHorizon();
 
     const ctaText = document.querySelector(".cta-text") as HTMLElement;
     const formContainer = document.querySelector(
@@ -141,7 +492,6 @@ const currentYear = new Date().getFullYear();
     ) as HTMLElement;
 
     if (ctaText) {
-      // SplitText Animation for large CTA
       splitCta = new SplitType(ctaText, { types: "lines,words,chars" });
 
       if (splitCta.chars) {
@@ -246,11 +596,22 @@ const currentYear = new Date().getFullYear();
 <style>
   .footer {
     margin-bottom: 0;
-    padding-bottom: var(--space-lg);
-    min-height: 90vh;
+    padding-top: var(--space-xl);
+    padding-bottom: 240px;
+    min-height: 95vh;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* The horizon canvas is positioned, so it would otherwise composite above
+     the static footer content. Lift the content into its own layer so the
+     pixels always drift behind the copy — including the hover peak. */
+  .footer-content {
+    position: relative;
+    z-index: 1;
   }
 
   .cta-text {
@@ -260,8 +621,16 @@ const currentYear = new Date().getFullYear();
     color: var(--color-text);
     transition: color 0.3s ease;
     cursor: default;
-    font-size: clamp(3.5rem, 14vw, 12rem);
+    font-size: clamp(3rem, 11.5vw, 10.5rem);
     font-weight: 800;
+    /* Cap tops paint right at the box edge with line-height 0.8; the footer's
+       overflow:hidden shaves them when the heading sits flush at its top */
+    padding-top: 0.08em;
+  }
+
+  /* SplitType chars can break mid-word — keep each word on one line */
+  .cta-text :global(.word) {
+    white-space: nowrap;
   }
 
   .footer-grid {
@@ -279,13 +648,28 @@ const currentYear = new Date().getFullYear();
   }
 
   .form-container {
-    padding: var(--space-lg);
+    padding: var(--space-xl);
     border-radius: var(--radius-lg);
     position: relative;
-    min-height: 300px; /* Prevent layout shift */
+    min-height: 300px;
     display: grid;
     grid-template-areas: "stack";
     align-items: center;
+    background: var(--color-glass);
+    border: 1px solid var(--color-glass-border);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: var(--form-shadow);
+    transition: border-color 0.4s var(--ease-out-expo),
+                box-shadow 0.4s var(--ease-out-expo),
+                background-color 0.4s var(--ease-out-expo);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .form-container:hover {
+      border-color: var(--color-accent);
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.12);
+    }
   }
 
   .contact-form {
@@ -304,44 +688,58 @@ const currentYear = new Date().getFullYear();
 
   .form-group {
     position: relative;
-    margin-top: 12px;
+    margin-top: 24px;
   }
 
   .form-input {
     width: 100%;
-    background: transparent;
-    border: none;
-    border-bottom: 2px solid var(--color-border);
-    padding: var(--space-md) 0 var(--space-xs) 0;
+    background: var(--form-input-bg);
+    border: 1.5px solid var(--color-border);
+    padding: 1.25rem 1.25rem;
     color: var(--color-text);
     font-family: var(--font-mono);
     font-size: var(--text-base);
-    transition: all 0.4s var(--ease-out-expo);
-    border-radius: 0;
+    transition: border-color 0.4s var(--ease-out-expo),
+                background-color 0.4s var(--ease-out-expo),
+                color 0.4s var(--ease-out-expo),
+                box-shadow 0.4s var(--ease-out-expo);
+    border-radius: var(--radius-md);
   }
 
   .form-input:focus {
     outline: none;
-    border-bottom-color: var(--color-accent);
+    border-color: var(--color-accent);
+    background: rgba(255, 255, 255, 0.025);
+    box-shadow: 0 0 20px rgba(244, 214, 25, 0.08);
+  }
+
+  :global(html.light) .form-input:focus {
+    background: rgba(0, 0, 0, 0.02);
+    box-shadow: 0 0 20px rgba(27, 72, 123, 0.08);
   }
 
   .form-label {
     position: absolute;
-    top: var(--space-md);
-    left: 0;
+    top: 1.25rem;
+    left: 1.25rem;
     font-family: var(--font-mono);
     font-size: var(--text-base);
     color: var(--color-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.1em;
     pointer-events: none;
-    transition: all 0.3s var(--ease-out-expo);
-    opacity: 0.5;
+    transition: top 0.3s var(--ease-out-expo),
+                left 0.3s var(--ease-out-expo),
+                font-size 0.3s var(--ease-out-expo),
+                color 0.3s var(--ease-out-expo),
+                opacity 0.3s var(--ease-out-expo);
+    opacity: 0.6;
   }
 
   .form-input:focus ~ .form-label,
   .form-input:not(:placeholder-shown) ~ .form-label {
-    top: -12px;
+    top: -1.2rem;
+    left: 0;
     font-size: 0.75rem;
     color: var(--color-accent);
     opacity: 1;
@@ -349,36 +747,52 @@ const currentYear = new Date().getFullYear();
 
   .submit-btn {
     align-self: flex-start;
-    background: var(--color-text);
-    color: var(--color-bg);
-    border: 1px solid var(--color-text);
-    padding: var(--space-md) var(--space-xl);
+    background: var(--color-submit-btn-bg);
+    color: var(--color-submit-btn-text);
+    border: 1.5px solid var(--color-submit-btn-border);
+    padding: 0.9rem 2.2rem;
     border-radius: 100px;
     font-family: var(--font-mono);
     font-size: var(--text-base);
     text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-weight: 600;
+    letter-spacing: 0.05em;
+    font-weight: 700;
     cursor: pointer;
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    transition: all 0.4s var(--ease-out-expo);
+    position: relative;
+    overflow: hidden;
+    z-index: 1;
+    transition: transform 160ms var(--ease-out-expo),
+                background-color 200ms ease,
+                border-color 200ms ease,
+                color 200ms ease,
+                box-shadow 200ms ease;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
   }
 
-  .submit-btn:hover {
-    transform: translateY(-2px);
-    background: transparent;
-    color: var(--color-text);
+  @media (hover: hover) and (pointer: fine) {
+    .submit-btn:hover {
+      transform: translateY(-4px) scale(1.02);
+      background: var(--color-brand-gold);
+      border-color: var(--color-brand-gold);
+      color: #0c1a30;
+      box-shadow: 0 10px 30px rgba(244, 214, 25, 0.25);
+    }
   }
 
-  .submit-btn:hover .arrow {
-    transform: translate(2px, -2px);
+  .submit-btn:active {
+    transform: translateY(1px) scale(0.96);
   }
 
   .submit-btn .arrow {
     display: inline-block;
     transition: transform var(--duration-fast) var(--ease-out-quart);
+  }
+
+  .submit-btn:hover .arrow {
+    transform: translate(3px, -3px);
   }
 
   .submit-btn.sending {
@@ -428,7 +842,6 @@ const currentYear = new Date().getFullYear();
     pointer-events: none;
   }
 
-  /* State classes */
   .form-container.submitted .contact-form {
     opacity: 0;
     visibility: hidden;
@@ -441,14 +854,83 @@ const currentYear = new Date().getFullYear();
     pointer-events: all;
   }
 
+  /* Success Checkmark drawing animation */
+  .success-icon-wrapper {
+    width: 80px;
+    height: 80px;
+    margin-bottom: var(--space-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .success-checkmark {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: block;
+    stroke-width: 3.5;
+    stroke: var(--color-brand-gold);
+    stroke-miterlimit: 10;
+    box-shadow: inset 0px 0px 0px var(--color-brand-gold);
+    animation: fill-checkmark .4s ease-in-out .4s forwards, scale-checkmark .3s ease-in-out .9s forwards;
+  }
+
+  .checkmark-circle {
+    stroke-dasharray: 166;
+    stroke-dashoffset: 166;
+    stroke-width: 3.5;
+    stroke-miterlimit: 10;
+    stroke: rgba(244, 214, 25, 0.2);
+    fill: none;
+    animation: stroke-circle 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+  }
+
+  .checkmark-check {
+    transform-origin: 50% 50%;
+    stroke-dasharray: 48;
+    stroke-dashoffset: 48;
+    stroke-width: 3.5;
+    stroke: var(--color-brand-gold);
+    animation: stroke-check 0.4s cubic-bezier(0.65, 0, 0.45, 1) 0.6s forwards;
+  }
+
+  @keyframes stroke-circle {
+    100% {
+      stroke-dashoffset: 0;
+      stroke: var(--color-brand-gold);
+    }
+  }
+
+  @keyframes stroke-check {
+    100% {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes scale-checkmark {
+    0%, 100% {
+      transform: none;
+    }
+    50% {
+      transform: scale3d(1.1, 1.1, 1);
+    }
+  }
+
+  @keyframes fill-checkmark {
+    100% {
+      box-shadow: inset 0px 0px 0px 30px rgba(244, 214, 25, 0.05);
+    }
+  }
+
   .success-title {
     font-family: var(--font-mono);
-    font-size: 2.5rem;
-    line-height: 1;
+    font-size: 2.2rem;
+    line-height: 1.1;
     color: var(--color-brand-gold);
-    margin-bottom: var(--space-md);
+    margin-bottom: var(--space-xs);
     text-transform: uppercase;
-    letter-spacing: -0.05em;
+    letter-spacing: -0.02em;
   }
 
   .success-text {
@@ -475,54 +957,195 @@ const currentYear = new Date().getFullYear();
   }
 
   .footer-bottom {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-xl);
-    border-top: 1px solid var(--color-border);
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-lg);
+    /* Pixel-dot rule — matches the marquee edges and dissolve language */
+    border-top: 2px solid transparent;
+    border-image: var(--pixel-rule) 2;
     padding-top: var(--space-lg);
+    margin-top: var(--space-lg);
   }
 
-  @media (min-width: 768px) {
+  @media (min-width: 968px) {
     .footer-bottom {
-      flex-direction: row;
-      justify-content: space-between;
-      align-items: flex-start;
+      grid-template-columns: 2.5fr 1fr;
+      align-items: center;
     }
   }
 
+  /* Channel index — the links read as rows of a terminal listing rather than
+     buttons: hairline-separated, monospace-numbered, revealing their purpose
+     on hover via a vertical flip. */
   .links-grid {
     display: flex;
-    gap: var(--space-sm);
-    flex-wrap: wrap;
+    flex-direction: column;
+    width: 100%;
+    border-top: 1px solid var(--color-border);
+  }
+
+  @media (min-width: 768px) {
+    .links-grid {
+      flex-direction: row;
+      border-top: none;
+    }
   }
 
   .footer-link {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    height: 52px;
+    padding-right: var(--space-sm);
+    position: relative;
+    text-decoration: none;
+    color: var(--color-text);
+    border-bottom: 1px solid var(--color-border);
+    transition: color 0.4s var(--ease-out-expo);
+  }
+
+  @media (min-width: 768px) {
+    .footer-link {
+      border-bottom: none;
+      border-top: 1px solid var(--color-border);
+      padding-left: var(--space-sm);
+      padding-right: var(--space-md);
+    }
+
+    /* Pixel tick between channels, echoing the rule above */
+    .footer-link + .footer-link::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 25%;
+      bottom: 25%;
+      width: 1px;
+      background: var(--color-border);
+    }
+  }
+
+  /* The scan line: a gold rule that wipes across the row on hover */
+  .footer-link::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 1px;
+    background: var(--color-accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.5s var(--ease-out-expo);
+  }
+
+  @media (min-width: 768px) {
+    .footer-link::after {
+      bottom: auto;
+      top: -1px;
+    }
+  }
+
+  .footer-link:hover::after,
+  .footer-link:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  .footer-link:focus-visible {
+    outline: none;
+    color: var(--color-accent);
+  }
+
+  .link-index {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    letter-spacing: 0.1em;
+    line-height: 1;
+    flex-shrink: 0;
+    transition: color 0.4s var(--ease-out-expo);
+  }
+
+  .footer-link:hover .link-index,
+  .footer-link:focus-visible .link-index {
+    color: var(--color-accent);
+  }
+
+  /* Two stacked faces; the row scrolls to the second on hover */
+  .link-flip {
+    position: relative;
+    display: block;
+    flex: 1;
+    height: 1.15em;
+    overflow: hidden;
+  }
+
+  .link-face {
+    position: absolute;
+    inset: 0;
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    font-size: var(--text-base);
-    padding: var(--space-xs) var(--space-md);
-    border: 1px solid var(--color-border);
-    border-radius: 100px;
-    background: rgba(255, 255, 255, 0.01);
-    backdrop-filter: blur(10px);
-    transition: all 0.3s var(--ease-out-expo);
+    transition: transform 0.5s var(--ease-out-expo);
   }
 
-  .footer-link:hover {
-    background: var(--color-text);
-    color: var(--color-bg);
-    border-color: var(--color-text);
-    transform: translateY(-2px);
+  .link-face-in {
+    transform: translateY(100%);
+    color: var(--color-accent);
+  }
+
+  .footer-link:hover .link-face-out,
+  .footer-link:focus-visible .link-face-out {
+    transform: translateY(-100%);
+  }
+
+  .footer-link:hover .link-face-in,
+  .footer-link:focus-visible .link-face-in {
+    transform: translateY(0);
+  }
+
+  .social-icon {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    flex-shrink: 0;
+  }
+
+  .link-name {
+    font-size: var(--text-base);
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .link-face-in .link-name {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: var(--text-sm);
   }
 
   .footer-link .arrow {
     display: inline-block;
-    transition: transform var(--duration-fast) var(--ease-out-quart);
+    margin-left: auto;
+    font-size: 1rem;
+    color: var(--color-text-muted);
+    transition: transform 0.5s var(--ease-out-expo),
+                color 0.4s var(--ease-out-expo);
   }
 
-  .footer-link:hover .arrow {
-    transform: translate(2px, -2px);
+  .footer-link:hover .arrow,
+  .footer-link:focus-visible .arrow {
+    transform: translate(3px, -3px);
+    color: var(--color-accent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .link-face,
+    .footer-link::after,
+    .footer-link .arrow {
+      transition: none;
+    }
   }
 
   .footer-right {
@@ -542,5 +1165,42 @@ const currentYear = new Date().getFullYear();
     font-size: var(--text-sm);
     color: var(--color-text-muted);
     opacity: 0.6;
+  }
+
+  /* Footer signal horizon */
+  .footer-horizon {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 220px;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+    /* Fade the band's upper edge so the waves emerge from the page. The long
+       ramp also keeps the pixels sparse at the top of the band, which is the
+       only place the hover peak can reach the links above it. */
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.25) 28%,
+      rgba(0, 0, 0, 0.7) 48%,
+      black 70%
+    );
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.25) 28%,
+      rgba(0, 0, 0, 0.7) 48%,
+      black 70%
+    );
+  }
+
+  .footer-horizon canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
   }
 </style>

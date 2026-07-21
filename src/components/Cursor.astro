@@ -18,6 +18,12 @@
 
   let cursorCleanupFns: (() => void)[] = [];
 
+  // Survives view-transition swaps (module scope), so the cursor can be
+  // restored at its real position on the new page instead of flashing at
+  // the top-left origin of the freshly-rendered elements.
+  let lastMouseX = -1;
+  let lastMouseY = -1;
+
   function cleanupCursor() {
     cursorCleanupFns.forEach((fn) => fn());
     cursorCleanupFns = [];
@@ -77,12 +83,37 @@
       });
     }
 
+    let isLocked = false;
+    let lockedElement: HTMLElement | null = null;
+
     if (
       window.matchMedia("(pointer: fine)").matches &&
       cursorDot &&
       cursorFollower
     ) {
+      // Reusable setters/tweens — mousemove is the hottest event on the page,
+      // so retarget one tween per axis instead of allocating tweens per event.
+      const dotSetX = gsap.quickSetter(cursorDot, "x", "px");
+      const dotSetY = gsap.quickSetter(cursorDot, "y", "px");
+      const followerXTo = gsap.quickTo(cursorFollower, "x", { duration: 0.15, ease: "power3.out" });
+      const followerYTo = gsap.quickTo(cursorFollower, "y", { duration: 0.15, ease: "power3.out" });
+
+      // Restore position from before the page swap so there's no dead
+      // window where the cursor sits at (0, 0)
+      if (lastMouseX >= 0) {
+        gsap.set([cursorDot, cursorFollower], {
+          x: lastMouseX,
+          y: lastMouseY,
+          xPercent: -50,
+          yPercent: -50,
+          opacity: 1,
+        });
+        isVisible = true;
+      }
+
       const mousemoveHandler = (e: MouseEvent) => {
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
         if (!isVisible) {
           gsap.set([cursorDot, cursorFollower], {
             x: e.clientX,
@@ -95,18 +126,20 @@
           return;
         }
 
-        gsap.set(cursorDot, {
-          x: e.clientX,
-          y: e.clientY,
-        });
+        dotSetX(e.clientX);
+        dotSetY(e.clientY);
 
-        gsap.to(cursorFollower, {
-          x: e.clientX,
-          y: e.clientY,
-          duration: 0.25,
-          ease: "power2.out",
-          overwrite: "auto",
-        });
+        if (isLocked && lockedElement) {
+          const rect = lockedElement.getBoundingClientRect();
+          const centerX = rect.left + rect.width / 2;
+          const centerY = rect.top + rect.height / 2;
+          // Pull slightly toward mouse position
+          followerXTo(centerX + (e.clientX - centerX) * 0.12);
+          followerYTo(centerY + (e.clientY - centerY) * 0.12);
+        } else {
+          followerXTo(e.clientX);
+          followerYTo(e.clientY);
+        }
       };
 
       window.addEventListener("mousemove", mousemoveHandler);
@@ -114,37 +147,120 @@
         window.removeEventListener("mousemove", mousemoveHandler),
       );
 
-      const interactiveElements = document.querySelectorAll(
-        "a, button, .project-card, .blog-card, .blog-link",
-      );
+      // Hover listeners get rebound on every astro:page-load, so track them
+      // separately and unbind first — otherwise the initial page double-binds.
+      let hoverCleanupFns: (() => void)[] = [];
+      cursorCleanupFns.push(() => {
+        hoverCleanupFns.forEach((fn) => fn());
+        hoverCleanupFns = [];
+      });
 
-      interactiveElements.forEach((el) => {
-        const enterHandler = () => {
-          gsap.to(cursorFollower, {
-            scale: 2,
-            backgroundColor: "rgba(255, 255, 255, 1)",
-            border: "none",
-            duration: 0.3,
+      const updateInteractiveElements = () => {
+        hoverCleanupFns.forEach((fn) => fn());
+        hoverCleanupFns = [];
+        const interactiveElements = document.querySelectorAll(
+          "a, button, .project-card, .blog-card, .blog-link, .footer-link, .cursor-toggle, .theme-toggle",
+        );
+
+        interactiveElements.forEach((el) => {
+          const htmlEl = el as HTMLElement;
+          const enterHandler = () => {
+            // Never reveal the cursor before its position is known —
+            // mouseenter can fire on a stationary pointer right after a
+            // page swap, while the elements still sit at the origin
+            if (!isVisible) return;
+            const rect = htmlEl.getBoundingClientRect();
+            const isBadgeOrBtn = (htmlEl.tagName === "BUTTON" ||
+                                 htmlEl.classList.contains("view-all-link") ||
+                                 htmlEl.classList.contains("logo")) &&
+                                 !htmlEl.classList.contains("footer-link") &&
+                                 !htmlEl.classList.contains("about-link");
+
+            const isLight = document.documentElement.classList.contains("light");
+            const hoverBg = isLight ? "rgba(27, 72, 123, 0.08)" : "rgba(244, 214, 25, 0.08)";
+
+            if (isBadgeOrBtn) {
+              isLocked = true;
+              lockedElement = htmlEl;
+              const radius = window.getComputedStyle(htmlEl).borderRadius;
+
+              // Snap to the element centre now rather than waiting for the next
+              // mousemove — entering an element without moving further (or
+              // arriving at its edge) otherwise leaves the box resized but
+              // still parked at the pointer, so it frames only part of the target.
+              const centerX = rect.left + rect.width / 2;
+              const centerY = rect.top + rect.height / 2;
+              followerXTo(centerX + (lastMouseX - centerX) * 0.12);
+              followerYTo(centerY + (lastMouseY - centerY) * 0.12);
+
+              gsap.to(cursorFollower, {
+                width: rect.width + 12,
+                height: rect.height + 12,
+                scaleX: 1,
+                scaleY: 1,
+                borderRadius: radius && radius !== "0px" ? radius : "8px",
+                backgroundColor: hoverBg,
+                border: "1.5px solid var(--color-accent)",
+                opacity: 1,
+                duration: 0.2,
+                ease: "power2.out",
+                overwrite: "auto",
+              });
+              gsap.to(cursorDot, { scale: 0.5, opacity: 0, duration: 0.2 });
+            } else {
+              gsap.to(cursorFollower, {
+                width: 40,
+                height: 40,
+                scaleX: 1.4,
+                scaleY: 1.4,
+                borderRadius: "50%",
+                backgroundColor: hoverBg,
+                border: "1.5px solid var(--color-accent)",
+                opacity: 1,
+                duration: 0.2,
+                ease: "power2.out",
+                overwrite: "auto",
+              });
+              gsap.to(cursorDot, { scale: 0.5, opacity: 0, duration: 0.2 });
+            }
+          };
+
+          const leaveHandler = () => {
+            isLocked = false;
+            lockedElement = null;
+            if (!isVisible) return;
+
+            gsap.to(cursorFollower, {
+              width: 40,
+              height: 40,
+              scaleX: 1,
+              scaleY: 1,
+              borderRadius: "50%",
+              backgroundColor: "transparent",
+              border: "1px solid var(--color-text)",
+              opacity: 0.5,
+              duration: 0.25,
+              ease: "power2.out",
+              overwrite: "auto",
+            });
+            gsap.to(cursorDot, { scale: 1, opacity: 1, duration: 0.25 });
+          };
+
+          htmlEl.addEventListener("mouseenter", enterHandler as EventListener);
+          htmlEl.addEventListener("mouseleave", leaveHandler);
+          hoverCleanupFns.push(() => {
+            htmlEl.removeEventListener("mouseenter", enterHandler as EventListener);
+            htmlEl.removeEventListener("mouseleave", leaveHandler);
           });
-          gsap.to(cursorDot, { scale: 0, duration: 0.3 });
-        };
-
-        const leaveHandler = () => {
-          gsap.to(cursorFollower, {
-            scale: 1,
-            backgroundColor: "transparent",
-            border: "1px solid var(--color-text)",
-            duration: 0.3,
-          });
-          gsap.to(cursorDot, { scale: 1, duration: 0.3 });
-        };
-
-        el.addEventListener("mouseenter", enterHandler);
-        el.addEventListener("mouseleave", leaveHandler);
-        cursorCleanupFns.push(() => {
-          el.removeEventListener("mouseenter", enterHandler);
-          el.removeEventListener("mouseleave", leaveHandler);
         });
+      };
+
+      updateInteractiveElements();
+
+      // Re-initialize for dynamic route content (in case new elements load)
+      document.addEventListener("astro:page-load", updateInteractiveElements);
+      cursorCleanupFns.push(() => {
+        document.removeEventListener("astro:page-load", updateInteractiveElements);
       });
     }
   }
@@ -209,6 +325,8 @@
     width: 8px;
     height: 8px;
     background-color: var(--color-text);
+    /* A square pixel, not a dot — the site's dither language */
+    border-radius: 1px;
     mix-blend-mode: normal; /* "difference" can be unpredictable on complex light backgrounds */
     z-index: 10002;
   }
@@ -217,6 +335,8 @@
     width: 40px;
     height: 40px;
     border: 1px solid var(--color-text);
-    mix-blend-mode: difference;
+    mix-blend-mode: normal;
+    opacity: 0.5;
+    background: transparent;
   }
 </style>

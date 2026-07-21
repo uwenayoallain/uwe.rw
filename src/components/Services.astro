@@ -99,13 +99,19 @@ const services = [
         grid-template-columns: 1fr 3fr 1fr;
         align-items: flex-start;
         padding: var(--space-lg) var(--space-md);
-        border-top: 1px solid var(--color-border);
-        transition: background-color 0.3s ease, border-color 0.4s ease;
+        border-top: 2px solid transparent;
+        border-image: var(--pixel-rule) 2;
+        transition: background-color 0.3s ease, border-color 0.4s ease, transform 0.16s ease;
         text-decoration: none;
         color: inherit;
         border-radius: var(--radius-sm);
         position: relative;
         overflow: hidden;
+        --service-spotlight: rgba(244, 214, 25, 0.04);
+    }
+
+    :global(html.light) .service-item {
+        --service-spotlight: rgba(27, 72, 123, 0.04);
     }
 
     .service-item::before {
@@ -115,7 +121,7 @@ const services = [
         left: 0;
         right: 0;
         bottom: 0;
-        background: radial-gradient(350px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), rgba(244, 214, 25, 0.04), transparent 80%);
+        background: radial-gradient(350px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), var(--service-spotlight), transparent 80%);
         opacity: 0;
         transition: opacity 0.4s ease;
         pointer-events: none;
@@ -123,12 +129,19 @@ const services = [
         border-radius: var(--radius-sm);
     }
 
-    .service-item:hover::before {
-        opacity: 1;
+    @media (hover: hover) and (pointer: fine) {
+        .service-item:hover::before {
+            opacity: 1;
+        }
+    }
+
+    .service-item:active {
+        transform: scale(0.98);
     }
 
     .service-item:last-child {
-        border-bottom: 1px solid var(--color-border);
+        border-bottom: 2px solid transparent;
+        border-image: var(--pixel-rule) 2;
     }
 
     .service-item:hover {
@@ -217,6 +230,10 @@ const services = [
 
     function initSpotlights() {
         cleanupSpotlights();
+
+        const hasFinePointer = window.matchMedia("(pointer: fine)").matches;
+        if (!hasFinePointer) return;
+
         const items = document.querySelectorAll(".service-item");
         items.forEach((item) => {
             const handleMouseMove = (e: MouseEvent) => {

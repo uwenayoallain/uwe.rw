@@ -2,10 +2,11 @@
 import { type CollectionEntry, getCollection, render } from "astro:content";
 import Layout from "../../layouts/Layout.astro";
 import { Image } from "astro:assets";
+import { shouldShowPost } from "../../config/site";
 
 export async function getStaticPaths() {
   const posts = await getCollection("posts");
-  return posts.map((post) => ({
+  return posts.filter((post) => shouldShowPost(post.data.draft)).map((post) => ({
     params: { slug: post.id },
     props: post,
   }));
@@ -44,7 +45,7 @@ const { Content } = await render(post);
 
     {
       post.data.heroImage && (
-        <div class='hero-image-wrapper'>
+        <div class='hero-image-wrapper' data-pixel-reveal>
           <Image
             src={post.data.heroImage}
             alt={post.data.title}
@@ -284,15 +285,24 @@ const { Content } = await render(post);
     margin-bottom: var(--space-lg);
   }
 
+  /* Ink underline: draws in from the left on hover, exits to the right —
+     background-image based so it wraps across multi-line links. */
   .content :global(a) {
     color: var(--color-brand-gold);
     text-decoration: none;
-    border-bottom: 1px solid transparent;
-    transition: border-color 0.3s ease;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-position: left 100%;
+    background-repeat: no-repeat;
+    transition: background-size 0.4s var(--ease-out-expo);
   }
 
   .content :global(a:hover) {
-    border-color: var(--color-brand-gold);
+    background-size: 100% 1px;
+  }
+
+  .content :global(a:not(:hover)) {
+    background-position: right 100%;
   }
 
   .content :global(blockquote) {

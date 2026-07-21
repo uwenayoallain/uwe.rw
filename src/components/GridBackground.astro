@@ -4,6 +4,7 @@
     <div class='grid-lines vertical'></div>
     <div class='grid-lines horizontal'></div>
     <div class='grid-spotlight'></div>
+
 </div>
 
 <script>
@@ -39,13 +40,22 @@
         let y = targetY;
         let active = false;
 
+        let targetPX = 0;
+        let targetPY = 0;
+        let px = 0;
+        let py = 0;
+
         const moveHandler = (e: MouseEvent) => {
             targetX = e.clientX;
             targetY = e.clientY;
+            targetPX = (e.clientX / window.innerWidth) - 0.5;
+            targetPY = (e.clientY / window.innerHeight) - 0.5;
             if (!active) {
                 active = true;
                 x = targetX;
                 y = targetY;
+                px = targetPX;
+                py = targetPY;
                 container.style.setProperty("--spot-opacity", "1");
             }
         };
@@ -53,21 +63,51 @@
         const leaveHandler = () => {
             active = false;
             container.style.setProperty("--spot-opacity", "0");
+            targetPX = 0;
+            targetPY = 0;
         };
 
+        let ticking = false;
         const tick = () => {
             x += (targetX - x) * 0.06;
             y += (targetY - y) * 0.06;
+            px += (targetPX - px) * 0.08;
+            py += (targetPY - py) * 0.08;
             container.style.setProperty("--spot-x", `${x}px`);
             container.style.setProperty("--spot-y", `${y}px`);
+            container.style.setProperty("--plant-dx", px.toFixed(4));
+            container.style.setProperty("--plant-dy", py.toFixed(4));
+
+            // Sleep once the lerp has converged — no point burning a RAF
+            // (and a style recalc) per frame while the mouse is idle.
+            const converged =
+                Math.abs(targetX - x) < 0.1 &&
+                Math.abs(targetY - y) < 0.1 &&
+                Math.abs(targetPX - px) < 0.0005 &&
+                Math.abs(targetPY - py) < 0.0005;
+            if (converged) {
+                ticking = false;
+                return;
+            }
             rafId = requestAnimationFrame(tick);
         };
-        rafId = requestAnimationFrame(tick);
+        const wake = () => {
+            if (!ticking) {
+                ticking = true;
+                rafId = requestAnimationFrame(tick);
+            }
+        };
+        wake();
 
-        window.addEventListener("mousemove", moveHandler, { passive: true });
+        const moveAndWake = (e: MouseEvent) => {
+            moveHandler(e);
+            wake();
+        };
+
+        window.addEventListener("mousemove", moveAndWake, { passive: true });
         document.documentElement.addEventListener("mouseleave", leaveHandler);
         cleanupFns.push(() => {
-            window.removeEventListener("mousemove", moveHandler);
+            window.removeEventListener("mousemove", moveAndWake);
             document.documentElement.removeEventListener(
                 "mouseleave",
                 leaveHandler,
@@ -99,12 +139,17 @@
         --spot-x: 50vw;
         --spot-y: 40vh;
         --spot-opacity: 0;
+        --plant-dx: 0;
+        --plant-dy: 0;
     }
 
+    /* The masks live on the parents; the pattern lives on an oversized
+       ::before that drifts via transform (compositor-only), so the constant
+       drift never repaints the full viewport like animating
+       background-position did. One 100px tile of travel loops seamlessly. */
     .grid-lines {
         position: absolute;
         inset: 0;
-        background-size: 100px 100px;
         mask-image: radial-gradient(
             circle at center,
             black 40%,
@@ -115,10 +160,18 @@
             black 40%,
             transparent 80%
         );
-        animation: grid-drift 90s linear infinite;
     }
 
-    .vertical {
+    .grid-lines::before {
+        content: "";
+        position: absolute;
+        inset: -100px;
+        background-size: 100px 100px;
+        animation: grid-drift 90s linear infinite;
+        will-change: transform;
+    }
+
+    .vertical::before {
         background-image: linear-gradient(
             to right,
             var(--color-grid) 1px,
@@ -126,7 +179,7 @@
         );
     }
 
-    .horizontal {
+    .horizontal::before {
         background-image: linear-gradient(
             to bottom,
             var(--color-grid) 1px,
@@ -139,10 +192,6 @@
     .grid-spotlight {
         position: absolute;
         inset: 0;
-        background-size: 100px 100px;
-        background-image:
-            linear-gradient(to right, var(--color-text) 1px, transparent 1px),
-            linear-gradient(to bottom, var(--color-text) 1px, transparent 1px);
         opacity: calc(var(--spot-opacity) * 0.07);
         transition: opacity 0.6s ease;
         mask-image: radial-gradient(
@@ -155,27 +204,40 @@
             black 0%,
             transparent 100%
         );
+    }
+
+    .grid-spotlight::before {
+        content: "";
+        position: absolute;
+        inset: -100px;
+        background-size: 100px 100px;
+        background-image:
+            linear-gradient(to right, var(--color-text) 1px, transparent 1px),
+            linear-gradient(to bottom, var(--color-text) 1px, transparent 1px);
         animation: grid-drift 90s linear infinite;
+        will-change: transform;
     }
 
     @keyframes grid-drift {
         from {
-            background-position: 0 0;
+            transform: translate3d(0, 0, 0);
         }
 
         to {
-            background-position: 100px 100px;
+            transform: translate3d(100px, 100px, 0);
         }
     }
 
     /* Faint color washes drifting behind the grid — extends the hero's
        gold/navy orb language across the whole site, at lower intensity. */
+    /* No blur filter — filtering a 60vmax layer costs a GPU pass on every
+       animated frame, and the radial gradients already fade just as softly
+       with a gentler falloff curve. */
     .ambient {
         position: absolute;
         width: 60vmax;
         height: 60vmax;
         border-radius: 50%;
-        filter: blur(120px);
         opacity: 0.08;
         will-change: transform;
     }
@@ -186,7 +248,8 @@
         background: radial-gradient(
             circle,
             var(--color-brand-gold) 0%,
-            transparent 70%
+            color-mix(in srgb, var(--color-brand-gold) 35%, transparent) 35%,
+            transparent 68%
         );
         animation: ambient-drift-a 38s ease-in-out infinite alternate;
     }
@@ -197,7 +260,8 @@
         background: radial-gradient(
             circle,
             var(--color-brand-navy) 0%,
-            transparent 70%
+            color-mix(in srgb, var(--color-brand-navy) 35%, transparent) 35%,
+            transparent 68%
         );
         animation: ambient-drift-b 46s ease-in-out infinite alternate;
     }
@@ -221,4 +285,6 @@
             transform: translate(10vmax, -8vmax) scale(1);
         }
     }
+
+
 </style>

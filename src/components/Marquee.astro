@@ -1,0 +1,89 @@
+---
+const items = [
+  "Available for work",
+  "Software Developer",
+  "Kigali · Rwanda",
+  "uwe.rw",
+  "Let's build something",
+];
+// Repeat so one copy is always wider than the viewport
+const sequence = [...items, ...items, ...items];
+---
+
+<div class='marquee' aria-hidden='true'>
+  <div class='marquee-track'>
+    <span class='marquee-content'>
+      {sequence.map((item) => (
+        <span class='marquee-item'>{item}<span class='marquee-sep'>✦</span></span>
+      ))}
+    </span>
+    <span class='marquee-content'>
+      {sequence.map((item) => (
+        <span class='marquee-item'>{item}<span class='marquee-sep'>✦</span></span>
+      ))}
+    </span>
+  </div>
+</div>
+
+<style>
+  .marquee {
+    overflow: hidden;
+    background-color: var(--color-brand-navy);
+    color: var(--color-brand-gold);
+    /* Pixel-dot rules instead of solid hairlines — the site's dither language */
+    border-top: 3px solid transparent;
+    border-bottom: 3px solid transparent;
+    border-image: var(--pixel-rule) 3;
+    padding: 14px 0;
+    position: relative;
+    z-index: 1;
+  }
+
+  .marquee-track {
+    display: flex;
+    width: max-content;
+    animation: marquee-scroll 40s linear infinite;
+    will-change: transform;
+  }
+
+  .marquee:hover .marquee-track {
+    animation-play-state: paused;
+  }
+
+  .marquee-content {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .marquee-item {
+    display: flex;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    white-space: nowrap;
+  }
+
+  .marquee-sep {
+    margin: 0 1.5rem;
+    font-size: 0.7em;
+    opacity: 0.6;
+  }
+
+  @keyframes marquee-scroll {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marquee-track {
+      animation: none;
+    }
+  }
+</style>

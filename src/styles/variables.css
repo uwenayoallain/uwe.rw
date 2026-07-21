@@ -11,6 +11,12 @@
     --color-glass-border: rgba(255, 255, 255, 0.04);
     --color-grid: rgba(255, 255, 255, 0.04);
 
+    --form-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+    --form-input-bg: rgba(255, 255, 255, 0.015);
+    --color-submit-btn-bg: #ffffff;
+    --color-submit-btn-text: #0c1a30;
+    --color-submit-btn-border: #ffffff;
+
     /* Typography */
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --font-mono: 'Space Grotesk', monospace;
@@ -36,8 +42,11 @@
     --space-2xl: 8rem;
     --space-3xl: 12rem;
 
+    /* Pixel rule — hairline dividers as rows of square dots (dither language) */
+    --pixel-rule: repeating-linear-gradient(90deg, var(--color-border) 0 3px, transparent 3px 6px);
+
     /* Layout */
-    --container-width: 1280px;
+    --container-width: 1440px;
     --radius-sm: 8px;
     --radius-md: 16px;
     --radius-lg: 24px;
@@ -60,9 +69,15 @@
         --color-text-muted: #666666;
         --color-accent: #1B487B;
         --color-border: #E5E5E5;
-        --color-glass: rgba(255, 255, 255, 0.6);
+        --color-glass: rgba(255, 255, 255, 0.7);
         --color-glass-border: rgba(0, 0, 0, 0.05);
         --color-grid: rgba(0, 0, 0, 0.03);
+
+        --form-shadow: 0 20px 40px rgba(0, 0, 0, 0.06);
+        --form-input-bg: rgba(0, 0, 0, 0.015);
+        --color-submit-btn-bg: var(--color-accent);
+        --color-submit-btn-text: #ffffff;
+        --color-submit-btn-border: var(--color-accent);
     }
 }
 
@@ -75,7 +90,13 @@
     --color-text-muted: #666666;
     --color-accent: #1B487B;
     --color-border: #E5E5E5;
-    --color-glass: rgba(255, 255, 255, 0.6);
+    --color-glass: rgba(255, 255, 255, 0.7);
     --color-glass-border: rgba(0, 0, 0, 0.05);
     --color-grid: rgba(0, 0, 0, 0.03);
+
+    --form-shadow: 0 20px 40px rgba(0, 0, 0, 0.06);
+    --form-input-bg: rgba(0, 0, 0, 0.015);
+    --color-submit-btn-bg: var(--color-accent);
+    --color-submit-btn-text: #ffffff;
+    --color-submit-btn-border: var(--color-accent);
 }

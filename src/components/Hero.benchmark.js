@@ -1,26 +1,41 @@
 import fs from 'fs';
 import path from 'path';
 import { performance } from 'perf_hooks';
+import ts from 'typescript';
 
 // 1. Read Hero.astro and extract the GameOfLife class
 const heroAstroPath = path.resolve('src/components/Hero.astro');
 const fileContent = fs.readFileSync(heroAstroPath, 'utf8');
 
-// Find the GameOfLife class definition inside the <script> block
-const classMatch = fileContent.match(/class GameOfLife[\s\S]+?\n  \}\n\s*(?=function updateTime)/) || fileContent.match(/class GameOfLife[\s\S]+?\}\n\s*\}\n/);
-if (!classMatch) {
+const scriptMatch = fileContent.match(/<script>([\s\S]*?)<\/script>/);
+if (!scriptMatch) {
+  console.error("Failed to find the script block in Hero.astro");
+  process.exit(1);
+}
+
+const sourceFile = ts.createSourceFile(
+  'Hero.ts',
+  scriptMatch[1],
+  ts.ScriptTarget.Latest,
+  true,
+  ts.ScriptKind.TS,
+);
+const classNode = sourceFile.statements.find(
+  (statement) =>
+    ts.isClassDeclaration(statement) && statement.name?.text === 'GameOfLife',
+);
+
+if (!classNode) {
   console.error("Failed to find GameOfLife class in Hero.astro");
   process.exit(1);
 }
 
-let classCode = classMatch[0];
-
-// Strip TypeScript annotations
-classCode = classCode.replace(/^\s*[a-zA-Z0-9_]+!?:[^=;\n]+;/gm, '');
-classCode = classCode.replace(/\(([^)]+)\)/g, (match, p1) => {
-  return '(' + p1.replace(/:[^,)]+/g, '') + ')';
-});
-classCode = classCode.replace(/!;/g, ';').replace(/!\)/g, ')').replace(/\s+as\s+[a-zA-Z0-9_]+/g, '');
+const classCode = ts.transpileModule(classNode.getText(sourceFile), {
+  compilerOptions: {
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.None,
+  },
+}).outputText;
 
 // Mock DOM & canvas environment for benchmarking JS overhead
 class MockCanvas {

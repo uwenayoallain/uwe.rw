@@ -2,10 +2,11 @@
 import Layout from "../../layouts/Layout.astro";
 import { getCollection } from "astro:content";
 import { Image } from "astro:assets";
+import { shouldShowPost } from "../../config/site";
 
-const posts = (await getCollection("posts")).sort(
-    (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
-);
+const posts = (await getCollection("posts"))
+    .filter((post) => shouldShowPost(post.data.draft))
+    .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 ---
 
 <Layout title="Blog | UWENAYO Alain Pacifique">
@@ -21,51 +22,70 @@ const posts = (await getCollection("posts")).sort(
 
         <section class="blog-list-section section">
             <div class="container">
-                <div class="blog-grid">
-                    {
-                        posts.map((post) => (
-                            <a
-                                href={`/blog/${post.id}/`}
-                                class="blog-card fade-up"
-                            >
-                                <div class="blog-image-container">
-                                    {post.data.heroImage && (
-                                        <Image
-                                            src={post.data.heroImage}
-                                            alt={post.data.title}
-                                            class="blog-image"
-                                            width={600}
-                                            loading="lazy"
-                                        />
-                                    )}
-                                </div>
-                                <div class="blog-content">
-                                    <div class="blog-meta">
-                                        <span class="blog-date">
-                                            {post.data.pubDate.toLocaleDateString(
-                                                "en-US",
-                                                {
-                                                    year: "numeric",
-                                                    month: "long",
-                                                    day: "numeric",
-                                                },
-                                            )}
-                                        </span>
-                                        <span class="blog-tag">
-                                            {post.data.tags[0]}
-                                        </span>
+                {
+                    posts.length > 0 ? (
+                        <div class="blog-grid">
+                            {posts.map((post) => (
+                                <a
+                                    href={`/blog/${post.id}/`}
+                                    class="blog-card fade-up"
+                                >
+                                    <div class="blog-image-container" data-pixel-reveal>
+                                        {post.data.heroImage && (
+                                            <Image
+                                                src={post.data.heroImage}
+                                                alt={post.data.title}
+                                                class={`blog-image ${post.data.heroImageDark ? "light-mode-image" : ""}`}
+                                                width={600}
+                                                loading="lazy"
+                                            />
+                                        )}
+                                        {post.data.heroImageDark && (
+                                            <Image
+                                                src={post.data.heroImageDark}
+                                                alt={post.data.title}
+                                                class="blog-image dark-mode-image"
+                                                width={600}
+                                                loading="lazy"
+                                            />
+                                        )}
                                     </div>
-                                    <h2 class="blog-title">
-                                        {post.data.title}
-                                    </h2>
-                                    <p class="blog-description">
-                                        {post.data.description}
-                                    </p>
-                                </div>
-                            </a>
-                        ))
-                    }
-                </div>
+                                    <div class="blog-content">
+                                        <div class="blog-meta">
+                                            <span class="blog-date">
+                                                {post.data.pubDate.toLocaleDateString(
+                                                    "en-US",
+                                                    {
+                                                        year: "numeric",
+                                                        month: "long",
+                                                        day: "numeric",
+                                                    },
+                                                )}
+                                            </span>
+                                            <span class="blog-tag">
+                                                {post.data.tags[0]}
+                                            </span>
+                                            {post.data.draft && (
+                                                <span class="draft-tag">Local draft</span>
+                                            )}
+                                        </div>
+                                        <h2 class="blog-title">
+                                            {post.data.title}
+                                        </h2>
+                                        <p class="blog-description">
+                                            {post.data.description}
+                                        </p>
+                                    </div>
+                                </a>
+                            ))}
+                        </div>
+                    ) : (
+                        <div class="empty-state fade-up">
+                            <p class="empty-label font-mono">No published posts yet</p>
+                            <p>The first article is still being drafted.</p>
+                        </div>
+                    )
+                }
             </div>
         </section>
     </main>
@@ -78,7 +98,8 @@ const posts = (await getCollection("posts")).sort(
 
     .page-hero {
         padding: var(--space-lg) 0;
-        border-bottom: 1px solid var(--color-border);
+        border-bottom: 2px solid transparent;
+        border-image: var(--pixel-rule) 2;
     }
 
     .page-title {
@@ -93,6 +114,20 @@ const posts = (await getCollection("posts")).sort(
         font-size: var(--text-xl);
         color: var(--color-text-muted);
         max-width: 600px;
+    }
+
+    .empty-state {
+        min-height: 40vh;
+        padding: var(--space-3xl) 0;
+        color: var(--color-text-muted);
+    }
+
+    .empty-label {
+        margin-bottom: var(--space-xs);
+        color: var(--color-accent);
+        font-size: var(--text-sm);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
     }
 
     .blog-grid {
@@ -115,14 +150,17 @@ const posts = (await getCollection("posts")).sort(
 
     .blog-image-container {
         width: 100%;
-        aspect-ratio: 16/9;
+        aspect-ratio: 16/10;
         overflow: hidden;
+        position: relative;
         border-radius: var(--radius-sm);
         margin-bottom: var(--space-md);
         background: var(--color-surface);
     }
 
     .blog-image {
+        position: absolute;
+        inset: 0;
         width: 100%;
         height: 100%;
         object-fit: cover;
@@ -141,6 +179,10 @@ const posts = (await getCollection("posts")).sort(
         color: var(--color-text-muted);
         margin-bottom: var(--space-xs);
         text-transform: uppercase;
+    }
+
+    .draft-tag {
+        color: var(--color-accent);
     }
 
     .blog-title {

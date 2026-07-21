@@ -37,8 +37,6 @@ import profileLight from "../assets/uwe-light.png";
 
       <div class='location-wrapper font-mono text-muted'>
         <span class='location'>Kigali, Rwanda</span>
-        <span class='separator'>—</span>
-        <span class='time' id='local-time'>--:-- PM</span>
       </div>
     </div>
 
@@ -121,7 +119,6 @@ import profileLight from "../assets/uwe-light.png";
 
   gsap.registerPlugin(ScrollTrigger);
 
-  let timeInterval: ReturnType<typeof setInterval>;
   let splitInstances: SplitType[] = [];
   let scrollTriggers: ScrollTrigger[] = [];
   let cleanupFns: (() => void)[] = [];
@@ -367,15 +364,17 @@ import profileLight from "../assets/uwe-light.png";
         }
         this.ctx.fill();
 
-        const rCell = (this.cellSize - 4) * 0.25;
+        // Single fill at 1.5px inset covers what the old separate fill (2px
+        // inset) + 0.5px same-color border stroke produced, in one pass.
+        const rCell = (this.cellSize - 3) * 0.25;
         this.ctx.fillStyle = cellColor;
         this.ctx.beginPath();
         for (let i = 0; i < coords.length; i += 2) {
           const x = coords[i];
           const y = coords[i + 1];
-          const cx = x * this.cellSize + 2;
-          const cy = y * this.cellSize + 2;
-          const sz = this.cellSize - 4;
+          const cx = x * this.cellSize + 1.5;
+          const cy = y * this.cellSize + 1.5;
+          const sz = this.cellSize - 3;
           if (typeof this.ctx.roundRect === "function") {
             this.ctx.roundRect(cx, cy, sz, sz, rCell);
           } else {
@@ -383,24 +382,6 @@ import profileLight from "../assets/uwe-light.png";
           }
         }
         this.ctx.fill();
-
-        const rBorder = (this.cellSize - 2) * 0.25;
-        this.ctx.strokeStyle = cellColor;
-        this.ctx.lineWidth = 0.5;
-        this.ctx.beginPath();
-        for (let i = 0; i < coords.length; i += 2) {
-          const x = coords[i];
-          const y = coords[i + 1];
-          const cx = x * this.cellSize + 1;
-          const cy = y * this.cellSize + 1;
-          const sz = this.cellSize - 2;
-          if (typeof this.ctx.roundRect === "function") {
-            this.ctx.roundRect(cx, cy, sz, sz, rBorder);
-          } else {
-            this.ctx.rect(cx, cy, sz, sz);
-          }
-        }
-        this.ctx.stroke();
       }
     }
 
@@ -491,22 +472,7 @@ import profileLight from "../assets/uwe-light.png";
     }
   }
 
-  function updateTime() {
-    const timeElement = document.getElementById("local-time");
-    if (timeElement) {
-      const options: Intl.DateTimeFormatOptions = {
-        timeZone: "Africa/Kigali",
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-      };
-      const timeString = new Date().toLocaleTimeString("en-US", options);
-      timeElement.textContent = timeString;
-    }
-  }
-
   function cleanupHero() {
-    clearInterval(timeInterval);
     splitInstances.forEach(instance => instance.revert());
     scrollTriggers.forEach(st => st.kill());
     cleanupFns.forEach(fn => fn());
@@ -525,9 +491,6 @@ import profileLight from "../assets/uwe-light.png";
 
     cleanupHero();
 
-    updateTime();
-    timeInterval = setInterval(updateTime, 1000);
-
     const canvasEl = document.getElementById("hero-game-of-life") as HTMLCanvasElement;
     if (canvasEl) {
       const game = new GameOfLife(canvasEl);
@@ -540,6 +503,24 @@ import profileLight from "../assets/uwe-light.png";
         game.updateTrails();
         game.draw();
       }
+
+      // Pause the simulation while the hero is fully off-screen; resumes
+      // instantly when scrolled back into view.
+      let isHeroVisible = true;
+      const visibilityObserver = new IntersectionObserver((entries) => {
+        isHeroVisible = entries[0].isIntersecting;
+        const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (isHeroVisible && !isReduced) {
+          game.start();
+        } else {
+          game.stop();
+        }
+      });
+      visibilityObserver.observe(canvasEl);
+
+      // One reusable tween per axis instead of a new tween per mousemove
+      const canvasXTo = gsap.quickTo(canvasEl, "x", { duration: 1.0, ease: "power2.out" });
+      const canvasYTo = gsap.quickTo(canvasEl, "y", { duration: 1.0, ease: "power2.out" });
 
       const handleMouseMove = (e: MouseEvent) => {
         const rect = canvasEl.getBoundingClientRect();
@@ -558,14 +539,8 @@ import profileLight from "../assets/uwe-light.png";
 
         const isTouch = window.matchMedia("(pointer: coarse)").matches;
         if (!isTouch && !isReduced) {
-          const xPercent = (e.clientX / window.innerWidth - 0.5) * 20;
-          const yPercent = (e.clientY / window.innerHeight - 0.5) * 20;
-          gsap.to(canvasEl, {
-            x: xPercent,
-            y: yPercent,
-            duration: 1.0,
-            ease: "power2.out"
-          });
+          canvasXTo((e.clientX / window.innerWidth - 0.5) * 20);
+          canvasYTo((e.clientY / window.innerHeight - 0.5) * 20);
         }
       };
 
@@ -589,12 +564,8 @@ import profileLight from "../assets/uwe-light.png";
         const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         const isTouch = window.matchMedia("(pointer: coarse)").matches;
         if (!isTouch && !isReduced) {
-          gsap.to(canvasEl, {
-            x: 0,
-            y: 0,
-            duration: 1.0,
-            ease: "power2.out"
-          });
+          canvasXTo(0);
+          canvasYTo(0);
         }
       };
 
@@ -620,7 +591,7 @@ import profileLight from "../assets/uwe-light.png";
         if (e.matches) {
           game.stop();
           game.draw();
-        } else {
+        } else if (isHeroVisible) {
           game.start();
         }
       };
@@ -642,6 +613,7 @@ import profileLight from "../assets/uwe-light.png";
 
       cleanupFns.push(() => {
         game.stop();
+        visibilityObserver.disconnect();
         hero.removeEventListener("mousemove", handleMouseMove);
         hero.removeEventListener("click", handleClick);
         hero.removeEventListener("mouseleave", handleMouseLeave);
@@ -660,65 +632,63 @@ import profileLight from "../assets/uwe-light.png";
     if (!nameEl || !roleEl || !introEl) return;
 
     const title = new SplitType(nameEl, { types: "lines,words" });
-    const role = new SplitType(roleEl, { types: "lines,words" });
     const introHeadline = new SplitType(introEl, { types: "lines,words" });
-    splitInstances.push(title, role, introHeadline);
+    splitInstances.push(title, introHeadline);
 
     const runEntrance = () => {
-      entranceTimeline = gsap.timeline({ defaults: { ease: "power3.out" } });
+      entranceTimeline = gsap.timeline({ defaults: { ease: "power4.out" } });
 
-      entranceTimeline.to(role.lines, {
-        y: 0,
+      // The role line simply fades up with the rest of the entrance
+      entranceTimeline.to(roleEl, {
         opacity: 1,
-        duration: 1.2,
-        stagger: 0.1,
-        delay: 0.2,
+        duration: 0.6,
+        delay: 0.1,
       })
         .to(
           title.lines,
           {
             y: 0,
             opacity: 1,
-            duration: 1.4,
-            stagger: 0.15,
+            duration: 0.7,
+            stagger: 0.05,
           },
-          "-=1.0",
+          0.2,
         )
         .to(
           ".location-wrapper",
           {
             x: 0,
             opacity: 1,
-            duration: 1,
+            duration: 0.5,
           },
-          "-=1.2",
+          "-=0.6",
         )
         .to(
           [introHeadline.lines, ".intro-subtext"],
           {
             y: 0,
             opacity: 1,
-            duration: 1,
-            stagger: 0.1,
+            duration: 0.6,
+            stagger: 0.05,
           },
-          "-=0.8",
+          "-=0.4",
         )
         .to(
           ".hero-image-wrapper",
           {
             clipPath: "inset(0% 0% 0% 0%)",
             scale: 1,
-            duration: 1.8,
-            ease: "power2.inOut",
+            duration: 0.8,
+            ease: "power3.out",
           },
-          "-=1.2",
+          "-=0.5",
         )
         .to(
           ".rgb-layer",
           {
             scale: 1,
-            duration: 1.8,
-            ease: "power2.inOut",
+            duration: 0.8,
+            ease: "power3.out",
           },
           "<",
         );
@@ -727,13 +697,15 @@ import profileLight from "../assets/uwe-light.png";
     const isViewTransition = document.documentElement.classList.contains("js-loaded");
 
     if (isViewTransition) {
-      gsap.set([title.lines, role.lines, introHeadline.lines], { y: 0, opacity: 1 });
+      gsap.set([title.lines, introHeadline.lines], { y: 0, opacity: 1 });
+      gsap.set(roleEl, { opacity: 1 });
       gsap.set(".location-wrapper", { x: 0, opacity: 1 });
       gsap.set(".intro-subtext", { y: 0, opacity: 1 });
       gsap.set(".hero-image-wrapper", { clipPath: "inset(0% 0% 0% 0%)", scale: 1 });
       gsap.set(".rgb-layer", { scale: 1 });
     } else {
-      gsap.set([title.lines, role.lines], { y: 30, opacity: 0 });
+      gsap.set(title.lines, { y: 30, opacity: 0 });
+      gsap.set(roleEl, { opacity: 0 });
       gsap.set(".location-wrapper", { x: -10, opacity: 0 });
       gsap.set(introHeadline.lines, { y: 20, opacity: 0 });
       gsap.set(".intro-subtext", { y: 20, opacity: 0 });
@@ -787,21 +759,25 @@ import profileLight from "../assets/uwe-light.png";
     const layers = document.querySelectorAll(".rgb-layer");
 
     if (magneticItem && layers.length >= 3) {
+      // Reusable per-axis tweens — mousemove fires constantly over the image,
+      // so retargeting one tween beats allocating a new one per event.
+      const itemXTo = gsap.quickTo(magneticItem, "x", { duration: 0.5, ease: "power2.out" });
+      const itemYTo = gsap.quickTo(magneticItem, "y", { duration: 0.5, ease: "power2.out" });
+      const layerTos = Array.from(layers).map((layer) => ({
+        xTo: gsap.quickTo(layer, "x", { duration: 0.4, ease: "power2.out" }),
+        yTo: gsap.quickTo(layer, "y", { duration: 0.4, ease: "power2.out" }),
+      }));
+
       const moveHandler = (e: MouseEvent) => {
         const { left, top, width, height } =
           magneticItem.getBoundingClientRect();
         const x = e.clientX - left - width / 2;
         const y = e.clientY - top - height / 2;
 
-        gsap.to(magneticItem, {
-          x: x * 0.2,
-          y: y * 0.2,
-          duration: 0.5,
-          ease: "power2.out",
-          overwrite: "auto",
-        });
+        itemXTo(x * 0.2);
+        itemYTo(y * 0.2);
 
-        layers.forEach((layer, i) => {
+        layerTos.forEach((tos, i) => {
           const depth = i % 3;
           let moveX = 0;
           let moveY = 0;
@@ -814,23 +790,17 @@ import profileLight from "../assets/uwe-light.png";
             moveY = y * -0.05;
           }
 
-          gsap.to(layer, {
-            x: moveX,
-            y: moveY,
-            duration: 0.4,
-            ease: "power2.out",
-            overwrite: "auto",
-          });
+          tos.xTo(moveX);
+          tos.yTo(moveY);
         });
       };
 
       const leaveHandler = () => {
-        gsap.to([magneticItem, ...Array.from(layers)], {
-          x: 0,
-          y: 0,
-          duration: 0.8,
-          ease: "elastic.out(1, 0.3)",
-          overwrite: "auto",
+        itemXTo(0);
+        itemYTo(0);
+        layerTos.forEach((tos) => {
+          tos.xTo(0);
+          tos.yTo(0);
         });
       };
 
@@ -896,10 +866,11 @@ import profileLight from "../assets/uwe-light.png";
 
 
 
+  /* No blur filter needed — the radial gradients are already soft, and
+     filtering a 600px+ element costs a full GPU pass every animated frame. */
   .gradient-orb {
     position: absolute;
     border-radius: 50%;
-    filter: blur(100px);
     opacity: 0.4;
     animation: float 10s infinite ease-in-out;
   }
@@ -912,7 +883,8 @@ import profileLight from "../assets/uwe-light.png";
     background: radial-gradient(
       circle,
       rgba(244, 214, 25, 0.15) 0%,
-      rgba(0, 0, 0, 0) 70%
+      rgba(244, 214, 25, 0.05) 35%,
+      rgba(0, 0, 0, 0) 68%
     );
     animation-delay: 0s;
   }
@@ -925,7 +897,8 @@ import profileLight from "../assets/uwe-light.png";
     background: radial-gradient(
       circle,
       rgba(27, 72, 123, 0.15) 0%,
-      rgba(0, 0, 0, 0) 70%
+      rgba(27, 72, 123, 0.05) 35%,
+      rgba(0, 0, 0, 0) 68%
     );
     animation-delay: -5s;
   }
@@ -962,6 +935,11 @@ import profileLight from "../assets/uwe-light.png";
     filter: drop-shadow(0 0 15px rgba(0,0,0,0.3));
   }
 
+  /* Dark shadow reads as mud on a light background — use a faint navy wash */
+  :global(html.light) .name {
+    filter: drop-shadow(0 0 12px rgba(27, 72, 123, 0.12));
+  }
+
   .indent {
     display: inline-block;
     color: var(--color-accent);
@@ -974,7 +952,8 @@ import profileLight from "../assets/uwe-light.png";
     gap: var(--space-2xl);
     align-items: flex-end;
     margin-top: var(--space-2xl);
-    border-top: 1px solid var(--color-border);
+    border-top: 2px solid transparent;
+    border-image: var(--pixel-rule) 2;
     padding-top: var(--space-lg);
     padding-left: var(--space-md);
     padding-right: var(--space-md);
@@ -1075,15 +1054,6 @@ import profileLight from "../assets/uwe-light.png";
     letter-spacing: 0.1em;
   }
 
-  .separator {
-    opacity: 0.3;
-  }
-
-  .time {
-    color: var(--color-text);
-    font-variant-numeric: tabular-nums;
-  }
-
   .cursor-toggle {
     background: transparent;
     border: 1px solid var(--color-border);
@@ -1098,7 +1068,7 @@ import profileLight from "../assets/uwe-light.png";
     font-size: var(--text-xs);
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    transition: all 0.3s ease;
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
   }
 
   .cursor-toggle:hover {

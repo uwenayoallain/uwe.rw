@@ -33,7 +33,7 @@ const { project } = Astro.props;
 
     {
       project.image && (
-        <div class='hero-image-wrapper'>
+        <div class='hero-image-wrapper' data-pixel-reveal>
           <Image
             src={project.image.light}
             alt={project.title}
@@ -121,9 +121,9 @@ const { project } = Astro.props;
 
     animateHeroText(".split-text");
 
-    const heroImage = document.querySelector(".hero-image");
-    if (heroImage) {
-      gsap.to(heroImage, {
+    const heroImages = document.querySelectorAll(".hero-image");
+    if (heroImages.length > 0) {
+      gsap.to(heroImages, {
         yPercent: 30,
         ease: "none",
         scrollTrigger: {
@@ -266,22 +266,25 @@ const { project } = Astro.props;
     text-wrap: balance;
   }
 
+  /* All project covers use the documented 16:10 technical-atlas canvas. */
   .hero-image-wrapper {
     margin-bottom: var(--space-2xl);
     border-radius: var(--radius-md);
     overflow: hidden;
-    aspect-ratio: 21/9;
+    aspect-ratio: 16/10;
     position: relative;
     width: 100%;
     max-width: 900px;
+    background: var(--color-surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .hero-image {
     width: 100%;
-    height: 130%;
+    height: 100%;
     object-fit: cover;
-    position: relative;
-    top: -10%;
   }
 
   .content-wrapper {
@@ -324,8 +327,10 @@ const { project } = Astro.props;
     gap: var(--space-md);
     align-items: baseline;
     padding: var(--space-md) 0;
-    border-top: 1px solid var(--color-border);
-    border-bottom: 1px solid var(--color-border);
+    border-top: 2px solid transparent;
+    border-image: var(--pixel-rule) 2;
+    border-bottom: 2px solid transparent;
+
     margin-bottom: var(--space-xl);
   }
 

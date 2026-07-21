@@ -123,7 +123,7 @@ a {
 .container {
     max-width: var(--container-width);
     margin: 0 auto;
-    padding: 0 var(--space-md);
+    padding: 0 var(--space-sm);
 }
 
 /* Typography Utilities */
@@ -190,30 +190,36 @@ a {
 }
 
 /* Hover Effects */
-.hover-scale {
-    transition: transform 0.3s var(--ease-out-expo);
-}
+  .hover-scale {
+      transition: transform 0.3s var(--ease-out-expo);
+  }
 
-.hover-scale:hover {
-    transform: scale(1.05);
-}
+  @media (hover: hover) and (pointer: fine) {
+      .hover-scale:hover {
+          transform: scale(1.05);
+      }
+  }
 
-.hover-lift {
-    transition: transform 0.3s var(--ease-out-expo), box-shadow 0.3s var(--ease-out-expo);
-}
+  .hover-lift {
+      transition: transform 0.3s var(--ease-out-expo), box-shadow 0.3s var(--ease-out-expo);
+  }
 
-.hover-lift:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.2);
-}
+  @media (hover: hover) and (pointer: fine) {
+      .hover-lift:hover {
+          transform: translateY(-5px);
+          box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.2);
+      }
+  }
 
-.hover-glow {
-    transition: box-shadow 0.3s var(--ease-out-expo);
-}
+  .hover-glow {
+      transition: box-shadow 0.3s var(--ease-out-expo);
+  }
 
-.hover-glow:hover {
-    box-shadow: 0 0 20px var(--color-brand-gold);
-}
+  @media (hover: hover) and (pointer: fine) {
+      .hover-glow:hover {
+          box-shadow: 0 0 20px var(--color-brand-gold);
+      }
+  }
 
 /* Respect reduced motion for pure-CSS animations (GSAP guards itself in JS) */
 @media (prefers-reduced-motion: reduce) {

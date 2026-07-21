@@ -2,6 +2,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import SplitType from 'split-type';
+import { coverElement, dissolveCover } from './pixel-dissolve';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -154,22 +155,34 @@ function initMagneticLinks() {
     links.forEach(link => {
         if (link._moveHandler) link.removeEventListener('mousemove', link._moveHandler);
         if (link._leaveHandler) link.removeEventListener('mouseleave', link._leaveHandler);
+        if (link._enterHandler) link.removeEventListener('mouseenter', link._enterHandler);
+
+        // Reduce magnetic multiplier for large elements like footer link cards to keep it premium and subtle
+        const isLargeCard = link.classList.contains('footer-link');
+        const multiplier = isLargeCard ? 0.08 : 0.3;
+
+        let xTo = null;
+        let yTo = null;
+
+        // Recreated on each enter — the elastic leave tween overwrites the
+        // quickTo tween, so stale setters can't be reused after a leave.
+        const enterHandler = () => {
+            xTo = gsap.quickTo(link, 'x', { duration: 0.3, ease: 'power2.out' });
+            yTo = gsap.quickTo(link, 'y', { duration: 0.3, ease: 'power2.out' });
+        };
 
         const moveHandler = (e) => {
+            if (!xTo) enterHandler();
             const rect = link.getBoundingClientRect();
             const x = e.clientX - rect.left - rect.width / 2;
             const y = e.clientY - rect.top - rect.height / 2;
-
-            gsap.to(link, {
-                x: x * 0.3,
-                y: y * 0.3,
-                duration: 0.3,
-                ease: 'power2.out',
-                overwrite: true,
-            });
+            xTo(x * multiplier);
+            yTo(y * multiplier);
         };
 
         const leaveHandler = () => {
+            xTo = null;
+            yTo = null;
             gsap.to(link, {
                 x: 0,
                 y: 0,
@@ -179,9 +192,11 @@ function initMagneticLinks() {
             });
         };
 
+        link._enterHandler = enterHandler;
         link._moveHandler = moveHandler;
         link._leaveHandler = leaveHandler;
 
+        link.addEventListener('mouseenter', enterHandler);
         link.addEventListener('mousemove', moveHandler);
         link.addEventListener('mouseleave', leaveHandler);
     });
@@ -198,23 +213,76 @@ function initProjectCardsAnimation() {
     cards.forEach((card, i) => {
         gsap.set(card, { y: MOTION.distance, opacity: 0 });
 
+        // Pixel unveil: the image dissolves in block-by-block while the card
+        // fades up — the same ordered-dither language as the preloader and
+        // page transitions.
+        const imageContainer = card.querySelector('.project-image-container');
+        const cover = imageContainer ? coverElement(imageContainer) : null;
+
         ScrollTrigger.create({
             trigger: card,
             start: 'top 90%',
             onEnter: () => {
+                const delay = (i % 2) * MOTION.stagger;
                 gsap.to(card, {
                     y: 0,
                     opacity: 1,
                     duration: MOTION.duration,
                     ease: MOTION.ease,
-                    delay: (i % 2) * MOTION.stagger,
+                    delay,
                     onComplete: () => {
                         gsap.set(card, { clearProps: "transform,opacity" });
                     }
                 });
+                if (cover) {
+                    gsap.delayedCall(delay, () => dissolveCover(cover, 650));
+                }
             },
             once: true,
         });
+    });
+}
+
+function initPixelReveals() {
+    if (prefersReducedMotion()) return;
+
+    // Any [data-pixel-reveal] container dissolves in block-by-block on
+    // scroll — the same ordered-dither language as the preloader, page
+    // transitions, and project cards. Container must be positioned.
+    document.querySelectorAll('[data-pixel-reveal]').forEach(el => {
+        const cover = coverElement(el);
+        if (!cover) return;
+        ScrollTrigger.create({
+            trigger: el,
+            start: 'top 88%',
+            onEnter: () => dissolveCover(cover, 650),
+            once: true,
+        });
+    });
+}
+
+function initProjectImageParallax() {
+    if (prefersReducedMotion() || isTestEnvironment()) return;
+
+    // Subtle depth: the oversized image wrapper drifts vertically inside its
+    // overflow-hidden container as it crosses the viewport. The wrapper is
+    // separate from the images so CSS hover zooms keep their own transform.
+    // Anchored to the top and drifting up: these are UI screenshots whose
+    // headings sit at the very top edge, so any crop has to come off the bottom.
+    document.querySelectorAll('.project-image-parallax').forEach(wrapper => {
+        gsap.fromTo(wrapper,
+            { yPercent: 0 },
+            {
+                yPercent: -8,
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: wrapper.parentElement,
+                    start: 'top bottom',
+                    end: 'bottom top',
+                    scrub: true,
+                }
+            }
+        );
     });
 }
 
@@ -425,6 +493,7 @@ function initParallaxScrolling() {
 
 export function cleanupAnimations() {
     document.querySelectorAll('.magnetic-link').forEach(link => {
+        if (link._enterHandler) link.removeEventListener('mouseenter', link._enterHandler);
         if (link._moveHandler) link.removeEventListener('mousemove', link._moveHandler);
         if (link._leaveHandler) link.removeEventListener('mouseleave', link._leaveHandler);
     });
@@ -456,6 +525,8 @@ function setupAnimations(isFirstLoad) {
     initServicesAnimation();
     initMagneticLinks();
     initProjectCardsAnimation();
+    initPixelReveals();
+    initProjectImageParallax();
     initStatCounters();
     initAboutStatsAnimation();
     initParallaxScrolling();

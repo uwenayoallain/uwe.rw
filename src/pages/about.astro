@@ -4,11 +4,6 @@ import { Image } from "astro:assets";
 import profileDark from "../assets/uwe.png";
 import profileLight from "../assets/uwe-light.png";
 
-const stats = [
-    { number: "3+", label: "Years Experience" },
-    { number: "20+", label: "Projects Delivered" },
-    { number: "100%", label: "Client Satisfaction" },
-];
 ---
 
 <Layout title="About | UWENAYO Alain Pacifique">
@@ -49,26 +44,11 @@ const stats = [
                         </p>
                     </div>
                     <div class="bio-image fade-up">
-                        <div class="image-wrapper">
+                        <div class="image-wrapper" data-pixel-reveal>
                             <Image src={profileDark} alt="UWENAYO Alain Pacifique" class="about-profile dark-mode-image" width={400} />
                             <Image src={profileLight} alt="UWENAYO Alain Pacifique" class="about-profile light-mode-image" width={400} />
                         </div>
                     </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="stats-section section">
-            <div class="container">
-                <div class="stats-grid">
-                    {
-                        stats.map((stat) => (
-                            <div class="stat-item">
-                                <span class="stat-number">{stat.number}</span>
-                                <span class="stat-label">{stat.label}</span>
-                            </div>
-                        ))
-                    }
                 </div>
             </div>
         </section>
@@ -85,8 +65,739 @@ const stats = [
                 </div>
             </div>
         </section>
+
+
+        <!-- The shell is unannounced: no heading, no copy, no inline frame.
+             Only a dim prompt glyph in the page's foot opens it. -->
+        <section class="terminal-section">
+            <div class="container">
+                <button type="button" class="term-launch font-mono" id="about-term-launch" aria-label="Open uwe.sh" aria-expanded="false" title="uwe.sh — press ` to open">
+                    <span class="launch-glyph" aria-hidden="true">&rsaquo;_</span>
+                    <span class="launch-text">uwe.sh</span>
+                </button>
+            </div>
+        </section>
     </main>
+
+    <!-- Lives outside <main> and is moved to <body> on init: any transformed
+         ancestor (the scroll-reveal wrappers carry one) would become the
+         containing block for position:fixed and trap the overlay. -->
+    <div class="term-overlay" id="about-terminal-shell" hidden>
+        <div class="term-backdrop" id="about-term-backdrop" aria-hidden="true"></div>
+
+                        <div class="terminal-console font-mono" id="about-terminal-console">
+                            <button type="button" class="term-close font-mono" id="about-term-close" aria-label="Exit fullscreen">
+                                <kbd>esc</kbd> <span>exit</span>
+                            </button>
+
+                            <div class="terminal-body is-idle" id="about-terminal-body">
+                                <!-- Idle splash: the wordmark and composer sit centred in the
+                                     frame until the first command, then the log takes over -->
+                                <div class="term-idle" id="about-term-idle">
+                                    <span class="term-wordmark" aria-label="uwe.sh">
+                                        <span class="wm-dim">uwe</span><span class="wm-bright">.sh</span>
+                                    </span>
+                                </div>
+
+                                <div class="terminal-scroll" id="about-terminal-scroll" data-lenis-prevent tabindex="0" role="log" aria-live="polite" aria-label="Terminal output">
+                                    <div class="terminal-output-area" id="about-terminal-output"></div>
+                                </div>
+
+                                <button type="button" class="term-jump font-mono" id="about-term-jump" tabindex="-1" aria-hidden="true">
+                                    ▾ jump to latest
+                                </button>
+
+                                <!-- Composer: the accent rail marks the live input, opencode-style -->
+                                <div class="term-composer" id="about-term-composer">
+                                    <div class="term-composer-rail" aria-hidden="true"></div>
+                                    <div class="term-composer-inner">
+                                        <div class="terminal-input-row">
+                                            <span class="terminal-prompt-text" aria-hidden="true">&rsaquo;</span>
+                                            <span class="term-input-wrap">
+                                                <input type="text" id="about-terminal-input" class="about-terminal-input" autocomplete="off" spellcheck="false" aria-label="Terminal Input" placeholder="Run a command… &quot;projects&quot;" />
+                                                <span class="term-measure" id="about-term-measure" aria-hidden="true"></span>
+                                                <span class="term-cursor" id="about-term-cursor" aria-hidden="true"></span>
+                                            </span>
+                                        </div>
+                                        <div class="term-meta" aria-hidden="true">
+                                            <span class="meta-mode">guest</span>
+                                            <span class="meta-sep">·</span>
+                                            <span class="meta-host">uwe.rw</span>
+                                            <span class="meta-sep">·</span>
+                                            <span class="meta-ghost">uwe.sh</span>
+                                            <span class="meta-sep">·</span>
+                                            <span class="meta-state" id="about-term-state">ready</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="term-hints" aria-hidden="true">
+                                    <span class="hint"><b>tab</b> complete</span>
+                                    <span class="hint"><b>↑↓</b> history</span>
+                                    <span class="hint"><b>pgup/pgdn</b> scroll</span>
+                                    <span class="hint"><b>ctrl+l</b> clear</span>
+                                    <span class="hint hint-fs"><b>esc</b> exit</span>
+                                </div>
+
+                                <p class="term-tip" id="about-term-tip" aria-hidden="true">
+                                    <span class="tip-dot" aria-hidden="true"></span>
+                                    <b>Tip</b> <span id="about-term-tip-text"></span>
+                                </p>
+                            </div>
+
+                            <div class="term-statusbar" aria-hidden="true">
+                                <span class="status-path">~/uwe.rw:about</span>
+                                <span class="status-right">
+                                    <span class="status-scroll" id="about-term-scrollpos">BOT</span>
+                                    <span class="meta-sep">·</span>
+                                    <span class="status-version">uwe.sh v1.3.0</span>
+                                </span>
+                            </div>
+                        </div>
+    </div>
 </Layout>
+
+<script>
+  import { getLenis } from "../lib/animations.js";
+
+  let aboutTerminalCleanup: (() => void) | null = null;
+
+  function initAboutTerminal() {
+    if (aboutTerminalCleanup) {
+      aboutTerminalCleanup();
+      aboutTerminalCleanup = null;
+    }
+
+    const termInput = document.getElementById("about-terminal-input") as HTMLInputElement;
+    const termOutput = document.getElementById("about-terminal-output") as HTMLElement;
+    const termConsole = document.querySelector(".terminal-console") as HTMLElement;
+
+    if (!termInput || !termOutput || !termConsole) return;
+
+    const sessionStartTime = Date.now();
+    const commandHistory: string[] = [];
+    let historyIndex = -1;
+
+    const COMMANDS = [
+      "help", "about", "neofetch", "skills", "projects", "project",
+      "experience", "theme", "contact", "history", "clear", "sudo",
+      "whoami", "ls", "pwd", "date", "echo", "open", "socials", "banner",
+      "fullscreen", "exit",
+    ];
+
+    const termScroll = document.getElementById("about-terminal-scroll");
+    const termShell = document.getElementById("about-terminal-shell");
+    const termLaunch = document.getElementById("about-term-launch") as HTMLButtonElement | null;
+    const termClose = document.getElementById("about-term-close");
+    const termJump = document.getElementById("about-term-jump");
+    const termScrollPos = document.getElementById("about-term-scrollpos");
+
+    // Scroll readout + affordances: TOP / percentage / BOT, a jump button once
+    // the tail is off-screen, and a top fade once there's scrollback above.
+    const updateScrollUI = () => {
+      if (!termScroll) return;
+      const { scrollTop, scrollHeight, clientHeight } = termScroll;
+      const max = scrollHeight - clientHeight;
+      const atBottom = max - scrollTop < 40;
+
+      termScroll.classList.toggle("is-scrolled", scrollTop > 8);
+      if (termJump) {
+        termJump.classList.toggle("is-visible", !atBottom && max > 40);
+        termJump.setAttribute("aria-hidden", atBottom ? "true" : "false");
+        termJump.tabIndex = atBottom ? -1 : 0;
+      }
+      if (termScrollPos) {
+        termScrollPos.dataset.atBottom = String(atBottom);
+        termScrollPos.textContent =
+          max <= 4 ? "ALL" : atBottom ? "BOT" : scrollTop < 4 ? "TOP" : `${Math.round((scrollTop / max) * 100)}%`;
+      }
+    };
+
+    let closeTimer: number | null = null;
+
+    const setFullscreen = (on: boolean, moveFocus = true) => {
+      if (!termShell) return;
+      if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+
+      document.documentElement.classList.toggle("term-fullscreen-open", on);
+      termLaunch?.setAttribute("aria-expanded", String(on));
+
+      // Hand the page's smooth scroller off so it doesn't fight the overlay
+      const lenis = getLenis();
+      if (lenis) on ? lenis.stop() : lenis.start();
+
+      if (on) {
+        // Unhide first, then flip the class on the next frame so the
+        // transition has a starting state to animate from
+        termShell.hidden = false;
+        requestAnimationFrame(() => {
+          termShell.classList.add("is-open");
+          if (moveFocus) termInput.focus();
+          updateScrollUI();
+          syncCursor();
+        });
+      } else {
+        termShell.classList.remove("is-open");
+        if (moveFocus) termLaunch?.focus();
+        // Keep it in the DOM until the fade finishes, then take it out of the
+        // accessibility tree entirely
+        closeTimer = window.setTimeout(() => {
+          termShell.hidden = true;
+          closeTimer = null;
+        }, 400);
+      }
+    };
+
+    const isFullscreen = () => !!termShell?.classList.contains("is-open");
+
+    const termMeasure = document.getElementById("about-term-measure");
+    const termCursor = document.getElementById("about-term-cursor") as HTMLElement | null;
+    const termState = document.getElementById("about-term-state");
+
+    // Park the block cursor at the caret by measuring the text preceding it in
+    // a hidden span that inherits the input's exact metrics.
+    const syncCursor = () => {
+      if (!termMeasure || !termCursor) return;
+      const caret = termInput.selectionStart ?? termInput.value.length;
+      termMeasure.textContent = termInput.value.slice(0, caret);
+      const offset = termMeasure.getBoundingClientRect().width - termInput.scrollLeft;
+      termCursor.style.transform = `translate(${Math.max(offset, 0)}px, -50%)`;
+    };
+
+    const setState = (label: string, kind?: string) => {
+      if (!termState) return;
+      termState.textContent = label;
+      if (kind) termState.dataset.state = kind;
+      else delete termState.dataset.state;
+    };
+
+    // Follow the tail only when the reader is already at the bottom — yanking
+    // them down mid-scroll is the classic terminal-log annoyance.
+    const isPinnedToBottom = () =>
+      !termScroll || termScroll.scrollHeight - termScroll.scrollTop - termScroll.clientHeight < 40;
+
+    const scrollToBottom = (smooth = true) => {
+      if (!termScroll) return;
+      termScroll.scrollTo({ top: termScroll.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    };
+
+    const termBody = document.getElementById("about-terminal-body");
+    const termTipText = document.getElementById("about-term-tip-text");
+
+    const TIPS = [
+      'Type <span class="text-accent">help</span> to see every command',
+      'Press <b>`</b> anywhere on the site to open this shell',
+      '<span class="text-accent">open works</span> jumps straight to the project index',
+      '<span class="text-accent">neofetch</span> prints the stack this site runs on',
+      '<span class="text-accent">theme light</span> switches the whole site',
+    ];
+
+    const showTip = () => {
+      if (termTipText) termTipText.innerHTML = TIPS[Math.floor(Math.random() * TIPS.length)];
+    };
+
+    // The splash only holds until the session has real output in it
+    const setIdle = (idle: boolean) => {
+      termBody?.classList.toggle("is-idle", idle);
+      if (idle) showTip();
+    };
+
+    showTip();
+
+    const printOutput = (html: string) => {
+      setIdle(false);
+      const stick = isPinnedToBottom();
+      const line = document.createElement("div");
+      line.className = "terminal-line";
+      line.innerHTML = html;
+      termOutput.appendChild(line);
+      if (stick) scrollToBottom(false);
+      updateScrollUI();
+    };
+
+    const handleCommand = (cmd: string) => {
+      const trimmed = cmd.trim();
+      if (!trimmed) return;
+
+      commandHistory.push(trimmed);
+      historyIndex = commandHistory.length;
+
+      const args = trimmed.split(" ");
+      const command = args[0].toLowerCase();
+      const subArg = args.slice(1).join(" ").toLowerCase();
+
+      printOutput(`<span class="terminal-command-echo">guest@uwe.rw:~$ ${cmd}</span>`);
+
+      switch (command) {
+        case "help":
+          printOutput(
+            `<span class="text-muted">PORTFOLIO</span><br/>` +
+            `  <span class='text-accent'>about</span>       Background biography information<br/>` +
+            `  <span class='text-accent'>skills</span>      Technical stack classifications<br/>` +
+            `  <span class='text-accent'>projects</span>    List major project selects<br/>` +
+            `  <span class='text-accent'>project [n]</span> View detailed project specs (e.g. "project 1")<br/>` +
+            `  <span class='text-accent'>experience</span>  Show chronological work timeline<br/>` +
+            `  <span class='text-accent'>contact</span>     Print developer email and links<br/>` +
+            `  <span class='text-accent'>socials</span>     GitHub, LinkedIn, X, email<br/>` +
+            `<br/><span class="text-muted">NAVIGATION</span><br/>` +
+            `  <span class='text-accent'>ls</span>          List site destinations<br/>` +
+            `  <span class='text-accent'>open [dest]</span> Navigate there (e.g. "open works")<br/>` +
+            `  <span class='text-accent'>fullscreen</span>  Toggle fullscreen mode (esc exits)<br/>` +
+            `<br/><span class="text-muted">SYSTEM</span><br/>` +
+            `  <span class='text-accent'>neofetch</span>    Display system and profile details<br/>` +
+            `  <span class='text-accent'>whoami</span>      Current user and host<br/>` +
+            `  <span class='text-accent'>theme [mode]</span> Switch theme ("theme light" or "theme dark")<br/>` +
+            `  <span class='text-accent'>pwd · date · echo · banner</span><br/>` +
+            `  <span class='text-accent'>history</span>     Print list of commands entered<br/>` +
+            `  <span class='text-accent'>clear</span>       Clear console buffer<br/>` +
+            `  <span class='text-accent'>sudo hack</span>   Execute security bypass matrix override<br/>` +
+            `<br/><span class="text-muted">KEYS  tab complete · ↑↓ history · pgup/pgdn scroll · ctrl+l clear · esc exit</span>`
+          );
+          break;
+        case "about":
+          printOutput(
+            "UWENAYO Alain Pacifique is a Kigali-based Software Developer bridging visual aesthetics with high-performance engineering. Deeply inspired by cinematic user interfaces and gaming, he crafts tactile digital experiences."
+          );
+          break;
+        case "neofetch": {
+          const uptimeSec = Math.floor((Date.now() - sessionStartTime) / 1000);
+          const currentTheme = document.documentElement.classList.contains("light") ? "Light" : "Dark";
+
+          const asciiArt =
+            `   .-----------------.<br/>` +
+            `  /  .-.   .-.   .-.  \\<br/>` +
+            ` |  |   | |   | |   |  |<br/>` +
+            ` |  \`---' \`---' \`---'  |<br/>` +
+            ` |                     |<br/>` +
+            `  \\___________________/<br/>` +
+            `     |___________|<br/>` +
+            `   /===============o\\<br/>` +
+            `  /                 \\`;
+
+          const sysInfo =
+            `<span class="text-accent" style="font-weight: bold;">guest@uwe.rw</span><br/>` +
+            `------------<br/>` +
+            `<b>OS</b>: UweOS v7.0 (Linux x86_64)<br/>` +
+            `<b>Host</b>: Pacifique Creative Hub<br/>` +
+            `<b>Kernel</b>: Astro 7.0 + Vite 8 (Rolldown)<br/>` +
+            `<b>Uptime</b>: ${uptimeSec}s<br/>` +
+            `<b>Shell</b>: uwe.sh v1.3.0<br/>` +
+            `<b>Theme</b>: ${currentTheme}<br/>` +
+            `<b>Tech Stack</b>: TS, Astro, React, Node, GSAP<br/>` +
+            `<b>CPU</b>: Passion Core v2.0 @ 4.20GHz<br/>` +
+            `<b>Memory</b>: 1024MB / 1024MB (100% Satisfied)`;
+
+          printOutput(
+            `<div class="neofetch-grid">` +
+            `  <div class="neofetch-ascii">${asciiArt}</div>` +
+            `  <div class="neofetch-info">${sysInfo}</div>` +
+            `</div>`
+          );
+          break;
+        }
+        case "skills":
+          printOutput(
+            `<b>TECHNICAL STACK:</b><br/>` +
+            `-------------------------------------------<br/>` +
+            `<span class='text-accent'>[FRONTEND]</span>  • React, TypeScript, Vue.js, Astro, Tailwind CSS, GSAP, HTML5/CSS3<br/>` +
+            `<span class='text-accent'>[BACKEND]</span>   • Node.js, Express, PostgreSQL, Prisma ORM, GraphQL, REST APIs<br/>` +
+            `<span class='text-accent'>[TOOLING]</span>   • Git, Bun, Docker, Playwright, Linux Bash, Linux Sysadmin, SSH<br/>` +
+            `-------------------------------------------`
+          );
+          break;
+        case "projects":
+          printOutput(
+            `<b>Available Projects:</b><br/>` +
+            `  1. <b>The Records App</b> [Modular Financial Tracker]<br/>` +
+            `  2. <b>TheEasyApp</b> [Big-CSV Spreadsheet on DuckDB]<br/>` +
+            `  3. <b>ChessGod</b> [Chess Analysis & Repertoire Explorer]<br/>` +
+            `  4. <b>Aegis Hackathon Platform</b> [Offline-Capable Hackathon PWA]<br/>` +
+            `  5. <b>Simple Calculator</b> [Fluid Math Utility]<br/><br/>` +
+            `Type "<b>project &lt;number&gt;</b>" (e.g. "project 1") for summaries.`
+          );
+          break;
+        case "project": {
+          const id = parseInt(subArg);
+          if (id === 1) {
+            printOutput(
+              `<b>THE RECORDS APP</b><br/>` +
+              `-----------------------------------------<br/>` +
+              `<b>Category</b>: Web Application<br/>` +
+              `<b>Year</b>: 2025<br/>` +
+              `<b>Role</b>: Full-Stack Developer<br/>` +
+              `<b>Tech Stack</b>: React, TanStack Start, tRPC, Drizzle ORM, Neon Postgres<br/>` +
+              `<b>Summary</b>: A modular financial tracker managing bank accounts, debts, contributions, and dynamic saving causes — knows exactly who owes what.<br/>` +
+              `<b>Link</b>: <a href="/projects/the-records-app" class="terminal-link">Project Detail Page</a>`
+            );
+          } else if (id === 2) {
+            printOutput(
+              `<b>THEEASYAPP</b><br/>` +
+              `-----------------------------------------<br/>` +
+              `<b>Category</b>: Data Tool<br/>` +
+              `<b>Year</b>: 2025<br/>` +
+              `<b>Role</b>: Creator & Full-Stack Developer<br/>` +
+              `<b>Tech Stack</b>: Bun, React, TypeScript, DuckDB, TanStack Router<br/>` +
+              `<b>Summary</b>: The spreadsheet that never slows down — streams multi-million-row CSVs through Web Workers and DuckDB with sub-200ms queries.<br/>` +
+              `<b>Link</b>: <a href="/projects/theeasyapp" class="terminal-link">Project Detail Page</a>`
+            );
+          } else if (id === 3) {
+            printOutput(
+              `<b>CHESSGOD</b><br/>` +
+              `-----------------------------------------<br/>` +
+              `<b>Category</b>: Web Application<br/>` +
+              `<b>Year</b>: 2026<br/>` +
+              `<b>Role</b>: Creator & Full-Stack Developer<br/>` +
+              `<b>Tech Stack</b>: React, Zustand, FastAPI, PostgreSQL, Stockfish<br/>` +
+              `<b>Summary</b>: Chess analysis and repertoire explorer — imports your Chess.com games, compares them against master theory, and finds recurring mistakes.<br/>` +
+              `<b>Link</b>: <a href="/projects/chessgod" class="terminal-link">Project Detail Page</a>`
+            );
+          } else if (id === 4) {
+            printOutput(
+              `<b>AEGIS HACKATHON PLATFORM</b><br/>` +
+              `-----------------------------------------<br/>` +
+              `<b>Category</b>: Web Application<br/>` +
+              `<b>Year</b>: 2026<br/>` +
+              `<b>Role</b>: Full-Stack Developer<br/>` +
+              `<b>Tech Stack</b>: React 19, Zustand, Express 5, Drizzle ORM, PostgreSQL<br/>` +
+              `<b>Summary</b>: Offline-capable hackathon PWA where participants join events, form teams, tackle daily challenges, and climb the leaderboard.<br/>` +
+              `<b>Link</b>: <a href="/projects/aegis-hackathon-platform" class="terminal-link">Project Detail Page</a>`
+            );
+          } else if (id === 5) {
+            printOutput(
+              `<b>SIMPLE CALCULATOR</b><br/>` +
+              `-----------------------------------------<br/>` +
+              `<b>Category</b>: Math Utility<br/>` +
+              `<b>Year</b>: 2025<br/>` +
+              `<b>Role</b>: Creator<br/>` +
+              `<b>Tech Stack</b>: React, TypeScript, Vite<br/>` +
+              `<b>Summary</b>: Fluid, high-satisfaction calculator demonstrating modular CSS variables, hover micro-transitions, and robust floating-point math parsing.<br/>` +
+              `<b>Link</b>: <a href="/projects/simple-calculator" class="terminal-link">Project Detail Page</a>`
+            );
+          } else {
+            printOutput("Usage: <b>project [1-5]</b>. Example: <b>project 1</b>");
+          }
+          break;
+        }
+        case "experience":
+          printOutput(
+            `<b>EXPERIENCE</b><br/>` +
+            `-------------------------------------------<br/>` +
+            `<span class='text-accent'>[2020 - Present]</span> Full-Stack Developer<br/>` +
+            `-------------------------------------------<br/>` +
+            `<span class="text-muted">Run "<span class="text-accent">projects</span>" for what I've built, ` +
+            `or "<span class="text-accent">skills</span>" for the stack.</span>`
+          );
+          break;
+        case "theme": {
+          if (subArg === "light") {
+            document.documentElement.classList.add("light");
+            document.documentElement.classList.remove("dark");
+            localStorage.setItem("theme", "light");
+            printOutput("App theme switched to: <span class='text-accent'>LIGHT MODE</span>");
+          } else if (subArg === "dark") {
+            document.documentElement.classList.add("dark");
+            document.documentElement.classList.remove("light");
+            localStorage.setItem("theme", "dark");
+            printOutput("App theme switched to: <span class='text-accent'>DARK MODE</span>");
+          } else {
+            printOutput("Usage: <b>theme light</b> or <b>theme dark</b>");
+          }
+          break;
+        }
+        case "contact":
+          printOutput(
+            `<b>GET IN TOUCH:</b><br/>` +
+            `  • Email    : <a href="mailto:hello@uwe.rw" class="terminal-link">hello@uwe.rw</a><br/>` +
+            `  • LinkedIn : <a href="https://linkedin.com/in/uwenayoallain" target="_blank" rel="noopener noreferrer" class="terminal-link">in/uwenayoallain</a><br/>` +
+            `  • GitHub   : <a href="https://github.com/uwenayoallain" target="_blank" class="terminal-link">uwenayoallain</a><br/>` +
+            `  • Portfolio: <a href="https://uwe.rw" class="terminal-link">https://uwe.rw</a>`
+          );
+          break;
+        case "history":
+          printOutput(
+            commandHistory.length <= 1
+              ? `<span class="text-muted">No history yet.</span>`
+              : commandHistory.slice(0, -1).map((c, i) => `  ${i + 1}  ${c}`).join("<br/>")
+          );
+          break;
+        case "clear":
+          termOutput.innerHTML = "";
+          setIdle(true);
+          updateScrollUI();
+          break;
+        case "whoami":
+          printOutput(
+            `<span class="text-accent">guest</span> — visiting uwe.rw<br/>` +
+            `Host: <b>UWENAYO Alain Pacifique</b> · Software Engineer, Kigali 🇷🇼`
+          );
+          break;
+        case "pwd":
+          printOutput("/home/guest/uwe.rw/about");
+          break;
+        case "date":
+          printOutput(new Date().toString());
+          break;
+        case "echo":
+          printOutput(args.slice(1).join(" ") || "");
+          break;
+        case "banner":
+          printOutput(
+            `<span class="term-wordmark"><span class="wm-dim">uwe</span><span class="wm-bright">.sh</span></span><br/>` +
+            `<span class="text-muted">v1.3.0 — type "help" for commands</span>`
+          );
+          break;
+        case "ls":
+          printOutput(
+            `<span class="text-accent">about/</span>      <span class="text-accent">projects/</span>   <span class="text-accent">works/</span><br/>` +
+            `<span class="text-accent">services/</span>  <span class="text-accent">blog/</span>       contact<br/>` +
+            `<span class="text-muted">Use "open &lt;name&gt;" to navigate there.</span>`
+          );
+          break;
+        case "socials":
+          printOutput(
+            `GitHub  : <a href="https://github.com/uwenayoallain" target="_blank" rel="noopener noreferrer" class="terminal-link">@uwenayoallain</a><br/>` +
+            `LinkedIn: <a href="https://linkedin.com/in/uwenayoallain" target="_blank" rel="noopener noreferrer" class="terminal-link">in/uwenayoallain</a><br/>` +
+            `X       : <a href="https://x.com/uwenayoallain" target="_blank" rel="noopener noreferrer" class="terminal-link">@uwenayoallain</a><br/>` +
+            `Email   : <a href="mailto:hello@uwe.rw" class="terminal-link">hello@uwe.rw</a>`
+          );
+          break;
+        case "open": {
+          const routes: Record<string, string> = {
+            home: "/", about: "/about", projects: "/works", works: "/works",
+            services: "/services", blog: "/blog", contact: "/#contact",
+          };
+          const target = routes[subArg];
+          if (!target) {
+            printOutput(
+              `Unknown destination '${subArg || ""}'. Try: <span class="text-accent">${Object.keys(routes).join(", ")}</span>`
+            );
+            setState("unknown", "denied");
+            termInput.value = "";
+            return;
+          }
+          printOutput(`<span class="text-muted">Navigating to ${target}…</span>`);
+          setState("navigating", "busy");
+          setTimeout(() => { window.location.href = target; }, 350);
+          break;
+        }
+        case "fullscreen":
+          printOutput('<span class="text-muted">Already fullscreen — this shell has no windowed mode. Press esc to leave.</span>');
+          break;
+        case "exit":
+          setFullscreen(false);
+          break;
+        case "sudo":
+          if (subArg === "hack") {
+            termInput.disabled = true;
+            setState("running", "busy");
+            printOutput("<span class='text-danger'>[!] CRITICAL: Bypassing firewalls and hacking mainframes...</span>");
+
+            let frames = 0;
+            const interval = setInterval(() => {
+              const binary = Array.from({ length: 32 }, () => Math.random() > 0.5 ? "1" : "0").join(" ");
+              printOutput(`<span style="color: #00ff00; opacity: 0.8; font-size: 0.75rem;">${binary}</span>`);
+              frames++;
+              if (frames > 15) {
+                clearInterval(interval);
+                termConsole.classList.add("glitch-flash");
+                setTimeout(() => {
+                  termConsole.classList.remove("glitch-flash");
+                  printOutput("<br/><span class='text-accent' style='font-size: 1.25rem; font-weight: bold;'>[ACCESS GRANTED] — ENCRYPTED USER DATA DISCOVERED</span>");
+                  printOutput(
+                    "--------------------------------------------<br/>" +
+                    "☕ <b>Coffee Drunk</b>    : 1,420 Liters total<br/>" +
+                    "⚡ <b>Bugs Liquidated</b> : 4,096 decimated<br/>" +
+                    "💻 <b>Lines Programmed</b>: 1,048,576+ lines<br/>" +
+                    "🌙 <b>Midnight Runs</b>   : 340+ debug sessions<br/>" +
+                    "🎯 <b>Awwwards Goal</b>   : Highly motivated...<br/>" +
+                    "--------------------------------------------"
+                  );
+                  termInput.disabled = false;
+                  setState("ready");
+                  termInput.focus();
+                }, 300);
+              }
+            }, 80);
+          } else {
+            printOutput("Only <b>sudo hack</b> is supported.");
+          }
+          break;
+        default:
+          printOutput(`Command not found: '${command}'. Type 'help' to see list of valid entries.`);
+          setState("unknown", "denied");
+          termInput.value = "";
+          return;
+      }
+
+      setState("ready");
+      termInput.value = "";
+    };
+
+    const keydownHandler = (e: KeyboardEvent) => {
+      if (e.key === "Enter") {
+        handleCommand(termInput.value);
+        syncCursor();
+      } else if (e.key === "Escape") {
+        if (isFullscreen()) {
+          e.preventDefault();
+          setFullscreen(false);
+        }
+      } else if (
+        e.key === "PageUp" || e.key === "PageDown" ||
+        ((e.ctrlKey || e.metaKey) && (e.key === "u" || e.key === "d"))
+      ) {
+        // Pager keys scroll the log without moving the caret
+        e.preventDefault();
+        if (!termScroll) return;
+        const page = termScroll.clientHeight;
+        const up = e.key === "PageUp" || e.key === "u";
+        const amount = e.key === "u" || e.key === "d" ? page / 2 : page * 0.9;
+        termScroll.scrollBy({ top: up ? -amount : amount, behavior: "smooth" });
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "Home") {
+        e.preventDefault();
+        termScroll?.scrollTo({ top: 0, behavior: "smooth" });
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "End") {
+        e.preventDefault();
+        scrollToBottom();
+      } else if (e.key === "l" && (e.ctrlKey || e.metaKey)) {
+        // ctrl+l clears the scrollback, as in a real shell
+        e.preventDefault();
+        termOutput.innerHTML = "";
+        setIdle(true);
+        updateScrollUI();
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        const value = termInput.value;
+        // Only complete the command word, and only from the caret at the end
+        if (value.includes(" ")) return;
+        const prefix = value.toLowerCase();
+        const matches = COMMANDS.filter((c) => c.startsWith(prefix));
+        if (!prefix || matches.length === 0) return;
+        if (matches.length === 1) {
+          termInput.value = matches[0] + " ";
+        } else {
+          // Extend to the longest shared prefix, then list the candidates
+          let common = matches[0];
+          for (const m of matches) {
+            let i = 0;
+            while (i < common.length && i < m.length && common[i] === m[i]) i++;
+            common = common.slice(0, i);
+          }
+          termInput.value = common;
+          printOutput(
+            `<span class="text-muted">${matches.map((m) => `<span class="text-accent">${m}</span>`).join("   ")}</span>`
+          );
+        }
+        syncCursor();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (historyIndex > 0) {
+          historyIndex--;
+          termInput.value = commandHistory[historyIndex];
+        }
+        syncCursor();
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (historyIndex < commandHistory.length - 1) {
+          historyIndex++;
+          termInput.value = commandHistory[historyIndex];
+        } else {
+          historyIndex = commandHistory.length;
+          termInput.value = "";
+        }
+        syncCursor();
+      }
+    };
+
+    // Clicking the frame focuses the prompt — but not when the visitor is
+    // selecting output text or clicking a link inside it.
+    const consoleClickHandler = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.closest("a, button")) return;
+      if ((window.getSelection()?.toString() ?? "").length > 0) return;
+      termInput.focus();
+    };
+
+    const scrollHandler = () => updateScrollUI();
+    const jumpHandler = () => { scrollToBottom(); termInput.focus(); };
+    const launchHandler = () => setFullscreen(!isFullscreen());
+    const closeHandler = () => setFullscreen(false);
+
+    // Esc must work even when focus has left the input (e.g. the close button).
+    // Backtick opens from anywhere on the page — the quiet way in for anyone
+    // who never spots the glyph.
+    const docKeyHandler = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isFullscreen()) {
+        e.preventDefault();
+        setFullscreen(false);
+        return;
+      }
+      if (e.key === "`" && !isFullscreen()) {
+        const el = document.activeElement;
+        const typing = el instanceof HTMLElement &&
+          (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+        if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+        e.preventDefault();
+        setFullscreen(true);
+      }
+    };
+
+    const resizeHandler = () => { updateScrollUI(); syncCursor(); };
+
+    // Reparent to <body>. Astro renders the overlay inside the page markup,
+    // and any transformed ancestor on the way up would become the containing
+    // block for its position:fixed — which is what broke fullscreen before.
+    if (termShell && termShell.parentElement !== document.body) {
+      document.body.appendChild(termShell);
+    }
+
+    const cursorEvents = ["input", "keyup", "click", "focus", "scroll", "select"];
+
+    termInput.addEventListener("keydown", keydownHandler);
+    termConsole.addEventListener("click", consoleClickHandler);
+    cursorEvents.forEach((evt) => termInput.addEventListener(evt, syncCursor));
+    termScroll?.addEventListener("scroll", scrollHandler, { passive: true });
+    termJump?.addEventListener("click", jumpHandler);
+    termLaunch?.addEventListener("click", launchHandler);
+    termClose?.addEventListener("click", closeHandler);
+    document.addEventListener("keydown", docKeyHandler);
+    window.addEventListener("resize", resizeHandler);
+
+    syncCursor();
+    updateScrollUI();
+
+    aboutTerminalCleanup = () => {
+      // Leaving the page mid-session must not strand the scroll lock, and the
+      // reparented overlay has to be removed by hand since it now sits outside
+      // the swapped page markup
+      setFullscreen(false, false);
+      if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+      document.documentElement.classList.remove("term-fullscreen-open");
+      termShell?.remove();
+      termInput.removeEventListener("keydown", keydownHandler);
+      termConsole.removeEventListener("click", consoleClickHandler);
+      cursorEvents.forEach((evt) => termInput.removeEventListener(evt, syncCursor));
+      termScroll?.removeEventListener("scroll", scrollHandler);
+      termJump?.removeEventListener("click", jumpHandler);
+      termLaunch?.removeEventListener("click", launchHandler);
+      termClose?.removeEventListener("click", closeHandler);
+      document.removeEventListener("keydown", docKeyHandler);
+      window.removeEventListener("resize", resizeHandler);
+    };
+  }
+
+  let aboutLastBody: HTMLElement | null = null;
+  function initAboutTerminalOnce() {
+    if (document.body === aboutLastBody) return;
+    aboutLastBody = document.body;
+    initAboutTerminal();
+  }
+
+  document.addEventListener("astro:page-load", initAboutTerminalOnce);
+  if (document.readyState !== "loading") {
+    initAboutTerminalOnce();
+  }
+</script>
 
 <style>
     .about-page {
@@ -95,7 +806,8 @@ const stats = [
 
     .page-hero {
         padding: var(--space-lg) 0;
-        border-bottom: 1px solid var(--color-border);
+        border-bottom: 2px solid transparent;
+        border-image: var(--pixel-rule) 2;
     }
 
     .page-title {
@@ -139,6 +851,7 @@ const stats = [
         margin: 0 auto;
         border-radius: var(--radius-md);
         overflow: hidden;
+        position: relative;
         border: 1px solid var(--color-border);
     }
 
@@ -158,8 +871,10 @@ const stats = [
         grid-template-columns: repeat(3, 1fr);
         gap: var(--space-xl);
         padding: var(--space-2xl) 0;
-        border-top: 1px solid var(--color-border);
-        border-bottom: 1px solid var(--color-border);
+        border-top: 2px solid transparent;
+        border-image: var(--pixel-rule) 2;
+        border-bottom: 2px solid transparent;
+
     }
 
     .stat-item {
@@ -193,6 +908,658 @@ const stats = [
         color: var(--color-text);
     }
 
+    /* Terminal Console Styling */
+    .terminal-section {
+        padding: var(--space-3xl) 0;
+        border-top: 2px solid transparent;
+        border-image: var(--pixel-rule) 2;
+    }
+
+    .terminal-wrapper {
+        max-width: 900px;
+        margin: 0 auto;
+    }
+
+
+    /* An unlit prompt in the page's foot — no label, no border, no hover
+       reveal. It reads as punctuation until someone tries it. */
+    .terminal-section {
+        padding-block: var(--space-md) var(--space-lg);
+    }
+
+    .terminal-section .container {
+        display: flex;
+        justify-content: center;
+    }
+
+    .term-launch {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0.5ch;
+        padding: 8px 12px;
+        font-size: var(--text-base);
+        letter-spacing: 0.08em;
+        /* Brand accent by default: gold on dark, navy on light */
+        color: var(--color-accent);
+        background: none;
+        border: none;
+        cursor: pointer;
+        /* Legible but unemphatic — dim enough to read as page furniture,
+           bright enough that it is actually findable. */
+        opacity: 0.6;
+        transition: opacity 0.4s var(--ease-out-expo),
+                    color 0.4s var(--ease-out-expo);
+    }
+
+    .term-launch:hover,
+    .term-launch:focus-visible {
+        opacity: 1;
+        color: var(--color-accent);
+        outline: none;
+    }
+
+    .launch-glyph {
+        line-height: 1;
+        animation: term-blink 1.6s steps(1, end) infinite;
+    }
+
+    /* The name only surfaces for someone already reaching for it */
+    .launch-text {
+        max-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        opacity: 0;
+        font-size: var(--text-sm);
+        transition: max-width 0.45s var(--ease-out-expo), opacity 0.3s ease;
+    }
+
+    .term-launch:hover .launch-text,
+    .term-launch:focus-visible .launch-text {
+        max-width: 8rem;
+        opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .launch-glyph { animation: none; }
+    }
+
+    /* Overlay — the shell has no inline form; it is only ever fullscreen */
+    /* [hidden] is the display gate, not .is-open — the element must already be
+       rendered when the class flips, or the fade has no starting state */
+    .term-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 300;
+    }
+
+    .term-overlay[hidden] { display: none; }
+
+    .term-backdrop {
+        position: absolute;
+        inset: 0;
+        background: var(--color-bg);
+        opacity: 0;
+        transition: opacity 0.3s var(--ease-out-expo);
+    }
+
+    .term-overlay.is-open .term-backdrop { opacity: 1; }
+
+    /* Fullscreen locks the page behind the overlay */
+    :global(html.term-fullscreen-open),
+    :global(html.term-fullscreen-open body) {
+        overflow: hidden;
+    }
+
+    /* The console fills the overlay; there is no inline variant to reconcile */
+    .term-overlay .terminal-console {
+        position: absolute;
+        inset: 0;
+        height: auto;
+        border: none;
+        border-radius: 0;
+        font-size: 0.95rem;
+        opacity: 0;
+        transform: translateY(8px);
+        transition: opacity 0.35s var(--ease-out-expo),
+                    transform 0.45s var(--ease-out-expo);
+    }
+
+    .term-overlay.is-open .terminal-console {
+        opacity: 1;
+        transform: none;
+    }
+
+    .term-overlay .terminal-body {
+        padding: clamp(20px, 4vw, 56px);
+        padding-bottom: 18px;
+        max-width: 1100px;
+        width: 100%;
+        margin: 0 auto;
+    }
+
+    .term-overlay .term-wordmark {
+        font-size: clamp(1.75rem, 4vw, 2.75rem);
+    }
+
+    .term-overlay .term-jump {
+        bottom: 150px;
+    }
+
+    /* Exit affordance */
+    .term-close {
+        position: absolute;
+        top: 14px;
+        right: 16px;
+        z-index: 10;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        font-size: var(--text-xs);
+        color: var(--color-text-muted);
+        background: transparent;
+        border: 1px solid var(--color-border);
+        border-radius: 6px;
+        cursor: pointer;
+        transition: color 0.3s ease, border-color 0.3s ease;
+    }
+
+    .term-close:hover,
+    .term-close:focus-visible {
+        color: var(--color-accent);
+        border-color: var(--color-accent);
+        outline: none;
+    }
+
+    .term-close kbd {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: color-mix(in srgb, var(--color-text) 8%, transparent);
+    }
+
+
+    /* Console — a flat TUI surface rather than a faux desktop window: no
+       titlebar, no traffic lights, no chrome. Hierarchy comes from dim/bright
+       monospace and a single accent rail, the way a real terminal UI reads. */
+    .terminal-console {
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--color-border);
+        background: var(--color-surface);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        height: 460px;
+        text-align: left;
+        position: relative;
+        font-size: 0.85rem;
+        transition: border-color 0.4s var(--ease-out-expo);
+    }
+
+    .terminal-console:focus-within {
+        border-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
+    }
+
+    .terminal-body {
+        padding: 20px 20px 14px;
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        position: relative;
+    }
+
+    /* Idle splash — before the first command the frame reads as a launcher:
+       wordmark and composer centred in the viewport. Once output exists the
+       splash is dropped and the body reverts to log-above / composer-below. */
+    .term-idle {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        flex: 1;
+        min-height: 0;
+        padding-bottom: clamp(20px, 4vh, 44px);
+    }
+
+    .terminal-body.is-idle {
+        justify-content: center;
+    }
+
+    .terminal-body.is-idle .term-idle {
+        display: flex;
+    }
+
+    .terminal-body.is-idle .terminal-scroll {
+        display: none;
+    }
+
+    /* Splash composer is a centred block, not a full-bleed footer bar */
+    .terminal-body.is-idle .term-composer,
+    .terminal-body.is-idle .term-hints,
+    .terminal-body.is-idle .term-tip {
+        width: 100%;
+        max-width: 760px;
+        margin-inline: auto;
+    }
+
+    .terminal-body.is-idle .term-hints,
+    .terminal-body.is-idle .term-tip {
+        justify-content: center;
+    }
+
+    /* Wordmark — dim-to-bright split, the one piece of branding in the frame */
+    .term-banner {
+        margin-bottom: var(--space-xs);
+    }
+
+    .term-wordmark {
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        line-height: 1;
+    }
+
+    /* The splash wordmark goes big and blocky — the display face is a pixel
+       grotesque, which is the closest thing here to a TUI's block letterforms */
+    .term-idle .term-wordmark {
+        font-family: var(--font-family-display), var(--font-mono);
+        font-size: clamp(3.5rem, 11vw, 7rem);
+        letter-spacing: 0.02em;
+    }
+
+    /* Tip line — idle only, mirrors the launcher footer of a TUI */
+    .term-tip {
+        display: none;
+        align-items: center;
+        gap: 8px;
+        margin-top: 14px;
+        font-family: var(--font-mono);
+        font-size: var(--text-xs);
+        color: var(--color-text-muted);
+    }
+
+    .terminal-body.is-idle .term-tip {
+        display: flex;
+    }
+
+    .term-tip b {
+        color: var(--color-text);
+        font-weight: 600;
+    }
+
+    .tip-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--color-accent);
+        flex-shrink: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .terminal-body.is-idle .term-idle .term-wordmark {
+            animation: term-splash-in 0.5s var(--ease-out-expo) both;
+        }
+    }
+
+    @keyframes term-splash-in {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: none; }
+    }
+
+    .wm-dim { color: color-mix(in srgb, var(--color-text) 32%, transparent); }
+    .wm-bright { color: var(--color-text); }
+
+    /* Scroll viewport. data-lenis-prevent keeps the page's smooth scroller from
+       hijacking the wheel here; overscroll-behavior stops the scroll chaining
+       to the document once the log hits an end. */
+    .terminal-scroll {
+        flex-grow: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: color-mix(in srgb, var(--color-text) 18%, transparent) transparent;
+        scroll-padding-block: 1rem;
+        /* Top edge fades only once there's scrollback above the fold */
+        transition: mask-image 0.3s ease;
+    }
+
+    .terminal-scroll.is-scrolled {
+        mask-image: linear-gradient(to bottom, transparent 0, black 28px);
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 28px);
+    }
+
+    .terminal-scroll:focus-visible {
+        outline: 1px solid color-mix(in srgb, var(--color-accent) 50%, transparent);
+        outline-offset: 2px;
+    }
+
+    .terminal-scroll::-webkit-scrollbar {
+        width: 10px;
+    }
+
+    .terminal-scroll::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .terminal-scroll::-webkit-scrollbar-thumb {
+        background: color-mix(in srgb, var(--color-text) 14%, transparent);
+        border: 3px solid transparent;
+        background-clip: content-box;
+        border-radius: 999px;
+        transition: background-color 0.2s ease;
+    }
+
+    .terminal-scroll::-webkit-scrollbar-thumb:hover {
+        background: color-mix(in srgb, var(--color-accent) 55%, transparent);
+        background-clip: content-box;
+    }
+
+    .terminal-output-area {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding-bottom: 4px;
+        font-family: var(--font-mono);
+    }
+
+    /* Jump-to-latest — appears only when the log is scrolled off the bottom */
+    .term-jump {
+        position: absolute;
+        left: 50%;
+        bottom: 128px;
+        transform: translate(-50%, 6px);
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--color-border);
+        background: var(--color-surface-hover);
+        color: var(--color-text);
+        font-size: var(--text-xs);
+        cursor: pointer;
+        opacity: 0;
+        pointer-events: none;
+        z-index: 5;
+        transition: opacity 0.25s ease, transform 0.25s var(--ease-out-expo),
+                    border-color 0.25s ease;
+    }
+
+    .term-jump.is-visible {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translate(-50%, 0);
+    }
+
+    .term-jump:hover {
+        border-color: var(--color-accent);
+    }
+
+    .terminal-line {
+        line-height: 1.5;
+        white-space: pre-wrap;
+    }
+
+    /* Composer — the live input sits in its own raised block with an accent
+       rail down the left edge, so the eye lands on it immediately */
+    .term-composer {
+        display: flex;
+        flex-shrink: 0;
+        background: color-mix(in srgb, var(--color-text) 4%, transparent);
+        margin-top: 10px;
+        transition: background 0.4s var(--ease-out-expo);
+    }
+
+    .terminal-console:focus-within .term-composer {
+        background: color-mix(in srgb, var(--color-text) 7%, transparent);
+    }
+
+    .term-composer-rail {
+        width: 2px;
+        flex-shrink: 0;
+        background: color-mix(in srgb, var(--color-accent) 45%, transparent);
+        transition: background 0.4s var(--ease-out-expo);
+    }
+
+    .terminal-console:focus-within .term-composer-rail {
+        background: var(--color-accent);
+    }
+
+    .term-composer-inner {
+        flex: 1;
+        min-width: 0;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .terminal-input-row {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    .terminal-prompt-text {
+        color: var(--color-accent);
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+
+    /* Measure + cursor share the input's metrics so the block cursor can be
+       parked exactly at the caret offset */
+    .term-input-wrap {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        display: block;
+    }
+
+    .about-terminal-input,
+    .term-measure {
+        font-family: var(--font-mono);
+        font-size: 0.85rem;
+        letter-spacing: normal;
+        white-space: pre;
+    }
+
+    .about-terminal-input {
+        width: 100%;
+        background: transparent;
+        border: none;
+        outline: none;
+        color: var(--color-text);
+        padding: 0;
+        /* The block cursor replaces the native caret */
+        caret-color: transparent;
+    }
+
+    .about-terminal-input::placeholder {
+        color: color-mix(in srgb, var(--color-text-muted) 70%, transparent);
+    }
+
+    .term-measure {
+        position: absolute;
+        left: 0;
+        top: 0;
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .term-cursor {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        width: 0.6em;
+        height: 1.15em;
+        transform: translateY(-50%);
+        background: var(--color-text);
+        mix-blend-mode: difference;
+        pointer-events: none;
+        opacity: 0;
+    }
+
+    .terminal-console:focus-within .term-cursor {
+        opacity: 1;
+        animation: term-blink 1.1s steps(1, end) infinite;
+    }
+
+    @keyframes term-blink {
+        0%, 55% { opacity: 1; }
+        56%, 100% { opacity: 0; }
+    }
+
+    /* Meta line — mode, host, shell, state; mirrors a TUI's model readout */
+    .term-meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--text-xs);
+        line-height: 1;
+        user-select: none;
+    }
+
+    .meta-mode { color: var(--color-accent); font-weight: 700; }
+    .meta-host { color: var(--color-text); }
+    .meta-ghost { color: var(--color-text-muted); }
+    .meta-sep { color: color-mix(in srgb, var(--color-text-muted) 55%, transparent); }
+
+    .meta-state {
+        color: var(--color-text-muted);
+        font-weight: 700;
+    }
+
+    .meta-state[data-state="busy"] { color: var(--color-accent); }
+    .meta-state[data-state="denied"] { color: #ff5f56; }
+
+    /* Keybinding hints — bright key, dim label, same as the reference TUI */
+    .term-hints {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 18px;
+        margin-top: 10px;
+        font-size: var(--text-xs);
+        color: var(--color-text-muted);
+        user-select: none;
+        line-height: 1;
+    }
+
+    .term-hints b {
+        color: var(--color-text);
+        font-weight: 700;
+        margin-right: 5px;
+    }
+
+    /* Status bar — pinned to the frame's foot, like the editor's own */
+    .term-statusbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-sm);
+        padding: 8px 20px;
+        font-size: var(--text-xs);
+        color: color-mix(in srgb, var(--color-text-muted) 85%, transparent);
+        border-top: 1px solid var(--color-border);
+        background: color-mix(in srgb, var(--color-text) 2%, transparent);
+        user-select: none;
+        flex-shrink: 0;
+    }
+
+    .status-path {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .status-right {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+    }
+
+    /* Scroll position readout, as a pager would show it */
+    .status-scroll {
+        font-weight: 700;
+        color: var(--color-text-muted);
+        min-width: 3.2em;
+        text-align: right;
+    }
+
+    .status-scroll[data-at-bottom="false"] {
+        color: var(--color-accent);
+    }
+
+    .terminal-command-echo {
+        color: var(--color-text);
+        font-weight: bold;
+    }
+
+    /* Ink underline: draws in from the left on hover, exits to the right */
+    .terminal-link {
+        color: var(--color-brand-gold);
+        /* Faint static underline keeps the link affordance; the ink line
+           draws over it at full strength on hover */
+        text-decoration: underline;
+        text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+        text-underline-offset: 3px;
+        background-image: linear-gradient(currentColor, currentColor);
+        background-size: 0% 1px;
+        background-position: left 100%;
+        background-repeat: no-repeat;
+        transition: background-size 0.4s var(--ease-out-expo);
+    }
+
+    .terminal-link:hover {
+        background-size: 100% 1px;
+    }
+
+    .terminal-link:not(:hover) {
+        background-position: right 100%;
+    }
+
+    .neofetch-grid {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: var(--space-xl);
+        align-items: start;
+        margin: 8px 0;
+    }
+
+    .neofetch-ascii {
+        color: var(--color-brand-gold);
+        line-height: 1.25;
+        white-space: pre;
+    }
+
+    .neofetch-info {
+        line-height: 1.5;
+    }
+
+    .text-accent {
+        color: var(--color-brand-gold);
+    }
+
+    .text-danger {
+        color: #ff5f56;
+    }
+
+    .text-muted {
+        color: var(--color-text-muted);
+    }
+
+    @keyframes terminal-glitch-flash {
+        0%, 100% { background-color: var(--color-surface); }
+        50% { background-color: rgba(27, 72, 123, 0.25); }
+    }
+
+    .glitch-flash {
+        animation: terminal-glitch-flash 0.15s infinite;
+        border-color: #00ff00 !important;
+        box-shadow: 0 0 30px rgba(0, 255, 0, 0.2) !important;
+    }
+
     @media (max-width: 768px) {
         .bio-grid {
             grid-template-columns: 1fr;
@@ -201,6 +1568,19 @@ const stats = [
         .stats-grid {
             grid-template-columns: repeat(2, 1fr);
             gap: var(--space-lg);
+        }
+    }
+
+    @media (max-width: 600px) {
+        .neofetch-grid {
+            grid-template-columns: 1fr;
+            gap: var(--space-md);
+        }
+        .neofetch-ascii {
+            display: none;
+        }
+        .terminal-console {
+            height: 380px;
         }
     }
 </style>
