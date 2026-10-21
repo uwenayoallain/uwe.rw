@@ -1,10 +1,11 @@
 <div class='grid-background'>
-    <div class='ambient ambient-gold'></div>
     <div class='ambient ambient-navy'></div>
     <div class='grid-lines vertical'></div>
     <div class='grid-lines horizontal'></div>
+    <!-- Pixel dust: sparse grid cells that blink in and out, replacing the
+         old film-grain overlay with the site's own block language -->
+    <canvas class='pixel-dust' aria-hidden='true'></canvas>
     <div class='grid-spotlight'></div>
-
 </div>
 
 <script>
@@ -13,14 +14,212 @@
     let rafId = 0;
     let cleanupFns: (() => void)[] = [];
 
+    // --- Pixel dust -------------------------------------------------------
+    // A handful of cells on an 18px grid (the image-reveal pitch) fade in
+    // and out on slow, offset cycles, so the page shimmers faintly like a
+    // dither pattern settling. The cursor leaves a short trail of cells
+    // behind it. Everything is drawn as whole squares, never soft.
+    const DUST_CELL = 18;
+    const DUST_DOT = 14;
+    const DUST_DENSITY = 0.012; // share of cells alive at once
+    const DUST_FPS = 24;
+
+    interface Mote {
+        c: number;
+        r: number;
+        t: number; // seconds into its cycle
+        period: number;
+        peak: number; // max alpha
+        trail: boolean;
+    }
+
+    let dustRaf = 0;
+    let dustMotes: Mote[] = [];
+    let dustCanvas: HTMLCanvasElement | null = null;
+    let dustCtx: CanvasRenderingContext2D | null = null;
+    let dustCols = 0;
+    let dustRows = 0;
+    let dustInk = "255,255,255";
+    let dustLast = 0;
+    let dustAccum = 0;
+    let dustStatic = false;
+    let dustCleanup: (() => void)[] = [];
+
+    function readInk() {
+        const c = getComputedStyle(document.documentElement).getPropertyValue("--color-text").trim();
+        // #rgb / #rrggbb → "r,g,b"
+        const hex = c.replace("#", "");
+        if (hex.length === 3 || hex.length === 6) {
+            const full = hex.length === 3 ? hex.split("").map((x) => x + x).join("") : hex;
+            const n = parseInt(full, 16);
+            dustInk = `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+        }
+    }
+
+    function spawnMote(trail = false, c?: number, r?: number): Mote {
+        return {
+            c: c ?? Math.floor(Math.random() * dustCols),
+            r: r ?? Math.floor(Math.random() * dustRows),
+            t: 0,
+            period: trail ? 0.9 + Math.random() * 0.6 : 3 + Math.random() * 6,
+            peak: trail ? 0.28 : 0.05 + Math.random() * 0.07,
+            trail,
+        };
+    }
+
+    function sizeDust() {
+        if (!dustCanvas || !dustCtx) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        dustCanvas.width = Math.floor(w * dpr);
+        dustCanvas.height = Math.floor(h * dpr);
+        dustCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        dustCols = Math.ceil(w / DUST_CELL);
+        dustRows = Math.ceil(h / DUST_CELL);
+        const target = Math.max(12, Math.round(dustCols * dustRows * DUST_DENSITY));
+        dustMotes = dustMotes.filter((m) => m.c < dustCols && m.r < dustRows);
+        while (dustMotes.length < target) {
+            const m = spawnMote();
+            m.t = Math.random() * m.period; // start mid-cycle so it doesn't all bloom at once
+            dustMotes.push(m);
+        }
+    }
+
+    function drawDust(dt: number) {
+        const ctx = dustCtx;
+        if (!ctx) return;
+        ctx.clearRect(0, 0, dustCols * DUST_CELL, dustRows * DUST_CELL);
+        const offset = (DUST_CELL - DUST_DOT) / 2;
+        const baseline = Math.max(12, Math.round(dustCols * dustRows * DUST_DENSITY));
+        let ambientCount = 0;
+
+        for (let i = dustMotes.length - 1; i >= 0; i--) {
+            const m = dustMotes[i];
+            m.t += dt;
+            if (m.t >= m.period) {
+                if (m.trail) {
+                    dustMotes.splice(i, 1);
+                    continue;
+                }
+                // Ambient motes respawn somewhere new
+                dustMotes[i] = spawnMote();
+                continue;
+            }
+            if (!m.trail) ambientCount++;
+            // sin² envelope, quantised to 8 steps so the fade reads as dither
+            const env = Math.sin((m.t / m.period) * Math.PI);
+            const alpha = Math.round(env * env * m.peak * 8) / 8;
+            if (alpha <= 0) continue;
+            ctx.fillStyle = `rgba(${dustInk},${alpha.toFixed(3)})`;
+            ctx.fillRect(m.c * DUST_CELL + offset, m.r * DUST_CELL + offset, DUST_DOT, DUST_DOT);
+        }
+
+        while (ambientCount < baseline) {
+            dustMotes.push(spawnMote());
+            ambientCount++;
+        }
+    }
+
+    function dustTick(now: number) {
+        if (!dustLast) dustLast = now;
+        const dt = Math.min((now - dustLast) / 1000, 0.1);
+        dustLast = now;
+        dustAccum += dt;
+        // Hold to ~24fps: a background shimmer does not need 60
+        if (dustAccum >= 1 / DUST_FPS) {
+            drawDust(dustAccum);
+            dustAccum = 0;
+        }
+        dustRaf = requestAnimationFrame(dustTick);
+    }
+
+    function cleanupDust() {
+        cancelAnimationFrame(dustRaf);
+        dustRaf = 0;
+        dustCleanup.forEach((fn) => fn());
+        dustCleanup = [];
+        dustMotes = [];
+        dustCanvas = null;
+        dustCtx = null;
+        dustLast = 0;
+        dustAccum = 0;
+    }
+
+    function initDust() {
+        cleanupDust();
+        dustCanvas = document.querySelector(".pixel-dust");
+        dustCtx = dustCanvas ? dustCanvas.getContext("2d") : null;
+        if (!dustCanvas || !dustCtx) return;
+
+        dustStatic = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        readInk();
+        sizeDust();
+
+        const onResize = () => {
+            sizeDust();
+            if (dustStatic) drawDust(0);
+        };
+        window.addEventListener("resize", onResize, { passive: true });
+        dustCleanup.push(() => window.removeEventListener("resize", onResize));
+
+        const themeObserver = new MutationObserver(() => {
+            readInk();
+            if (dustStatic) drawDust(0);
+        });
+        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+        dustCleanup.push(() => themeObserver.disconnect());
+
+        if (dustStatic) {
+            // One still frame of settled dust, no loop
+            for (const m of dustMotes) m.t = m.period / 2;
+            drawDust(0);
+            return;
+        }
+
+        // The cursor seeds short-lived cells along its path
+        if (window.matchMedia("(pointer: fine)").matches) {
+            let lastCell = "";
+            const onMove = (e: MouseEvent) => {
+                const c = Math.floor(e.clientX / DUST_CELL);
+                const r = Math.floor(e.clientY / DUST_CELL);
+                const key = `${c}:${r}`;
+                if (key === lastCell) return;
+                lastCell = key;
+                if (Math.random() < 0.45 && dustMotes.length < 400) {
+                    dustMotes.push(spawnMote(true, c, r));
+                }
+            };
+            window.addEventListener("mousemove", onMove, { passive: true });
+            dustCleanup.push(() => window.removeEventListener("mousemove", onMove));
+        }
+
+        // Pause when the tab is hidden so the clock does not run away
+        const onVisibility = () => {
+            if (document.hidden) {
+                cancelAnimationFrame(dustRaf);
+                dustRaf = 0;
+            } else if (!dustRaf) {
+                dustLast = 0;
+                dustRaf = requestAnimationFrame(dustTick);
+            }
+        };
+        document.addEventListener("visibilitychange", onVisibility);
+        dustCleanup.push(() => document.removeEventListener("visibilitychange", onVisibility));
+
+        dustRaf = requestAnimationFrame(dustTick);
+    }
+
     function cleanupGrid() {
         cancelAnimationFrame(rafId);
         cleanupFns.forEach((fn) => fn());
         cleanupFns = [];
+        cleanupDust();
     }
 
     function initGrid() {
         cleanupGrid();
+        initDust();
 
         if (
             !window.matchMedia("(pointer: fine)").matches ||
@@ -187,6 +386,15 @@
         );
     }
 
+    .pixel-dust {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        image-rendering: pixelated;
+    }
+
     /* Brighter copy of the grid, only visible in a soft circle around the
        pointer. Shares the drift animation so the lines stay aligned. */
     .grid-spotlight {
@@ -242,18 +450,6 @@
         will-change: transform;
     }
 
-    .ambient-gold {
-        top: -20vmax;
-        right: -15vmax;
-        background: radial-gradient(
-            circle,
-            var(--color-brand-gold) 0%,
-            color-mix(in srgb, var(--color-brand-gold) 35%, transparent) 35%,
-            transparent 68%
-        );
-        animation: ambient-drift-a 38s ease-in-out infinite alternate;
-    }
-
     .ambient-navy {
         bottom: -20vmax;
         left: -15vmax;
@@ -264,16 +460,6 @@
             transparent 68%
         );
         animation: ambient-drift-b 46s ease-in-out infinite alternate;
-    }
-
-    @keyframes ambient-drift-a {
-        from {
-            transform: translate(0, 0) scale(1);
-        }
-
-        to {
-            transform: translate(-8vmax, 10vmax) scale(1.15);
-        }
     }
 
     @keyframes ambient-drift-b {

@@ -1,46 +1,62 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import PageHero from "../components/PageHero.astro";
 import { Image } from "astro:assets";
 import profileDark from "../assets/uwe.png";
 import profileLight from "../assets/uwe-light.png";
+import { projects } from "../data/projects";
 
+// The shell reads the same project data as the rest of the site, so its
+// `projects`, `project n` and `timeline` commands can never drift from it.
+const termProjects = projects.map((p, i) => ({
+  n: i + 1,
+  title: p.title,
+  category: p.category,
+  year: p.year,
+  role: p.role,
+  tagline: p.tagline,
+  technologies: p.technologies,
+  slug: p.slug,
+  liveUrl: p.liveUrl ?? null,
+}));
 ---
 
-<Layout title="About | UWENAYO Alain Pacifique">
+<Layout
+    title="About | UWENAYO Alain Pacifique"
+    description="UWENAYO Alain Pacifique is a software developer in Kigali, Rwanda, building full-stack web applications where the data is the hard part.">
     <main class="about-page">
-        <section class="page-hero">
-            <div class="container">
-                <h1 class="page-title fade-up">About Me</h1>
-                <p class="page-subtitle fade-up">
-                    Designer, Developer, and Creative Thinker.
-                </p>
-            </div>
-        </section>
+        <PageHero
+            eyebrow="03 — About"
+            title="About"
+            subtitle="Software developer in Kigali, Rwanda. Full-stack, data-heavy, open source."
+        />
 
         <section class="bio-section section">
             <div class="container">
                 <div class="bio-grid">
                     <div class="bio-content fade-up">
-                        <h2 class="section-heading">
-                            The Person Behind the Pixels
-                        </h2>
+                        <h2 class="section-heading">Who I am</h2>
                         <p class="text-body">
-                            I'm Alain, a software developer based in Kigali,
-                            Rwanda. I specialize in building digital experiences
-                            that are not only visually stunning but also highly
-                            functional and performant.
+                            I'm Alain, a software developer in Kigali. I build
+                            full-stack web applications, and I'm drawn to the
+                            ones where the data is the hard part: a spreadsheet
+                            that has to stay responsive at ten million rows, a
+                            chess trainer that evaluates every position you've
+                            ever played, a budget shared by people who don't
+                            always have a connection.
                         </p>
                         <p class="text-body">
-                            My journey started with a curiosity for how things
-                            work on the web. Over the years, that curiosity has
-                            evolved into a passion for crafting pixel-perfect
-                            interfaces and robust backend systems. I believe
-                            that good design is invisible—it just works.
+                            My stack is TypeScript end to end where it fits
+                            (React, TanStack, tRPC, Drizzle on Postgres) and
+                            Python with FastAPI where it doesn't. I care about
+                            the numbers: query plans, audit figures, test suites
+                            that run against a real database.
                         </p>
                         <p class="text-body">
-                            When I'm not coding, you can find me exploring new
-                            technologies, contributing to open-source projects,
-                            or seeking inspiration in the world around me.
+                            Everything on this site is open source. If a claim
+                            here interests you, the code is one link away. And
+                            there's a shell at the bottom of this page if you'd
+                            rather ask it.
                         </p>
                     </div>
                     <div class="bio-image fade-up">
@@ -53,19 +69,7 @@ import profileLight from "../assets/uwe-light.png";
             </div>
         </section>
 
-        <section class="philosophy-section section">
-            <div class="container">
-                <div class="philosophy-content fade-up">
-                    <h2 class="section-heading">My Philosophy</h2>
-                    <blockquote class="philosophy-quote">
-                        "Simplicity is the ultimate sophistication. I strive to
-                        create designs that are clean, intuitive, and
-                        impactful."
-                    </blockquote>
-                </div>
-            </div>
-        </section>
-
+        <script is:inline type="application/json" id="about-term-data" set:html={JSON.stringify(termProjects)} />
 
         <!-- The shell is unannounced: no heading, no copy, no inline frame.
              Only a dim prompt glyph in the page's foot opens it. -->
@@ -159,8 +163,23 @@ import profileLight from "../assets/uwe-light.png";
 
 <script>
   import { getLenis } from "../lib/animations.js";
+  import {
+    pixelCover,
+    pixelUncover,
+    clearCanvas,
+    coverElement,
+    dissolveCover,
+  } from "../lib/pixel-dissolve";
 
   let aboutTerminalCleanup: (() => void) | null = null;
+
+  const escapeHtml = (s: string) =>
+    s.replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
+    );
+
+  const prefersReducedMotion = () =>
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function initAboutTerminal() {
     if (aboutTerminalCleanup) {
@@ -178,12 +197,177 @@ import profileLight from "../assets/uwe-light.png";
     const commandHistory: string[] = [];
     let historyIndex = -1;
 
+    interface TermProject {
+      n: number;
+      title: string;
+      category: string;
+      year: string;
+      role: string;
+      tagline: string;
+      technologies: string[];
+      slug: string;
+      liveUrl: string | null;
+    }
+
+    const termProjects: TermProject[] = (() => {
+      try {
+        return JSON.parse(document.getElementById("about-term-data")?.textContent || "[]");
+      } catch {
+        return [];
+      }
+    })();
+
     const COMMANDS = [
       "help", "about", "neofetch", "skills", "projects", "project",
-      "experience", "theme", "contact", "history", "clear", "sudo",
-      "whoami", "ls", "pwd", "date", "echo", "open", "socials", "banner",
-      "fullscreen", "exit",
+      "timeline", "theme", "contact", "history", "clear", "sudo",
+      "whoami", "ls", "cd", "cat", "pwd", "date", "echo", "open", "socials",
+      "banner", "uname", "uptime", "man", "fullscreen", "exit",
     ];
+
+    // --- A small filesystem so cd / ls / cat behave like a shell ----------
+    // The site is laid out as a directory tree. Folders map to pages, files
+    // hold the same facts the pages show, and `open` takes either to the
+    // browser. Built from the shared project data so it never goes stale.
+    type FsFile = { kind: "file"; body: () => string; open?: string };
+    type FsDir = { kind: "dir"; entries: Record<string, FsNode>; open?: string };
+    type FsNode = FsFile | FsDir;
+
+    const fsFile = (body: () => string, open?: string): FsFile => ({ kind: "file", body, open });
+    const fsDir = (entries: Record<string, FsNode>, open?: string): FsDir => ({ kind: "dir", entries, open });
+
+    const projectFile = (p: TermProject): FsFile =>
+      fsFile(
+        () =>
+          `<b>${escapeHtml(p.title)}</b><br/>` +
+          `${escapeHtml(p.tagline)}<br/><br/>` +
+          `<b>Type</b>: ${escapeHtml(p.category)}<br/>` +
+          `<b>Year</b>: ${escapeHtml(p.year)}<br/>` +
+          `<b>Role</b>: ${escapeHtml(p.role)}<br/>` +
+          `<b>Stack</b>: ${p.technologies.map(escapeHtml).join(", ")}<br/>` +
+          `<b>Page</b>: <a href="/projects/${p.slug}" class="terminal-link">/projects/${p.slug}</a>` +
+          (p.liveUrl ? `<br/><b>Live</b>: <a href="${escapeHtml(p.liveUrl)}" target="_blank" rel="noopener noreferrer" class="terminal-link">${escapeHtml(p.liveUrl)}</a>` : ""),
+        `/projects/${p.slug}`,
+      );
+
+    const fsRoot: FsDir = fsDir({
+      "README.md": fsFile(
+        () =>
+          `<b>uwe.rw</b> as a directory tree.<br/>` +
+          `<span class="text-accent">cd</span> into a folder, <span class="text-accent">ls</span> it, ` +
+          `<span class="text-accent">cat</span> a file, <span class="text-accent">open</span> a folder or file in the browser.`,
+      ),
+      about: fsDir(
+        {
+          "README.md": fsFile(
+            () =>
+              `<b>UWENAYO Alain Pacifique</b> — software developer, Kigali, Rwanda.<br/>` +
+              `Full-stack web applications where the data is the hard part. TypeScript end to end where it fits, ` +
+              `Python with FastAPI where it doesn't, Postgres underneath. Everything open source.`,
+          ),
+        },
+        "/about",
+      ),
+      works: fsDir(
+        Object.fromEntries(termProjects.map((p) => [`${p.slug}.md`, projectFile(p)])),
+        "/works",
+      ),
+      services: fsDir(
+        {
+          "README.md": fsFile(
+            () =>
+              `<b>01</b> Full-stack web apps — Postgres to React, typed end to end. Installable, and usable offline.<br/>` +
+              `<b>02</b> Data-heavy interfaces — grids, dashboards and search that stay fast at millions of rows.`,
+          ),
+        },
+        "/services",
+      ),
+      blog: fsDir({}, "/blog"),
+      "contact.md": fsFile(
+        () =>
+          `Email    : <a href="mailto:hello@uwe.rw" class="terminal-link">hello@uwe.rw</a><br/>` +
+          `GitHub   : <a href="https://github.com/uwenayoallain" target="_blank" rel="noopener noreferrer" class="terminal-link">uwenayoallain</a><br/>` +
+          `LinkedIn : <a href="https://linkedin.com/in/uwenayoallain" target="_blank" rel="noopener noreferrer" class="terminal-link">in/uwenayoallain</a>`,
+        "/#contact",
+      ),
+    });
+
+    const FS_HOME = "/home/guest/uwe.rw";
+    let cwd: string[] = [];
+
+    const resolvePath = (input: string): { parts: string[]; node: FsNode | null } => {
+      const raw = input.trim();
+      let parts: string[];
+      if (!raw || raw === "~") parts = [];
+      else if (raw.startsWith("~/")) parts = raw.slice(2).split("/");
+      else if (raw.startsWith(FS_HOME)) parts = raw.slice(FS_HOME.length).split("/");
+      else if (raw.startsWith("/")) parts = raw.slice(1).split("/");
+      else parts = [...cwd, ...raw.split("/")];
+      const out: string[] = [];
+      for (const seg of parts) {
+        if (!seg || seg === ".") continue;
+        if (seg === "..") out.pop();
+        else out.push(seg);
+      }
+      let node: FsNode = fsRoot;
+      for (const seg of out) {
+        if (node.kind !== "dir" || !(seg in node.entries)) return { parts: out, node: null };
+        node = node.entries[seg];
+      }
+      return { parts: out, node };
+    };
+
+    const cwdDisplay = () => "~/uwe.rw" + (cwd.length ? "/" + cwd.join("/") : "");
+
+    const syncStatusPath = () => {
+      const el = document.querySelector(".status-path");
+      if (el) el.textContent = cwdDisplay();
+    };
+
+    const listDir = (node: FsDir) => {
+      const names = Object.keys(node.entries).sort((a, b) => {
+        const ad = node.entries[a].kind === "dir" ? 0 : 1;
+        const bd = node.entries[b].kind === "dir" ? 0 : 1;
+        return ad - bd || a.localeCompare(b);
+      });
+      if (!names.length) return `<span class="text-muted">(empty)</span>`;
+      return names
+        .map((n) =>
+          node.entries[n].kind === "dir"
+            ? `<span class="text-accent">${escapeHtml(n)}/</span>`
+            : escapeHtml(n),
+        )
+        .join("   ");
+    };
+
+    const MANUAL: Record<string, string> = {
+      help: "List every command.",
+      about: "Who runs this site.",
+      neofetch: "The site and the stack behind it.",
+      skills: "The stack, grouped, every item in a public repo.",
+      projects: "List the projects.",
+      project: "project <n> — one project in detail.",
+      timeline: "When each project was built.",
+      ls: "ls [path] — list a folder. Folders map to pages.",
+      cd: "cd <path> — change folder. Supports .., ~, and absolute paths.",
+      cat: "cat <file> — print a file.",
+      pwd: "Print the current folder.",
+      open: "open <folder | file | n | name> — go there in the browser. \"open .\" opens the current folder's page.",
+      theme: "theme light | dark — switch the site theme.",
+      contact: "Email and links.",
+      socials: "GitHub, LinkedIn, X, email.",
+      history: "Commands entered this session.",
+      clear: "Clear the screen (also ctrl+l).",
+      whoami: "Current user and host.",
+      date: "The current date and time.",
+      echo: "echo <text> — print it back.",
+      banner: "Print the wordmark.",
+      uname: "The system name.",
+      uptime: "How long this session has been open.",
+      man: "man <command> — this.",
+      sudo: "Try sudo hack.",
+      fullscreen: "The shell is always fullscreen.",
+      exit: "Close the shell (also esc).",
+    };
 
     const termScroll = document.getElementById("about-terminal-scroll");
     const termShell = document.getElementById("about-terminal-shell");
@@ -214,10 +398,27 @@ import profileLight from "../assets/uwe-light.png";
     };
 
     let closeTimer: number | null = null;
+    let wiping = false;
 
-    const setFullscreen = (on: boolean, moveFocus = true) => {
-      if (!termShell) return;
+    const isFullscreen = () => !!termShell?.classList.contains("is-open");
+
+    // Opening and closing use the site's page-transition wipe: the view is
+    // covered in dither blocks, the shell is swapped in (or out) underneath,
+    // and the blocks dissolve to reveal it. The persistent transition canvas
+    // in the layout already sits above the overlay, so it is borrowed here.
+    // Reduced motion, or a cleanup mid-flight, falls back to a plain fade.
+    const setFullscreen = async (on: boolean, moveFocus = true, animate = true) => {
+      if (!termShell || wiping) return;
       if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+
+      const canvas = document.getElementById("pixel-transition") as HTMLCanvasElement | null;
+      const wipe = animate && !prefersReducedMotion() && !!canvas;
+
+      if (wipe && canvas) {
+        wiping = true;
+        termShell.classList.add("is-instant");
+        await pixelCover(canvas, 240);
+      }
 
       document.documentElement.classList.toggle("term-fullscreen-open", on);
       termLaunch?.setAttribute("aria-expanded", String(on));
@@ -231,27 +432,35 @@ import profileLight from "../assets/uwe-light.png";
           trigger: moveFocus ? "visitor_action" : "navigation_restore",
         });
         // Unhide first, then flip the class on the next frame so the
-        // transition has a starting state to animate from
+        // fallback transition has a starting state to animate from
         termShell.hidden = false;
-        requestAnimationFrame(() => {
-          termShell.classList.add("is-open");
-          if (moveFocus) termInput.focus();
-          updateScrollUI();
-          syncCursor();
-        });
+        await new Promise<void>((r) => requestAnimationFrame(() => r()));
+        termShell.classList.add("is-open");
+        if (moveFocus) termInput.focus();
+        updateScrollUI();
+        syncCursor();
       } else {
         termShell.classList.remove("is-open");
         if (moveFocus) termLaunch?.focus();
-        // Keep it in the DOM until the fade finishes, then take it out of the
-        // accessibility tree entirely
-        closeTimer = window.setTimeout(() => {
+        if (wipe) {
           termShell.hidden = true;
-          closeTimer = null;
-        }, 400);
+        } else {
+          // Keep it in the DOM until the fade finishes, then take it out of
+          // the accessibility tree entirely
+          closeTimer = window.setTimeout(() => {
+            termShell.hidden = true;
+            closeTimer = null;
+          }, 400);
+        }
+      }
+
+      if (wipe && canvas) {
+        await pixelUncover(canvas, 360);
+        clearCanvas(canvas);
+        termShell.classList.remove("is-instant");
+        wiping = false;
       }
     };
-
-    const isFullscreen = () => !!termShell?.classList.contains("is-open");
 
     const termMeasure = document.getElementById("about-term-measure");
     const termCursor = document.getElementById("about-term-cursor") as HTMLElement | null;
@@ -307,6 +516,15 @@ import profileLight from "../assets/uwe-light.png";
 
     showTip();
 
+    // Every line materialises block-by-block — the same ordered-dither reveal
+    // the preloader, page transitions and image unveils use, at a finer
+    // pitch to suit a line of text.
+    const revealLine = (line: HTMLElement) => {
+      if (prefersReducedMotion()) return;
+      const cover = coverElement(line);
+      if (cover) dissolveCover(cover, 320, 10);
+    };
+
     const printOutput = (html: string) => {
       setIdle(false);
       const stick = isPinnedToBottom();
@@ -314,6 +532,7 @@ import profileLight from "../assets/uwe-light.png";
       line.className = "terminal-line";
       line.innerHTML = html;
       termOutput.appendChild(line);
+      revealLine(line);
       if (stick) scrollToBottom(false);
       updateScrollUI();
     };
@@ -334,7 +553,10 @@ import profileLight from "../assets/uwe-light.png";
         has_argument: subArg.length > 0,
       });
 
-      printOutput(`<span class="terminal-command-echo">guest@uwe.rw:~$ ${cmd}</span>`);
+      // Echo mirrors the composer: same prompt glyph, same accent
+      printOutput(
+        `<span class="terminal-command-echo"><span class="echo-prompt">&rsaquo;</span> ${escapeHtml(trimmed)}</span>`,
+      );
 
       switch (command) {
         case "help":
@@ -343,28 +565,35 @@ import profileLight from "../assets/uwe-light.png";
             `  <span class='text-accent'>about</span>       Background biography information<br/>` +
             `  <span class='text-accent'>skills</span>      Technical stack classifications<br/>` +
             `  <span class='text-accent'>projects</span>    List major project selects<br/>` +
-            `  <span class='text-accent'>project [n]</span> View detailed project specs (e.g. "project 1")<br/>` +
-            `  <span class='text-accent'>experience</span>  Show chronological work timeline<br/>` +
+            `  <span class='text-accent'>project [n]</span> One project in detail (e.g. "project 1")<br/>` +
+            `  <span class='text-accent'>timeline</span>    When each project was built<br/>` +
             `  <span class='text-accent'>contact</span>     Print developer email and links<br/>` +
             `  <span class='text-accent'>socials</span>     GitHub, LinkedIn, X, email<br/>` +
-            `<br/><span class="text-muted">NAVIGATION</span><br/>` +
-            `  <span class='text-accent'>ls</span>          List site destinations<br/>` +
-            `  <span class='text-accent'>open [dest]</span> Navigate there (e.g. "open works")<br/>` +
-            `  <span class='text-accent'>fullscreen</span>  Toggle fullscreen mode (esc exits)<br/>` +
+            `<br/><span class="text-muted">FILES</span> <span class="text-muted">— the site as a directory tree</span><br/>` +
+            `  <span class='text-accent'>ls [path]</span>   List a folder<br/>` +
+            `  <span class='text-accent'>cd [path]</span>   Change folder (.., ~, absolute paths work)<br/>` +
+            `  <span class='text-accent'>cat [file]</span>  Print a file<br/>` +
+            `  <span class='text-accent'>pwd</span>         Where you are<br/>` +
+            `  <span class='text-accent'>open [dest]</span> Go there in the browser (folder, file, or "open 2")<br/>` +
             `<br/><span class="text-muted">SYSTEM</span><br/>` +
             `  <span class='text-accent'>neofetch</span>    Display system and profile details<br/>` +
             `  <span class='text-accent'>whoami</span>      Current user and host<br/>` +
             `  <span class='text-accent'>theme [mode]</span> Switch theme ("theme light" or "theme dark")<br/>` +
-            `  <span class='text-accent'>pwd · date · echo · banner</span><br/>` +
+            `  <span class='text-accent'>uname · uptime · date · echo · banner · man</span><br/>` +
             `  <span class='text-accent'>history</span>     Print list of commands entered<br/>` +
             `  <span class='text-accent'>clear</span>       Clear console buffer<br/>` +
-            `  <span class='text-accent'>sudo hack</span>   Execute security bypass matrix override<br/>` +
+            `  <span class='text-accent'>sudo hack</span>   Try it<br/>` +
             `<br/><span class="text-muted">KEYS  tab complete · ↑↓ history · pgup/pgdn scroll · ctrl+l clear · esc exit</span>`
           );
           break;
         case "about":
           printOutput(
-            "UWENAYO Alain Pacifique is a Kigali-based Software Developer bridging visual aesthetics with high-performance engineering. Deeply inspired by cinematic user interfaces and gaming, he crafts tactile digital experiences."
+            `<b>UWENAYO Alain Pacifique</b> — software developer, Kigali, Rwanda.<br/>` +
+            `Builds full-stack web applications where the data is the hard part: ` +
+            `a DuckDB-backed spreadsheet for ten-million-row files, a chess trainer that evaluates every position you've played, ` +
+            `and shared budgets that keep working offline.<br/>` +
+            `<span class="text-muted">TypeScript end to end where it fits, Python with FastAPI where it doesn't, Postgres underneath. ` +
+            `Everything is open source — run "<span class="text-accent">projects</span>".</span>`
           );
           break;
         case "neofetch": {
@@ -385,15 +614,15 @@ import profileLight from "../assets/uwe-light.png";
           const sysInfo =
             `<span class="text-accent" style="font-weight: bold;">guest@uwe.rw</span><br/>` +
             `------------<br/>` +
-            `<b>OS</b>: UweOS v7.0 (Linux x86_64)<br/>` +
-            `<b>Host</b>: Pacifique Creative Hub<br/>` +
-            `<b>Kernel</b>: Astro 7.0 + Vite 8 (Rolldown)<br/>` +
-            `<b>Uptime</b>: ${uptimeSec}s<br/>` +
+            `<b>Host</b>: uwe.rw — Kigali, Rwanda<br/>` +
+            `<b>Site</b>: Astro 7, Tailwind 4, GSAP, Lenis<br/>` +
             `<b>Shell</b>: uwe.sh v1.3.0<br/>` +
+            `<b>Uptime</b>: ${uptimeSec}s<br/>` +
             `<b>Theme</b>: ${currentTheme}<br/>` +
-            `<b>Tech Stack</b>: TS, Astro, React, Node, GSAP<br/>` +
-            `<b>CPU</b>: Passion Core v2.0 @ 4.20GHz<br/>` +
-            `<b>Memory</b>: 1024MB / 1024MB (100% Satisfied)`;
+            `<b>Stack</b>: TypeScript, React, Postgres, Python<br/>` +
+            `<b>Data</b>: DuckDB, PostgreSQL, SQLite, Redis<br/>` +
+            `<b>Projects</b>: ${termProjects.length} open source<br/>` +
+            `<b>Background</b>: Conway's Game of Life, seeded by your cursor`;
 
           printOutput(
             `<div class="neofetch-grid">` +
@@ -404,98 +633,65 @@ import profileLight from "../assets/uwe-light.png";
           break;
         }
         case "skills":
+          // Only what the public repos actually use
           printOutput(
-            `<b>TECHNICAL STACK:</b><br/>` +
+            `<b>STACK</b> <span class="text-muted">(everything here is in a public repo)</span><br/>` +
             `-------------------------------------------<br/>` +
-            `<span class='text-accent'>[FRONTEND]</span>  • React, TypeScript, Vue.js, Astro, Tailwind CSS, GSAP, HTML5/CSS3<br/>` +
-            `<span class='text-accent'>[BACKEND]</span>   • Node.js, Express, PostgreSQL, Prisma ORM, GraphQL, REST APIs<br/>` +
-            `<span class='text-accent'>[TOOLING]</span>   • Git, Bun, Docker, Playwright, Linux Bash, Linux Sysadmin, SSH<br/>` +
+            `<span class='text-accent'>[FRONTEND]</span>  React 19, TypeScript, TanStack Start / Router / Query / Virtual, Zustand, Tailwind, GSAP, Astro<br/>` +
+            `<span class='text-accent'>[BACKEND]</span>   Node and Bun, tRPC, Express 5, FastAPI, SQLAlchemy, Drizzle ORM<br/>` +
+            `<span class='text-accent'>[DATA]</span>      PostgreSQL, DuckDB, SQLite, Redis, Web Workers, WebAssembly (Stockfish)<br/>` +
+            `<span class='text-accent'>[PLATFORM]</span>  PWAs and service workers, Docker, GitHub Actions, Linux<br/>` +
             `-------------------------------------------`
           );
           break;
-        case "projects":
+        case "projects": {
+          const width = Math.max(...termProjects.map((p) => p.title.length));
           printOutput(
-            `<b>Available Projects:</b><br/>` +
-            `  1. <b>The Records App</b> [Modular Financial Tracker]<br/>` +
-            `  2. <b>TheEasyApp</b> [Big-CSV Spreadsheet on DuckDB]<br/>` +
-            `  3. <b>ChessGod</b> [Chess Analysis & Repertoire Explorer]<br/>` +
-            `  4. <b>Aegis Hackathon Platform</b> [Offline-Capable Hackathon PWA]<br/>` +
-            `  5. <b>Simple Calculator</b> [Fluid Math Utility]<br/><br/>` +
-            `Type "<b>project &lt;number&gt;</b>" (e.g. "project 1") for summaries.`
+            `<b>PROJECTS</b> <span class="text-muted">${termProjects.length} open source</span><br/>` +
+            termProjects
+              .map(
+                (p) =>
+                  `  ${p.n}. <b>${escapeHtml(p.title.padEnd(width))}</b>  <span class="text-muted">${escapeHtml(p.category)} · ${escapeHtml(p.year)}</span>`,
+              )
+              .join("<br/>") +
+            `<br/><br/><span class="text-muted">"<span class="text-accent">project &lt;n&gt;</span>" for detail, "<span class="text-accent">open &lt;n&gt;</span>" to go there.</span>`
           );
-          break;
-        case "project": {
-          const id = parseInt(subArg);
-          if (id === 1) {
-            printOutput(
-              `<b>THE RECORDS APP</b><br/>` +
-              `-----------------------------------------<br/>` +
-              `<b>Category</b>: Web Application<br/>` +
-              `<b>Year</b>: 2025<br/>` +
-              `<b>Role</b>: Full-Stack Developer<br/>` +
-              `<b>Tech Stack</b>: React, TanStack Start, tRPC, Drizzle ORM, Neon Postgres<br/>` +
-              `<b>Summary</b>: A modular financial tracker managing bank accounts, debts, contributions, and dynamic saving causes — knows exactly who owes what.<br/>` +
-              `<b>Link</b>: <a href="/projects/the-records-app" class="terminal-link">Project Detail Page</a>`
-            );
-          } else if (id === 2) {
-            printOutput(
-              `<b>THEEASYAPP</b><br/>` +
-              `-----------------------------------------<br/>` +
-              `<b>Category</b>: Data Tool<br/>` +
-              `<b>Year</b>: 2025<br/>` +
-              `<b>Role</b>: Creator & Full-Stack Developer<br/>` +
-              `<b>Tech Stack</b>: Bun, React, TypeScript, DuckDB, TanStack Router<br/>` +
-              `<b>Summary</b>: The spreadsheet that never slows down — streams multi-million-row CSVs through Web Workers and DuckDB with sub-200ms queries.<br/>` +
-              `<b>Link</b>: <a href="/projects/theeasyapp" class="terminal-link">Project Detail Page</a>`
-            );
-          } else if (id === 3) {
-            printOutput(
-              `<b>CHESSGOD</b><br/>` +
-              `-----------------------------------------<br/>` +
-              `<b>Category</b>: Web Application<br/>` +
-              `<b>Year</b>: 2026<br/>` +
-              `<b>Role</b>: Creator & Full-Stack Developer<br/>` +
-              `<b>Tech Stack</b>: React, Zustand, FastAPI, PostgreSQL, Stockfish<br/>` +
-              `<b>Summary</b>: Chess analysis and repertoire explorer — imports your Chess.com games, compares them against master theory, and finds recurring mistakes.<br/>` +
-              `<b>Link</b>: <a href="/projects/chessgod" class="terminal-link">Project Detail Page</a>`
-            );
-          } else if (id === 4) {
-            printOutput(
-              `<b>AEGIS HACKATHON PLATFORM</b><br/>` +
-              `-----------------------------------------<br/>` +
-              `<b>Category</b>: Web Application<br/>` +
-              `<b>Year</b>: 2026<br/>` +
-              `<b>Role</b>: Full-Stack Developer<br/>` +
-              `<b>Tech Stack</b>: React 19, Zustand, Express 5, Drizzle ORM, PostgreSQL<br/>` +
-              `<b>Summary</b>: Offline-capable hackathon PWA where participants join events, form teams, tackle daily challenges, and climb the leaderboard.<br/>` +
-              `<b>Link</b>: <a href="/projects/aegis-hackathon-platform" class="terminal-link">Project Detail Page</a>`
-            );
-          } else if (id === 5) {
-            printOutput(
-              `<b>SIMPLE CALCULATOR</b><br/>` +
-              `-----------------------------------------<br/>` +
-              `<b>Category</b>: Math Utility<br/>` +
-              `<b>Year</b>: 2025<br/>` +
-              `<b>Role</b>: Creator<br/>` +
-              `<b>Tech Stack</b>: React, TypeScript, Vite<br/>` +
-              `<b>Summary</b>: Fluid, high-satisfaction calculator demonstrating modular CSS variables, hover micro-transitions, and robust floating-point math parsing.<br/>` +
-              `<b>Link</b>: <a href="/projects/simple-calculator" class="terminal-link">Project Detail Page</a>`
-            );
-          } else {
-            printOutput("Usage: <b>project [1-5]</b>. Example: <b>project 1</b>");
-          }
           break;
         }
-        case "experience":
+        case "project": {
+          const id = parseInt(subArg);
+          const p = termProjects[id - 1];
+          if (!p) {
+            printOutput(`Usage: <b>project [1-${termProjects.length}]</b>. Example: <b>project 1</b>`);
+            break;
+          }
           printOutput(
-            `<b>EXPERIENCE</b><br/>` +
-            `-------------------------------------------<br/>` +
-            `<span class='text-accent'>[2020 - Present]</span> Full-Stack Developer<br/>` +
-            `-------------------------------------------<br/>` +
-            `<span class="text-muted">Run "<span class="text-accent">projects</span>" for what I've built, ` +
-            `or "<span class="text-accent">skills</span>" for the stack.</span>`
+            `<b>${escapeHtml(p.title.toUpperCase())}</b><br/>` +
+            `-----------------------------------------<br/>` +
+            `<b>What</b>: ${escapeHtml(p.tagline)}<br/>` +
+            `<b>Type</b>: ${escapeHtml(p.category)}<br/>` +
+            `<b>Year</b>: ${escapeHtml(p.year)}<br/>` +
+            `<b>Role</b>: ${escapeHtml(p.role)}<br/>` +
+            `<b>Stack</b>: ${p.technologies.map(escapeHtml).join(", ")}<br/>` +
+            `<b>Page</b>: <a href="/projects/${p.slug}" class="terminal-link">/projects/${p.slug}</a>` +
+            (p.liveUrl ? `<br/><b>Live</b>: <a href="${escapeHtml(p.liveUrl)}" target="_blank" rel="noopener noreferrer" class="terminal-link">${escapeHtml(p.liveUrl)}</a>` : ""),
           );
           break;
+        }
+        case "timeline": {
+          const width = Math.max(...termProjects.map((p) => p.year.length));
+          printOutput(
+            `<b>TIMELINE</b> <span class="text-muted">from the repo histories</span><br/>` +
+            `-------------------------------------------<br/>` +
+            [...termProjects]
+              .sort((a, b) => a.year.localeCompare(b.year))
+              .map((p) => `<span class='text-accent'>${escapeHtml(p.year.padEnd(width))}</span>  ${escapeHtml(p.title)}`)
+              .join("<br/>") +
+            `<br/>-------------------------------------------<br/>` +
+            `<span class="text-muted">Site: started 30 Oct 2025.</span>`
+          );
+          break;
+        }
         case "theme": {
           if (subArg === "light") {
             document.documentElement.classList.add("light");
@@ -536,17 +732,88 @@ import profileLight from "../assets/uwe-light.png";
         case "whoami":
           printOutput(
             `<span class="text-accent">guest</span> — visiting uwe.rw<br/>` +
-            `Host: <b>UWENAYO Alain Pacifique</b> · Software Engineer, Kigali 🇷🇼`
+            `Host: <b>UWENAYO Alain Pacifique</b> · Software Developer, Kigali 🇷🇼`
           );
           break;
         case "pwd":
-          printOutput("/home/guest/uwe.rw/about");
+          printOutput(escapeHtml(FS_HOME + (cwd.length ? "/" + cwd.join("/") : "")));
           break;
+        case "cd": {
+          const target = args.slice(1).join(" ");
+          const { parts, node } = resolvePath(target);
+          if (!node) {
+            printOutput(`cd: ${escapeHtml(target)}: No such directory`);
+            setState("unknown", "denied");
+            termInput.value = "";
+            return;
+          }
+          if (node.kind !== "dir") {
+            printOutput(`cd: ${escapeHtml(target)}: Not a directory — try "<span class="text-accent">cat ${escapeHtml(target)}</span>"`);
+            setState("unknown", "denied");
+            termInput.value = "";
+            return;
+          }
+          cwd = parts;
+          syncStatusPath();
+          if (node.open) {
+            printOutput(`<span class="text-muted">${escapeHtml(cwdDisplay())} — "<span class="text-accent">open .</span>" to view this page.</span>`);
+          }
+          break;
+        }
+        case "cat": {
+          const target = args.slice(1).join(" ");
+          if (!target) {
+            printOutput("Usage: <b>cat &lt;file&gt;</b>");
+            break;
+          }
+          const { node } = resolvePath(target);
+          if (!node) {
+            printOutput(`cat: ${escapeHtml(target)}: No such file`);
+            setState("unknown", "denied");
+            termInput.value = "";
+            return;
+          }
+          if (node.kind === "dir") {
+            printOutput(`cat: ${escapeHtml(target)}: Is a directory`);
+            break;
+          }
+          printOutput(node.body());
+          break;
+        }
+        case "uname": {
+          const platform =
+            (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ||
+            (/\(([^;)]+)/.exec(navigator.userAgent)?.[1] ?? "web");
+          printOutput(
+            `UweOS <span class="text-muted">(Astro 7)</span> ${escapeHtml(platform)}` +
+            (subArg === "-a" ? ` <span class="text-muted">${escapeHtml(navigator.userAgent)}</span>` : ""),
+          );
+          break;
+        }
+        case "uptime": {
+          const s = Math.floor((Date.now() - sessionStartTime) / 1000);
+          const m = Math.floor(s / 60);
+          printOutput(`up ${m ? `${m}m ` : ""}${s % 60}s, 1 user, ${commandHistory.length} commands`);
+          break;
+        }
+        case "man": {
+          if (!subArg) {
+            printOutput(`What manual page do you want? Try "<span class="text-accent">man cd</span>".`);
+            break;
+          }
+          const entry = MANUAL[subArg];
+          printOutput(
+            entry
+              ? `<b>${escapeHtml(subArg)}</b> — ${escapeHtml(entry)}`
+              : `No manual entry for ${escapeHtml(subArg)}`,
+          );
+          break;
+        }
         case "date":
           printOutput(new Date().toString());
           break;
         case "echo":
-          printOutput(args.slice(1).join(" ") || "");
+          printOutput(escapeHtml(args.slice(1).join(" ")) || "");
           break;
         case "banner":
           printOutput(
@@ -554,13 +821,18 @@ import profileLight from "../assets/uwe-light.png";
             `<span class="text-muted">v1.3.0 — type "help" for commands</span>`
           );
           break;
-        case "ls":
-          printOutput(
-            `<span class="text-accent">about/</span>      <span class="text-accent">projects/</span>   <span class="text-accent">works/</span><br/>` +
-            `<span class="text-accent">services/</span>  <span class="text-accent">blog/</span>       contact<br/>` +
-            `<span class="text-muted">Use "open &lt;name&gt;" to navigate there.</span>`
-          );
+        case "ls": {
+          const target = args.slice(1).join(" ");
+          const { node } = resolvePath(target || ".");
+          if (!node) {
+            printOutput(`ls: ${escapeHtml(target)}: No such file or directory`);
+            setState("unknown", "denied");
+            termInput.value = "";
+            return;
+          }
+          printOutput(node.kind === "dir" ? listDir(node) : escapeHtml(target));
           break;
+        }
         case "socials":
           printOutput(
             `GitHub  : <a href="https://github.com/uwenayoallain" target="_blank" rel="noopener noreferrer" class="terminal-link">@uwenayoallain</a><br/>` +
@@ -571,13 +843,18 @@ import profileLight from "../assets/uwe-light.png";
           break;
         case "open": {
           const routes: Record<string, string> = {
-            home: "/", about: "/about", projects: "/works", works: "/works",
-            services: "/services", blog: "/blog", contact: "/#contact",
+            home: "/", about: "/about", projects: "/works", works: "/works", work: "/works",
+            services: "/services", blog: "/blog", writing: "/blog", contact: "/#contact",
           };
-          const target = routes[subArg];
+          // A project number from `projects`, a path in the tree, or a name
+          const byNumber = termProjects[parseInt(subArg) - 1];
+          const { node: byPath } = resolvePath(subArg || ".");
+          const target = byNumber
+            ? `/projects/${byNumber.slug}`
+            : (byPath && byPath.open) || routes[subArg];
           if (!target) {
             printOutput(
-              `Unknown destination '${subArg || ""}'. Try: <span class="text-accent">${Object.keys(routes).join(", ")}</span>`
+              `Unknown destination '${escapeHtml(subArg || "")}'. Try: <span class="text-accent">${Object.keys(routes).join(", ")}</span>`
             );
             setState("unknown", "denied");
             termInput.value = "";
@@ -598,27 +875,35 @@ import profileLight from "../assets/uwe-light.png";
           if (subArg === "hack") {
             termInput.disabled = true;
             setState("running", "busy");
-            printOutput("<span class='text-danger'>[!] CRITICAL: Bypassing firewalls and hacking mainframes...</span>");
+            printOutput("<span class='text-danger'>[!] Escalating privileges on uwe.rw…</span>");
 
             let frames = 0;
             const interval = setInterval(() => {
-              const binary = Array.from({ length: 32 }, () => Math.random() > 0.5 ? "1" : "0").join(" ");
-              printOutput(`<span style="color: #00ff00; opacity: 0.8; font-size: 0.75rem;">${binary}</span>`);
+              // Dither glyphs rather than binary: the bit-stream reads in the
+              // site's own block language
+              const stream = Array.from({ length: 40 }, () => "░▒▓█"[Math.floor(Math.random() * 4)]).join("");
+              printOutput(`<span class="hack-stream">${stream}</span>`);
               frames++;
               if (frames > 15) {
                 clearInterval(interval);
                 termConsole.classList.add("glitch-flash");
                 setTimeout(() => {
                   termConsole.classList.remove("glitch-flash");
-                  printOutput("<br/><span class='text-accent' style='font-size: 1.25rem; font-weight: bold;'>[ACCESS GRANTED] — ENCRYPTED USER DATA DISCOVERED</span>");
+                  printOutput("<br/><span class='text-accent' style='font-size: 1.25rem; font-weight: bold;'>[ACCESS GRANTED] — nothing here was secret</span>");
+                  // Real figures, counted across the public repos. Two counts were
+                  // run (git-tracked source only; and every source file in the
+                  // working trees, generated files excluded) and these are the
+                  // lower bounds both agree on.
                   printOutput(
                     "--------------------------------------------<br/>" +
-                    "☕ <b>Coffee Drunk</b>    : 1,420 Liters total<br/>" +
-                    "⚡ <b>Bugs Liquidated</b> : 4,096 decimated<br/>" +
-                    "💻 <b>Lines Programmed</b>: 1,048,576+ lines<br/>" +
-                    "🌙 <b>Midnight Runs</b>   : 340+ debug sessions<br/>" +
-                    "🎯 <b>Awwwards Goal</b>   : Highly motivated...<br/>" +
-                    "--------------------------------------------"
+                    `<b>Public repos</b>       : ${termProjects.length}, all on GitHub<br/>` +
+                    "<b>Lines of code</b>     : over 115,000 of TypeScript, Python and CSS<br/>" +
+                    "<b>Test files</b>        : over 140<br/>" +
+                    "<b>Largest table</b>     : 10,000,000 rows × 50 columns, scrolled at 16.8 ms p95<br/>" +
+                    "<b>Deepest search</b>    : Stockfish depth 18, in the browser<br/>" +
+                    "<b>Biggest query win</b> : 9 s → under 1 s at 3M rows, one CTE<br/>" +
+                    "--------------------------------------------<br/>" +
+                    `<span class="text-muted">Run "<span class="text-accent">projects</span>" to see where each number comes from.</span>`
                   );
                   termInput.disabled = false;
                   setState("ready");
@@ -631,7 +916,7 @@ import profileLight from "../assets/uwe-light.png";
           }
           break;
         default:
-          printOutput(`Command not found: '${command}'. Type 'help' to see list of valid entries.`);
+          printOutput(`Command not found: '${escapeHtml(command)}'. Type 'help' to see list of valid entries.`);
           setState("unknown", "denied");
           termInput.value = "";
           return;
@@ -676,8 +961,35 @@ import profileLight from "../assets/uwe-light.png";
       } else if (e.key === "Tab") {
         e.preventDefault();
         const value = termInput.value;
-        // Only complete the command word, and only from the caret at the end
-        if (value.includes(" ")) return;
+        // After a file command, complete a path from the tree
+        if (value.includes(" ")) {
+          const [word, ...rest] = value.split(" ");
+          if (!["cd", "cat", "ls", "open"].includes(word.toLowerCase())) return;
+          const partial = rest.join(" ");
+          const slash = partial.lastIndexOf("/");
+          const dirPart = slash >= 0 ? partial.slice(0, slash + 1) : "";
+          const namePart = slash >= 0 ? partial.slice(slash + 1) : partial;
+          const { node } = resolvePath(dirPart || ".");
+          if (!node || node.kind !== "dir") return;
+          const names = Object.keys(node.entries).filter((n) => n.startsWith(namePart));
+          if (!names.length) return;
+          if (names.length === 1) {
+            const n = names[0];
+            const isDir = node.entries[n].kind === "dir";
+            termInput.value = `${word} ${dirPart}${n}${isDir ? "/" : ""}`;
+          } else {
+            let common = names[0];
+            for (const n of names) {
+              let i = 0;
+              while (i < common.length && i < n.length && common[i] === n[i]) i++;
+              common = common.slice(0, i);
+            }
+            termInput.value = `${word} ${dirPart}${common}`;
+            printOutput(listDir(node));
+          }
+          syncCursor();
+          return;
+        }
         const prefix = value.toLowerCase();
         const matches = COMMANDS.filter((c) => c.startsWith(prefix));
         if (!prefix || matches.length === 0) return;
@@ -773,12 +1085,15 @@ import profileLight from "../assets/uwe-light.png";
 
     syncCursor();
     updateScrollUI();
+    syncStatusPath();
 
     aboutTerminalCleanup = () => {
       // Leaving the page mid-session must not strand the scroll lock, and the
       // reparented overlay has to be removed by hand since it now sits outside
-      // the swapped page markup
-      setFullscreen(false, false);
+      // the swapped page markup. No wipe here: the page transition owns the
+      // canvas at this point.
+      wiping = false;
+      setFullscreen(false, false, false);
       if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
       document.documentElement.classList.remove("term-fullscreen-open");
       termShell?.remove();
@@ -810,26 +1125,6 @@ import profileLight from "../assets/uwe-light.png";
 <style>
     .about-page {
         padding-top: var(--space-3xl);
-    }
-
-    .page-hero {
-        padding: var(--space-lg) 0;
-        border-bottom: 2px solid transparent;
-        border-image: var(--pixel-rule) 2;
-    }
-
-    .page-title {
-        font-size: clamp(3rem, 8vw, 6rem);
-        font-weight: 800;
-        line-height: 0.9;
-        margin-bottom: var(--space-md);
-        text-transform: uppercase;
-    }
-
-    .page-subtitle {
-        font-size: var(--text-xl);
-        color: var(--color-text-muted);
-        max-width: 600px;
     }
 
     .bio-grid {
@@ -874,48 +1169,6 @@ import profileLight from "../assets/uwe-light.png";
         transform: scale(1.05);
     }
 
-    .stats-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: var(--space-xl);
-        padding: var(--space-2xl) 0;
-        border-top: 2px solid transparent;
-        border-image: var(--pixel-rule) 2;
-        border-bottom: 2px solid transparent;
-
-    }
-
-    .stat-item {
-        text-align: center;
-    }
-
-    .stat-number {
-        display: block;
-        font-size: var(--text-4xl);
-        font-weight: 800;
-        color: var(--color-brand-gold);
-        margin-bottom: var(--space-xs);
-    }
-
-    .stat-label {
-        font-family: var(--font-mono);
-        font-size: var(--text-sm);
-        text-transform: uppercase;
-        color: var(--color-text-muted);
-    }
-
-    .philosophy-section {
-        text-align: center;
-    }
-
-    .philosophy-quote {
-        font-size: var(--text-2xl);
-        font-style: italic;
-        max-width: 800px;
-        margin: 0 auto;
-        color: var(--color-text);
-    }
-
     /* Terminal Console Styling */
     .terminal-section {
         padding: var(--space-3xl) 0;
@@ -940,51 +1193,50 @@ import profileLight from "../assets/uwe-light.png";
         justify-content: center;
     }
 
+    /* The launcher is a pill like every other button on the site, and keeps
+       one size so the cursor highlight measured on hover covers all of it */
     .term-launch {
         display: inline-flex;
-        align-items: baseline;
-        gap: 0.5ch;
-        padding: 8px 12px;
-        font-size: var(--text-base);
-        letter-spacing: 0.08em;
-        /* Brand accent by default: gold on dark, navy on light */
-        color: var(--color-accent);
-        background: none;
-        border: none;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 10px 18px;
+        font-size: var(--text-sm);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--color-text);
+        background: var(--color-glass);
+        border: 1px solid var(--color-border);
+        border-radius: 100px;
         cursor: pointer;
-        /* Legible but unemphatic — dim enough to read as page furniture,
-           bright enough that it is actually findable. */
-        opacity: 0.6;
-        transition: opacity 0.4s var(--ease-out-expo),
-                    color 0.4s var(--ease-out-expo);
+        transition: background-color 0.4s var(--ease-out-expo),
+                    color 0.4s var(--ease-out-expo),
+                    border-color 0.4s var(--ease-out-expo),
+                    transform 0.4s var(--ease-out-expo);
     }
 
     .term-launch:hover,
     .term-launch:focus-visible {
-        opacity: 1;
-        color: var(--color-accent);
+        background: var(--color-text);
+        color: var(--color-bg);
+        border-color: var(--color-text);
+        transform: translateY(-2px);
         outline: none;
     }
 
     .launch-glyph {
         line-height: 1;
+        color: var(--color-accent);
         animation: term-blink 1.6s steps(1, end) infinite;
     }
 
-    /* The name only surfaces for someone already reaching for it */
-    .launch-text {
-        max-width: 0;
-        overflow: hidden;
-        white-space: nowrap;
-        opacity: 0;
-        font-size: var(--text-sm);
-        transition: max-width 0.45s var(--ease-out-expo), opacity 0.3s ease;
+    .term-launch:hover .launch-glyph,
+    .term-launch:focus-visible .launch-glyph {
+        color: inherit;
+        animation: none;
     }
 
-    .term-launch:hover .launch-text,
-    .term-launch:focus-visible .launch-text {
-        max-width: 8rem;
-        opacity: 1;
+    .launch-text {
+        white-space: nowrap;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1025,6 +1277,9 @@ import profileLight from "../assets/uwe-light.png";
         height: auto;
         border: none;
         border-radius: 0;
+        /* Page bg rather than surface: the dither wipe and the per-line
+           reveals paint in --color-bg, so the blocks must match exactly */
+        background: var(--color-bg);
         font-size: 0.95rem;
         opacity: 0;
         transform: translateY(8px);
@@ -1035,6 +1290,13 @@ import profileLight from "../assets/uwe-light.png";
     .term-overlay.is-open .terminal-console {
         opacity: 1;
         transform: none;
+    }
+
+    /* Under the pixel wipe the swap is hidden anyway; a fade running
+       beneath the blocks would only leave the shell half-faded as they clear */
+    .term-overlay.is-instant .term-backdrop,
+    .term-overlay.is-instant .terminal-console {
+        transition: none;
     }
 
     .term-overlay .terminal-body {
@@ -1053,38 +1315,42 @@ import profileLight from "../assets/uwe-light.png";
         bottom: 150px;
     }
 
-    /* Exit affordance */
+    /* Exit affordance: the same pill as the "← All work" link */
     .term-close {
         position: absolute;
-        top: 14px;
-        right: 16px;
+        top: 18px;
+        right: 20px;
         z-index: 10;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        padding: 5px 10px;
+        gap: 8px;
+        padding: 8px 16px;
         font-size: var(--text-xs);
-        color: var(--color-text-muted);
-        background: transparent;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--color-text);
+        background: var(--color-glass);
         border: 1px solid var(--color-border);
-        border-radius: 6px;
+        border-radius: 100px;
         cursor: pointer;
-        transition: color 0.3s ease, border-color 0.3s ease;
+        transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
     }
 
     .term-close:hover,
     .term-close:focus-visible {
-        color: var(--color-accent);
-        border-color: var(--color-accent);
+        background: var(--color-text);
+        color: var(--color-bg);
+        border-color: var(--color-text);
         outline: none;
     }
 
     .term-close kbd {
         font-family: var(--font-mono);
         font-size: 10px;
-        padding: 1px 5px;
-        border-radius: 4px;
-        background: color-mix(in srgb, var(--color-text) 8%, transparent);
+        padding: 2px 6px;
+        border-radius: 100px;
+        border: 1px solid currentColor;
+        opacity: 0.7;
     }
 
 
@@ -1145,15 +1411,13 @@ import profileLight from "../assets/uwe-light.png";
 
     /* Splash composer is a centred block, not a full-bleed footer bar */
     .terminal-body.is-idle .term-composer,
-    .terminal-body.is-idle .term-hints,
-    .terminal-body.is-idle .term-tip {
+    .terminal-body.is-idle .term-hints {
         width: 100%;
         max-width: 760px;
         margin-inline: auto;
     }
 
-    .terminal-body.is-idle .term-hints,
-    .terminal-body.is-idle .term-tip {
+    .terminal-body.is-idle .term-hints {
         justify-content: center;
     }
 
@@ -1177,15 +1441,25 @@ import profileLight from "../assets/uwe-light.png";
         letter-spacing: 0.02em;
     }
 
-    /* Tip line — idle only, mirrors the launcher footer of a TUI */
+    /* Tip line — idle only, styled like the footer's status pill */
     .term-tip {
         display: none;
         align-items: center;
         gap: 8px;
-        margin-top: 14px;
+        margin-top: 16px;
+        padding: 0.42rem 0.9rem 0.42rem 0.75rem;
+        width: fit-content;
+        border: 1px solid var(--color-border);
+        border-radius: 999px;
+        background: var(--color-glass);
         font-family: var(--font-mono);
         font-size: var(--text-xs);
+        letter-spacing: 0.06em;
         color: var(--color-text-muted);
+    }
+
+    .terminal-body.is-idle .term-tip {
+        margin-inline: auto;
     }
 
     .terminal-body.is-idle .term-tip {
@@ -1195,6 +1469,10 @@ import profileLight from "../assets/uwe-light.png";
     .term-tip b {
         color: var(--color-text);
         font-weight: 600;
+    }
+
+    .term-tip :global(.text-accent) {
+        color: var(--color-accent);
     }
 
     .tip-dot {
@@ -1279,18 +1557,20 @@ import profileLight from "../assets/uwe-light.png";
         left: 50%;
         bottom: 128px;
         transform: translate(-50%, 6px);
-        padding: 5px 12px;
-        border-radius: 999px;
+        padding: 8px 16px;
+        border-radius: 100px;
         border: 1px solid var(--color-border);
-        background: var(--color-surface-hover);
+        background: var(--color-bg);
         color: var(--color-text);
         font-size: var(--text-xs);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
         cursor: pointer;
         opacity: 0;
         pointer-events: none;
         z-index: 5;
         transition: opacity 0.25s ease, transform 0.25s var(--ease-out-expo),
-                    border-color 0.25s ease;
+                    background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
     }
 
     .term-jump.is-visible {
@@ -1300,46 +1580,135 @@ import profileLight from "../assets/uwe-light.png";
     }
 
     .term-jump:hover {
-        border-color: var(--color-accent);
+        background: var(--color-text);
+        color: var(--color-bg);
+        border-color: var(--color-text);
     }
 
-    .terminal-line {
+    /* Output is injected with innerHTML, so nothing in the log carries the
+       scope attribute: everything below the output area is addressed through
+       :global, anchored on the (scoped) container. */
+    .terminal-output-area :global(.terminal-line) {
+        position: relative; /* the reveal cover is absolutely positioned */
         line-height: 1.5;
         white-space: pre-wrap;
     }
 
-    /* Composer — the live input sits in its own raised block with an accent
-       rail down the left edge, so the eye lands on it immediately */
+    .terminal-output-area :global(.terminal-command-echo) {
+        color: var(--color-text);
+        font-weight: 700;
+    }
+
+    .terminal-output-area :global(.echo-prompt) {
+        color: var(--color-accent);
+        margin-right: 2px;
+    }
+
+    .terminal-output-area :global(.text-accent) {
+        color: var(--color-accent);
+    }
+
+    .terminal-output-area :global(.text-danger) {
+        color: #ff5f56;
+    }
+
+    .terminal-output-area :global(.text-muted) {
+        color: var(--color-text-muted);
+    }
+
+    /* Ink underline: draws in from the left on hover, exits to the right */
+    .terminal-output-area :global(.terminal-link) {
+        color: var(--color-accent);
+        text-decoration: underline;
+        text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+        text-underline-offset: 3px;
+        background-image: linear-gradient(currentColor, currentColor);
+        background-size: 0% 1px;
+        background-position: right 100%;
+        background-repeat: no-repeat;
+        transition: background-size 0.4s var(--ease-out-expo);
+    }
+
+    .terminal-output-area :global(.terminal-link:hover) {
+        background-size: 100% 1px;
+        background-position: left 100%;
+    }
+
+    .terminal-output-area :global(.neofetch-grid) {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: var(--space-xl);
+        align-items: start;
+        margin: 8px 0;
+    }
+
+    .terminal-output-area :global(.neofetch-ascii) {
+        color: var(--color-accent);
+        line-height: 1.25;
+        white-space: pre;
+    }
+
+    .terminal-output-area :global(.neofetch-info) {
+        line-height: 1.5;
+    }
+
+    /* `banner` reprints the wordmark inline */
+    .terminal-output-area :global(.term-wordmark) {
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        line-height: 1;
+    }
+
+    .terminal-output-area :global(.wm-dim) {
+        color: color-mix(in srgb, var(--color-text) 32%, transparent);
+    }
+
+    .terminal-output-area :global(.wm-bright) {
+        color: var(--color-text);
+    }
+
+    .terminal-output-area :global(.hack-stream) {
+        color: var(--color-accent);
+        opacity: 0.7;
+        font-size: 0.75rem;
+        letter-spacing: 0.08em;
+    }
+
+    /* Composer — the live input gets the contact form's field treatment:
+       hairline border, rounded, a soft accent ring when focused. */
     .term-composer {
         display: flex;
         flex-shrink: 0;
-        background: color-mix(in srgb, var(--color-text) 4%, transparent);
-        margin-top: 10px;
-        transition: background 0.4s var(--ease-out-expo);
+        margin-top: 14px;
+        background: var(--form-input-bg);
+        border: 1.5px solid var(--form-input-border);
+        border-radius: var(--radius-md);
+        transition: border-color 0.4s var(--ease-out-expo),
+                    box-shadow 0.4s var(--ease-out-expo),
+                    background-color 0.4s var(--ease-out-expo);
     }
 
     .terminal-console:focus-within .term-composer {
-        background: color-mix(in srgb, var(--color-text) 7%, transparent);
+        border-color: var(--color-accent);
+        box-shadow: 0 0 0 3px rgba(244, 214, 25, 0.18);
+    }
+
+    :global(html.light) .terminal-console:focus-within .term-composer {
+        box-shadow: 0 0 0 3px rgba(27, 72, 123, 0.18);
     }
 
     .term-composer-rail {
-        width: 2px;
-        flex-shrink: 0;
-        background: color-mix(in srgb, var(--color-accent) 45%, transparent);
-        transition: background 0.4s var(--ease-out-expo);
-    }
-
-    .terminal-console:focus-within .term-composer-rail {
-        background: var(--color-accent);
+        display: none;
     }
 
     .term-composer-inner {
         flex: 1;
         min-width: 0;
-        padding: 12px 14px;
+        padding: 14px 18px;
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 10px;
     }
 
     .terminal-input-row {
@@ -1418,12 +1787,15 @@ import profileLight from "../assets/uwe-light.png";
         56%, 100% { opacity: 0; }
     }
 
-    /* Meta line — mode, host, shell, state; mirrors a TUI's model readout */
+    /* Meta line — mode, host, shell, state, set like the site's mono eyebrow
+       labels: small caps, wide tracking */
     .term-meta {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 8px;
         font-size: var(--text-xs);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
         line-height: 1;
         user-select: none;
     }
@@ -1441,35 +1813,50 @@ import profileLight from "../assets/uwe-light.png";
     .meta-state[data-state="busy"] { color: var(--color-accent); }
     .meta-state[data-state="denied"] { color: #ff5f56; }
 
-    /* Keybinding hints — bright key, dim label, same as the reference TUI */
+    /* Keybinding hints — keys as hairline pills, labels as muted small caps */
     .term-hints {
         display: flex;
         flex-wrap: wrap;
-        gap: 4px 18px;
-        margin-top: 10px;
+        gap: 6px 16px;
+        margin-top: 12px;
         font-size: var(--text-xs);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
         color: var(--color-text-muted);
         user-select: none;
         line-height: 1;
     }
 
-    .term-hints b {
-        color: var(--color-text);
-        font-weight: 700;
-        margin-right: 5px;
+    .term-hints .hint {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
     }
 
-    /* Status bar — pinned to the frame's foot, like the editor's own */
+    .term-hints b {
+        color: var(--color-text);
+        font-weight: 600;
+        padding: 3px 8px;
+        border: 1px solid var(--color-border);
+        border-radius: 100px;
+        text-transform: none;
+        letter-spacing: 0.02em;
+    }
+
+    /* Status bar — pinned to the frame's foot, above a pixel rule */
     .term-statusbar {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: var(--space-sm);
-        padding: 8px 20px;
+        padding: 12px 20px;
         font-size: var(--text-xs);
-        color: color-mix(in srgb, var(--color-text-muted) 85%, transparent);
-        border-top: 1px solid var(--color-border);
-        background: color-mix(in srgb, var(--color-text) 2%, transparent);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--color-text-muted);
+        /* Pixel-dot rule — the same edge the footer and section breaks use */
+        border-top: 2px solid transparent;
+        border-image: var(--pixel-rule) 2;
         user-select: none;
         flex-shrink: 0;
     }
@@ -1499,92 +1886,30 @@ import profileLight from "../assets/uwe-light.png";
         color: var(--color-accent);
     }
 
-    .terminal-command-echo {
-        color: var(--color-text);
-        font-weight: bold;
-    }
-
-    /* Ink underline: draws in from the left on hover, exits to the right */
-    .terminal-link {
-        color: var(--color-brand-gold);
-        /* Faint static underline keeps the link affordance; the ink line
-           draws over it at full strength on hover */
-        text-decoration: underline;
-        text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
-        text-underline-offset: 3px;
-        background-image: linear-gradient(currentColor, currentColor);
-        background-size: 0% 1px;
-        background-position: left 100%;
-        background-repeat: no-repeat;
-        transition: background-size 0.4s var(--ease-out-expo);
-    }
-
-    .terminal-link:hover {
-        background-size: 100% 1px;
-    }
-
-    .terminal-link:not(:hover) {
-        background-position: right 100%;
-    }
-
-    .neofetch-grid {
-        display: grid;
-        grid-template-columns: auto 1fr;
-        gap: var(--space-xl);
-        align-items: start;
-        margin: 8px 0;
-    }
-
-    .neofetch-ascii {
-        color: var(--color-brand-gold);
-        line-height: 1.25;
-        white-space: pre;
-    }
-
-    .neofetch-info {
-        line-height: 1.5;
-    }
-
-    .text-accent {
-        color: var(--color-brand-gold);
-    }
-
-    .text-danger {
-        color: #ff5f56;
-    }
-
-    .text-muted {
-        color: var(--color-text-muted);
-    }
-
+    /* `sudo hack` payoff: a hard-stepped flash in brand navy and gold rather
+       than hacker green, so even the joke stays on palette */
     @keyframes terminal-glitch-flash {
-        0%, 100% { background-color: var(--color-surface); }
-        50% { background-color: rgba(27, 72, 123, 0.25); }
+        0%, 100% { background-color: var(--color-bg); }
+        50% { background-color: color-mix(in srgb, var(--color-brand-navy) 30%, var(--color-bg)); }
     }
 
     .glitch-flash {
-        animation: terminal-glitch-flash 0.15s infinite;
-        border-color: #00ff00 !important;
-        box-shadow: 0 0 30px rgba(0, 255, 0, 0.2) !important;
+        animation: terminal-glitch-flash 0.15s steps(2, end) infinite;
+        box-shadow: inset 0 0 0 2px var(--color-accent);
     }
 
     @media (max-width: 768px) {
         .bio-grid {
             grid-template-columns: 1fr;
         }
-
-        .stats-grid {
-            grid-template-columns: repeat(2, 1fr);
-            gap: var(--space-lg);
-        }
     }
 
     @media (max-width: 600px) {
-        .neofetch-grid {
+        .terminal-output-area :global(.neofetch-grid) {
             grid-template-columns: 1fr;
             gap: var(--space-md);
         }
-        .neofetch-ascii {
+        .terminal-output-area :global(.neofetch-ascii) {
             display: none;
         }
         .terminal-console {

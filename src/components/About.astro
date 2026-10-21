@@ -1,167 +1,171 @@
 ---
-
+// Checkable facts only: the stack is what the public repos actually use.
+const facts = [
+  { label: "Based in", value: "Kigali, Rwanda" },
+  { label: "Stack", value: "TypeScript, React, Postgres, Python" },
+];
 ---
 
 <section id='about' class='section about'>
-    <div class='container'>
-        <div class='about-grid'>
-            <div class='about-content fade-up'>
-                <h2 class='section-title'>Beyond Visuals</h2>
-                <p class='about-text'>
-                    I don't just build websites; I create digital experiences
-                    that resonate. With a background in both design and
-                    engineering, I bridge the gap between aesthetics and
-                    functionality. My philosophy is simple: make it beautiful,
-                    make it fast, and make it work.
-                </p>
-                <p class='about-text'>
-                    Every pixel is placed with purpose, every interaction is
-                    crafted with care. I believe in the power of minimalism and
-                    the impact of bold typography.
-                </p>
-                <a href='/about' class='about-link magnetic-link'
-                    >More About Me</a
-                >
-            </div>
-
-            <div class='about-stats fade-up'>
-                <div class='stat-item'>
-                    <span class='stat-number'>Sub-200ms</span>
-                    <span class='stat-label'>High-Performance Speed</span>
-                </div>
-                <div class='stat-item'>
-                    <span class='stat-number'>100%</span>
-                    <span class='stat-label'>Type-Safe Architecture</span>
-                </div>
-                <div class='stat-item'>
-                    <span class='stat-number'>Full-Stack</span>
-                    <span class='stat-label'>Client & Server Scope</span>
-                </div>
-            </div>
-        </div>
+  <div class='container'>
+    <div class='section-header fade-up'>
+      <span class='section-eyebrow font-mono'>03 — About</span>
+      <h2 class='section-title'>What I do</h2>
     </div>
+
+    <div class='about-grid'>
+      <div class='about-content fade-up'>
+        <p class='about-text'>
+          I build full-stack web applications, and I'm drawn to the ones where
+          the data is the hard part: a spreadsheet that has to stay responsive
+          at ten million rows, a chess trainer that evaluates every position
+          you've ever played, a budget shared by people who don't always have
+          a connection.
+        </p>
+        <p class='about-text'>
+          TypeScript end to end where it fits, Python with FastAPI where it
+          doesn't, Postgres underneath, and the measurements to show it holds
+          up. Every project on this site has its source one link away.
+        </p>
+        <a href='/about' class='about-link magnetic-link'>More about me</a>
+      </div>
+
+      <dl class='about-facts fade-up'>
+        {facts.map((fact) => (
+          <div class='fact-item'>
+            <dt class='fact-label font-mono'>{fact.label}</dt>
+            <dd class='fact-value'>{fact.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </div>
 </section>
 
 <style>
-    .about {
-        padding: var(--space-3xl) 0;
-    }
+  .about {
+    padding: var(--space-3xl) 0;
+  }
 
+  .section-header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-2xl);
+    padding-bottom: var(--space-md);
+    border-bottom: 2px solid transparent;
+    border-image: var(--pixel-rule) 2;
+  }
+
+  .section-eyebrow {
+    font-size: var(--text-sm);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+
+  .section-title {
+    font-size: var(--text-3xl);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .about-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: var(--space-2xl);
+    align-items: start;
+  }
+
+  .about-text {
+    font-size: var(--text-lg);
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-md);
+    line-height: 1.6;
+  }
+
+  .about-link {
+    display: inline-block;
+    font-size: var(--text-base);
+    color: var(--color-text);
+    text-decoration: none;
+    margin-top: var(--space-sm);
+    position: relative;
+  }
+
+  .about-link::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    width: 0;
+    height: 1.5px;
+    background: var(--color-text);
+    transition: width 0.4s var(--ease-out-expo);
+  }
+
+  .about-link:hover::after {
+    width: 100%;
+  }
+
+  /* Facts ledger: same mono label / value pairing as the project pages */
+  .about-facts {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding-left: var(--space-2xl);
+    border-left: 1px solid var(--color-border);
+  }
+
+  .fact-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: var(--space-md) 0;
+    border-bottom: 2px solid transparent;
+    border-image: var(--pixel-rule) 2;
+  }
+
+  .fact-item:first-child {
+    padding-top: 0;
+  }
+
+  .fact-item:last-child {
+    border-bottom: none;
+  }
+
+  .fact-label {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--color-text-muted);
+  }
+
+  .fact-value {
+    font-size: var(--text-lg);
+    font-weight: 500;
+    color: var(--color-text);
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  @media (max-width: 1024px) {
     .about-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: var(--space-2xl);
-        align-items: start;
+      grid-template-columns: 1fr;
+      gap: var(--space-xl);
     }
 
-    .section-title {
-        font-size: var(--text-3xl);
-        font-weight: 700;
-        margin-bottom: var(--space-md);
-        line-height: 1.1;
+    .about-facts {
+      padding-left: 0;
+      border-left: none;
+      border-top: 2px solid transparent;
+      border-image: var(--pixel-rule) 2;
+      padding-top: var(--space-md);
     }
 
-    .about-text {
-        font-size: var(--text-lg);
-        color: var(--color-text-muted);
-        margin-bottom: var(--space-md);
-        line-height: 1.6;
+    .fact-item:first-child {
+      padding-top: var(--space-md);
     }
-
-    .about-link {
-        display: inline-block;
-        font-size: var(--text-base);
-        color: var(--color-text);
-        text-decoration: none;
-        margin-top: var(--space-sm);
-        position: relative;
-    }
-
-    .about-link::after {
-        content: '';
-        position: absolute;
-        bottom: -2px;
-        left: 0;
-        width: 0;
-        height: 1.5px;
-        background: var(--color-text);
-        transition: width 0.4s var(--ease-out-expo);
-    }
-
-    .about-link:hover::after {
-        width: 100%;
-    }
-
-    .about-stats {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: var(--space-xl);
-        padding-left: var(--space-2xl);
-        border-left: 1px solid var(--color-border);
-    }
-
-    .stat-item {
-        display: flex;
-        flex-direction: column;
-    }
-
-    .stat-number {
-        font-size: var(--text-4xl);
-        font-weight: 800;
-        color: var(--color-brand-gold);
-        line-height: 1.1;
-        margin-bottom: var(--space-xs);
-    }
-
-    .stat-label {
-        font-family: var(--font-mono);
-        font-size: var(--text-sm);
-        color: var(--color-text-muted);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-    }
-
-    /* Raised 900 → 1024 so the whole tablet band gets the single-column bio +
-       3-across stats layout instead of the desktop 1fr/1fr, which squeezed the
-       --text-4xl stat numbers into a ~290px column. Desktop ≥1025px unchanged. */
-    @media (max-width: 1024px) {
-        .about-grid {
-            grid-template-columns: 1fr;
-            gap: var(--space-xl);
-        }
-
-        .about-stats {
-            padding-left: 0;
-            border-left: none;
-            border-top: 2px solid transparent;
-            border-image: var(--pixel-rule) 2;
-            padding-top: var(--space-xl);
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: var(--space-md);
-        }
-
-        /* Grid items default to min-width:auto, so the huge --text-4xl stat
-           numbers ("Full-Stack") force the 1fr columns wider than a third and
-           overflow the row. Let the columns shrink and cap the number to a size
-           that fits three-across without clipping. */
-        .stat-item {
-            min-width: 0;
-        }
-
-        .stat-number {
-            font-size: clamp(1.75rem, 5vw, 3rem);
-        }
-    }
-
-    @media (max-width: 600px) {
-        .about-stats {
-            grid-template-columns: 1fr;
-        }
-
-        /* Back to one stat per row — room for the full-size number again. */
-        .stat-number {
-            font-size: var(--text-4xl);
-        }
-    }
+  }
 </style>

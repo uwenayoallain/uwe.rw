@@ -64,12 +64,30 @@ function animateCells(
   grid: Grid,
   duration: number,
   drawCell: (ctx: CanvasRenderingContext2D, x: number, y: number) => void,
+  // Receives a repaint fn that re-fills the canvas in `color` and replays the
+  // cells drawn so far — used to re-colour a running dissolve when the theme
+  // flips mid-animation.
+  onStart?: (repaint: (color: string) => void) => (() => void) | void,
 ): Promise<void> {
   return new Promise((resolve) => {
     const { ctx, cols, order, cell } = grid;
     const total = order.length;
     let done = 0;
     const start = performance.now();
+
+    const cleanup = onStart?.((color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, grid.cols * cell, grid.rows * cell);
+      for (let i = 0; i < done; i++) {
+        const idx = order[i];
+        drawCell(ctx, (idx % cols) * cell, Math.floor(idx / cols) * cell);
+      }
+    });
+
+    const finish = () => {
+      cleanup?.();
+      resolve();
+    };
 
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
@@ -81,7 +99,7 @@ function animateCells(
       if (t < 1) {
         requestAnimationFrame(tick);
       } else {
-        resolve();
+        finish();
       }
     };
     requestAnimationFrame(tick);
@@ -125,31 +143,27 @@ export function clearCanvas(canvas: HTMLCanvasElement) {
 /**
  * Cover an element with a bg-colored canvas overlay, ready for a later
  * dissolveCover(). The element must be positioned (relative/absolute).
+ *
+ * While it waits, the cover is painted by CSS (`var(--color-bg)`) rather than
+ * into the bitmap, so a theme switch before the reveal recolours it for free.
  */
-export function coverElement(
-  el: HTMLElement,
-  color = getBgColor(),
-): HTMLCanvasElement | null {
+export function coverElement(el: HTMLElement): HTMLCanvasElement | null {
   const rect = el.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return null;
 
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   canvas.style.cssText =
-    "position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;";
-  canvas.dataset.color = color;
+    "position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;background:var(--color-bg);";
   el.appendChild(canvas);
 
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.floor(rect.width * dpr);
   canvas.height = Math.floor(rect.height * dpr);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
+  if (!canvas.getContext("2d")) {
     canvas.remove();
     return null;
   }
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
   return canvas;
 }
 
@@ -165,11 +179,35 @@ export function dissolveCover(
     canvas.remove();
     return Promise.resolve();
   }
-  grid.ctx.fillStyle = canvas.dataset.color || getBgColor();
+  // Hand painting over to the bitmap with the colour that's current *now* —
+  // the CSS background would otherwise show through every cleared cell.
+  grid.ctx.fillStyle = getBgColor();
   grid.ctx.fillRect(0, 0, rect.width, rect.height);
-  return animateCells(grid, duration, (ctx, x, y) => {
-    ctx.clearRect(x, y, cell + 0.5, cell + 0.5);
-  }).then(() => {
+  canvas.style.background = "none";
+
+  return animateCells(
+    grid,
+    duration,
+    (ctx, x, y) => {
+      ctx.clearRect(x, y, cell + 0.5, cell + 0.5);
+    },
+    (repaint) => onThemeChange(() => repaint(getBgColor())),
+  ).then(() => {
     canvas.remove();
   });
+}
+
+/** Run `cb` whenever the theme class on <html> changes. Returns an unsubscribe. */
+function onThemeChange(cb: () => void): () => void {
+  const observer = new MutationObserver(cb);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  media.addEventListener("change", cb);
+  return () => {
+    observer.disconnect();
+    media.removeEventListener("change", cb);
+  };
 }

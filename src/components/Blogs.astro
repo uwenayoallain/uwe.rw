@@ -8,10 +8,11 @@ const posts = (await getCollection("posts"))
 ---
 
 {posts.length > 0 && (
-<section id='work' class='blogs section'>
+<section id='writing' class='blogs section'>
   <div class='container'>
-    <div class='section-header'>
-      <h2 class='section-title font-mono text-muted'>Selected Writing</h2>
+    <div class='section-header fade-up'>
+      <span class='section-eyebrow font-mono'>04 — Writing</span>
+      <h2 class='section-title'>Writing</h2>
     </div>
 
     <div class='blog-list' id='blog-list'>
@@ -21,11 +22,11 @@ const posts = (await getCollection("posts"))
             <a
               href={`/blog/${post.id}`}
               class='blog-link'
-              data-image={post.data.heroImage?.src || "/project_thumbnail_1.png"}
+              data-image={post.data.heroImage?.src || ""}
               data-image-dark={
                 post.data.heroImageDark?.src ||
                 post.data.heroImage?.src ||
-                "/project_thumbnail_1.png"
+                ""
               }>
               <span class='index font-mono text-muted'>
                 {(index + 1).toString().padStart(2, "0")}
@@ -190,16 +191,27 @@ const posts = (await getCollection("posts"))
 
 <style>
   .section-header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
     margin-bottom: var(--space-lg);
     border-bottom: 2px solid transparent;
     border-image: var(--pixel-rule) 2;
-    padding-bottom: var(--space-sm);
+    padding-bottom: var(--space-md);
+  }
+
+  .section-eyebrow {
+    font-size: var(--text-sm);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-accent);
   }
 
   .section-title {
-    font-size: var(--text-sm);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
+    font-size: var(--text-3xl);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
   }
 
   .blog-list {

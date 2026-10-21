@@ -1,5 +1,6 @@
 ---
 import Layout from "../../layouts/Layout.astro";
+import PageHero from "../../components/PageHero.astro";
 import { getCollection } from "astro:content";
 import { Image } from "astro:assets";
 import { shouldShowPost } from "../../config/site";
@@ -9,16 +10,15 @@ const posts = (await getCollection("posts"))
     .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 ---
 
-<Layout title="Blog | UWENAYO Alain Pacifique">
+<Layout
+    title="Writing | UWENAYO Alain Pacifique"
+    description="Build logs and notes from UWENAYO Alain Pacifique's projects.">
     <main class="blog-page">
-        <section class="page-hero">
-            <div class="container">
-                <h1 class="page-title fade-up">Thoughts</h1>
-                <p class="page-subtitle fade-up">
-                    Insights on design, development, and technology.
-                </p>
-            </div>
-        </section>
+        <PageHero
+            eyebrow="04 — Writing"
+            title="Writing"
+            subtitle="Build logs from the projects: what was tried, what was measured, and what got cut."
+        />
 
         <section class="blog-list-section section">
             <div class="container">
@@ -82,8 +82,8 @@ const posts = (await getCollection("posts"))
                         </div>
                     ) : (
                         <div class="empty-state fade-up">
-                            <p class="empty-label font-mono">No published posts yet</p>
-                            <p>The first article is still being drafted.</p>
+                            <p class="empty-label font-mono">Nothing published yet</p>
+                            <p>The first build log is in draft. The <a href="/works">work</a> is the better read for now.</p>
                         </div>
                     )
                 }
@@ -109,30 +109,16 @@ const posts = (await getCollection("posts"))
         padding-top: var(--space-3xl);
     }
 
-    .page-hero {
-        padding: var(--space-lg) 0;
-        border-bottom: 2px solid transparent;
-        border-image: var(--pixel-rule) 2;
-    }
-
-    .page-title {
-        font-size: clamp(3rem, 8vw, 6rem);
-        font-weight: 800;
-        line-height: 0.9;
-        margin-bottom: var(--space-md);
-        text-transform: uppercase;
-    }
-
-    .page-subtitle {
-        font-size: var(--text-xl);
-        color: var(--color-text-muted);
-        max-width: 600px;
-    }
-
     .empty-state {
         min-height: 40vh;
         padding: var(--space-3xl) 0;
         color: var(--color-text-muted);
+    }
+
+    .empty-state a {
+        color: var(--color-text);
+        text-decoration: underline;
+        text-underline-offset: 3px;
     }
 
     .empty-label {

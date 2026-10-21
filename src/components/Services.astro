@@ -1,34 +1,12 @@
 ---
-const services = [
-    {
-        id: "01",
-        slug: "web-design",
-        title: "Web Design",
-        description:
-            "Crafting visually stunning and user-centric interfaces that leave a lasting impression.",
-    },
-    {
-        id: "02",
-        slug: "development",
-        title: "Development",
-        description:
-            "Building robust, scalable, and high-performance websites using modern technologies.",
-    },
-    {
-        id: "03",
-        slug: "brand-identity",
-        title: "Brand Identity",
-        description:
-            "Defining and elevating your brand's voice and visual language across all touchpoints.",
-    },
-];
+import { services } from "../data/services";
 ---
 
 <section id="services" class="section services">
     <div class="container">
         <div class="section-header fade-up">
-            <h2 class="section-title">Services</h2>
-            <p class="section-subtitle">How I can help you</p>
+            <span class="section-eyebrow font-mono">02 — Services</span>
+            <h2 class="section-title">What I build</h2>
         </div>
 
         <div class="services-list">
@@ -42,7 +20,7 @@ const services = [
                         <div class="service-content">
                             <h3 class="service-title">{service.title}</h3>
                             <p class="service-description">
-                                {service.description}
+                                {service.lead}
                             </p>
                         </div>
                         <div class="service-icon">
@@ -75,18 +53,27 @@ const services = [
     }
 
     .section-header {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-xs);
         margin-bottom: var(--space-xl);
+        padding-bottom: var(--space-md);
+        border-bottom: 2px solid transparent;
+        border-image: var(--pixel-rule) 2;
+    }
+
+    .section-eyebrow {
+        font-size: var(--text-sm);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--color-accent);
     }
 
     .section-title {
         font-size: var(--text-3xl);
         font-weight: 700;
-        margin-bottom: var(--space-sm);
-    }
-
-    .section-subtitle {
-        font-size: var(--text-lg);
-        color: var(--color-text-muted);
+        letter-spacing: -0.02em;
+        line-height: 1;
     }
 
     .services-list {

@@ -7,7 +7,6 @@ import profileLight from "../assets/uwe-light.png";
 <section class='hero section'>
   <div class='hero-background'>
     <canvas id='hero-game-of-life' class='hero-canvas'></canvas>
-    <div class='gradient-orb gold'></div>
     <div class='gradient-orb blue'></div>
   </div>
 
@@ -49,11 +48,11 @@ import profileLight from "../assets/uwe-light.png";
       <div class='hero-footer-content'>
         <div class='intro-wrapper'>
           <p class='intro-headline text-xl'>
-            Crafting digital experiences with precision and passion.
+            Full-stack developer. I build web apps where the data is the hard part.
           </p>
           <p class='intro-subtext text-muted'>
-            Specializing in building exceptional digital products, brands, and
-            experiences.
+            A spreadsheet for ten-million-row files, a chess trainer built on
+            your own games, shared budgets that work offline. All open source.
           </p>
         </div>
       </div>
@@ -120,7 +119,6 @@ import profileLight from "../assets/uwe-light.png";
   gsap.registerPlugin(ScrollTrigger);
 
   let splitInstances: SplitType[] = [];
-  let scrollTriggers: ScrollTrigger[] = [];
   let cleanupFns: (() => void)[] = [];
   let entranceTimeline: gsap.core.Timeline | null = null;
 
@@ -474,14 +472,12 @@ import profileLight from "../assets/uwe-light.png";
 
   function cleanupHero() {
     splitInstances.forEach(instance => instance.revert());
-    scrollTriggers.forEach(st => st.kill());
     cleanupFns.forEach(fn => fn());
     if (entranceTimeline) {
       entranceTimeline.kill();
       entranceTimeline = null;
     }
     splitInstances = [];
-    scrollTriggers = [];
     cleanupFns = [];
   }
 
@@ -730,27 +726,22 @@ import profileLight from "../assets/uwe-light.png";
       }
     }
 
-    ScrollTrigger.matchMedia({
-      "(min-width: 768px)": function() {
-        const st1 = ScrollTrigger.create({
-          trigger: ".hero",
-          start: "top top",
-          end: "bottom top",
-          scrub: true,
-          animation: gsap.to(".hero-background", { yPercent: 20, ease: "none" }),
-        });
-
-        const st2 = ScrollTrigger.create({
-          trigger: ".hero",
-          start: "top top",
-          end: "bottom top",
-          scrub: true,
-          animation: gsap.to(".name", { yPercent: 30, ease: "none" }),
-        });
-
-        scrollTriggers.push(st1, st2);
-      }
+    // Scroll parallax on desktop only. gsap.matchMedia reverts its tweens
+    // and triggers together when the context is reverted on cleanup.
+    const parallaxMedia = gsap.matchMedia();
+    parallaxMedia.add("(min-width: 768px)", () => {
+      gsap.to(".hero-background", {
+        yPercent: 20,
+        ease: "none",
+        scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true },
+      });
+      gsap.to(".name", {
+        yPercent: 30,
+        ease: "none",
+        scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true },
+      });
     });
+    cleanupFns.push(() => parallaxMedia.revert());
 
     const magneticItem = document.querySelector(
       ".magnetic-item",
@@ -873,20 +864,6 @@ import profileLight from "../assets/uwe-light.png";
     border-radius: 50%;
     opacity: 0.4;
     animation: float 10s infinite ease-in-out;
-  }
-
-  .gradient-orb.gold {
-    top: 10%;
-    right: 5%;
-    width: 600px;
-    height: 600px;
-    background: radial-gradient(
-      circle,
-      rgba(244, 214, 25, 0.15) 0%,
-      rgba(244, 214, 25, 0.05) 35%,
-      rgba(0, 0, 0, 0) 68%
-    );
-    animation-delay: 0s;
   }
 
   .gradient-orb.blue {

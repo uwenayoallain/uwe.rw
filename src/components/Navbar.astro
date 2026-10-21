@@ -1,6 +1,26 @@
 ---
 import ThemeToggle from "./ThemeToggle.astro";
+import { getCollection } from "astro:content";
+import { shouldShowPost } from "../config/site";
+
+// Writing only earns a nav slot once something is actually published; an
+// empty index is a thin destination.
+const hasWriting = (await getCollection("posts")).some((post) =>
+  shouldShowPost(post.data.draft),
+);
 ---
+
+<svg class='nav-filter-defs' style='position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;' aria-hidden='true' focusable='false'>
+  <defs>
+    <filter id='nav-pixelate' x='0%' y='0%' width='100%' height='100%'>
+      <feFlood x='3' y='3' height='2' width='2'></feFlood>
+      <feComposite width='8' height='8'></feComposite>
+      <feTile result='tiles'></feTile>
+      <feComposite in='SourceGraphic' in2='tiles' operator='in'></feComposite>
+      <feMorphology operator='dilate' radius='3'></feMorphology>
+    </filter>
+  </defs>
+</svg>
 
 <nav class='navbar'>
   <div class='container'>
@@ -8,10 +28,10 @@ import ThemeToggle from "./ThemeToggle.astro";
       <a href='/' class='logo magnetic-link'>UWE.RW</a>
 
       <div class='nav-links'>
-        <a href='/works' class='nav-link magnetic-link'>Works</a>
+        <a href='/works' class='nav-link magnetic-link'>Work</a>
         <a href='/services' class='nav-link magnetic-link'>Services</a>
         <a href='/about' class='nav-link magnetic-link'>About</a>
-        <a href='/blog' class='nav-link magnetic-link'>Blog</a>
+        {hasWriting && <a href='/blog' class='nav-link magnetic-link'>Writing</a>}
         <div class="desktop-theme-toggle">
           <ThemeToggle />
         </div>
@@ -151,6 +171,7 @@ import ThemeToggle from "./ThemeToggle.astro";
     border: 1px solid transparent;
     border-radius: 100px;
     background: transparent;
+    position: relative;
     transition: background 0.5s var(--ease-out-expo),
                 border-radius 0.5s var(--ease-out-expo),
                 border-color 0.5s var(--ease-out-expo),
@@ -158,13 +179,34 @@ import ThemeToggle from "./ThemeToggle.astro";
                 padding 0.5s var(--ease-out-expo);
   }
 
+  .nav-content > * {
+    position: relative;
+    z-index: 1;
+  }
+
   .navbar.scrolled .nav-content {
+    max-width: fit-content;
+    margin: 0 auto;
     padding: var(--space-xs) var(--space-md);
-    background: var(--color-glass);
+    background: var(--nav-bg);
+    /* Pixelated backdrop where SVG filters are supported in backdrop-filter;
+       engines that reject the url() form drop that declaration and keep the
+       blur above it. Keep the order. */
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid var(--color-glass-border);
-    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+    backdrop-filter: url("#nav-pixelate");
+    -webkit-backdrop-filter: url("#nav-pixelate");
+    border: 1px solid var(--nav-border);
+    box-shadow: var(--nav-shadow);
+    border-radius: 100px;
+    overflow: hidden;
+  }
+
+  .nav-filter-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    pointer-events: none;
   }
 
   .navbar:not(.scrolled) {
@@ -263,6 +305,11 @@ import ThemeToggle from "./ThemeToggle.astro";
   }
 
   @media (max-width: 768px) {
+    .navbar.scrolled .nav-content {
+      max-width: 100%;
+      width: 100%;
+    }
+
     .nav-links {
       display: none;
       position: absolute;

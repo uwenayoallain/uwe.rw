@@ -295,12 +295,14 @@ function initStatCounters() {
     if (prefersReducedMotion()) return;
 
     document.querySelectorAll('.stat-number').forEach(el => {
-        // Parse values like "3+", "20+", "100%" — animate the number, keep the suffix
-        const match = el.textContent.trim().match(/^(\d+)(.*)$/);
+        // Parse values like "5+", "100%", "<100ms" — animate the number, keep prefix and suffix
+        const text = el.textContent.trim();
+        const match = text.match(/^([<>]?\s*)(\d+)(.*)$/);
         if (!match) return;
 
-        const target = parseInt(match[1], 10);
-        const suffix = match[2];
+        const prefix = match[1] || '';
+        const target = parseInt(match[2], 10);
+        const suffix = match[3] || '';
         const counter = { value: 0 };
 
         ScrollTrigger.create({
@@ -312,7 +314,7 @@ function initStatCounters() {
                     duration: 1.2,
                     ease: 'power2.out',
                     onUpdate: () => {
-                        el.textContent = Math.round(counter.value) + suffix;
+                        el.textContent = prefix + Math.round(counter.value) + suffix;
                     },
                 });
             },
@@ -373,7 +375,7 @@ function initAboutStatsAnimation() {
     }
 }
 
-function initTextRevealAnimations(isFirstLoad) {
+function initTextRevealAnimations() {
     if (prefersReducedMotion()) return;
 
     const targets = document.querySelectorAll('.section-title, .section-heading, .page-title, .page-subtitle');
@@ -527,7 +529,7 @@ function setupAnimations(isFirstLoad) {
         ignoreMobileResize: true,
     });
 
-    initTextRevealAnimations(isFirstLoad);
+    initTextRevealAnimations();
     initFadeUpAnimations(isFirstLoad);
     initServicesAnimation();
     initMagneticLinks();

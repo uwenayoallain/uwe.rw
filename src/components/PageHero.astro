@@ -1,0 +1,55 @@
+---
+// Shared page opener for every top-level page: a mono eyebrow (the page's
+// place in the site index), an uppercase display title, and one line that
+// says what the page actually contains. Ends in the pixel rule, like every
+// other section break on the site.
+interface Props {
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+}
+
+const { eyebrow, title, subtitle } = Astro.props;
+---
+
+<section class='page-hero'>
+  <div class='container'>
+    {eyebrow && <span class='page-eyebrow font-mono fade-up'>{eyebrow}</span>}
+    <h1 class='page-title fade-up'>{title}</h1>
+    {subtitle && <p class='page-subtitle fade-up'>{subtitle}</p>}
+  </div>
+</section>
+
+<style>
+  .page-hero {
+    padding: var(--space-lg) 0;
+    border-bottom: 2px solid transparent;
+    border-image: var(--pixel-rule) 2;
+  }
+
+  .page-eyebrow {
+    display: block;
+    font-size: var(--text-sm);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+    margin-bottom: var(--space-sm);
+  }
+
+  .page-title {
+    font-size: clamp(3rem, 8vw, 6rem);
+    font-weight: 800;
+    line-height: 0.9;
+    margin-bottom: var(--space-md);
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
+  }
+
+  .page-subtitle {
+    font-size: var(--text-xl);
+    color: var(--color-text-muted);
+    max-width: 640px;
+    line-height: 1.4;
+    text-wrap: balance;
+  }
+</style>

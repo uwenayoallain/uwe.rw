@@ -1,5 +1,4 @@
 ---
-
 const links = [
   {
     name: "GitHub",
@@ -34,9 +33,12 @@ const currentYear = new Date().getFullYear();
   <div class='container'>
     <div class='footer-content'>
       <div class='footer-grid'>
-        <h2 class='cta-text text-giant font-mono'>
-          LET'S<br />WORK<br />TOGETHER
-        </h2>
+        <div class='cta-wrapper'>
+          <!-- Echoes the hero: "where the data is the hard part" -->
+          <h2 class='cta-text text-giant font-mono'>
+            BRING<br />THE HARD<br />PART
+          </h2>
+        </div>
 
         <div class='form-container glass'>
           <form
@@ -106,45 +108,49 @@ const currentYear = new Date().getFullYear();
       </div>
 
       <div class='footer-bottom'>
-        <div class='links-grid'>
-          {
-            links.map((link, i) => (
-              <a
-                href={link.url}
-                target='_blank'
-                rel='noopener noreferrer'
-                class='footer-link'
-                aria-label={`${link.label} — ${link.name}`}>
-                <span class='link-index font-mono'>
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span class='link-flip'>
-                  <span class='link-face link-face-out'>
-                    <span class='link-name'>{link.name}</span>
+        <div class='footer-links-wrap'>
+          <div class='links-grid'>
+            {
+              links.map((link, i) => (
+                <a
+                  href={link.url}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  class='footer-link'
+                  data-link-index={i}
+                  aria-label={`${link.label} — ${link.name}`}>
+                  <span class='link-index font-mono'>
+                    {String(i + 1).padStart(2, "0")}
                   </span>
-                  <span class='link-face link-face-in' aria-hidden='true'>
-                    <Fragment set:html={link.icon} />
-                    <span class='link-name'>{link.label}</span>
+                  <span class='link-flip'>
+                    <span class='link-face link-face-out'>
+                      <span class='link-name'>{link.name}</span>
+                    </span>
+                    <span class='link-face link-face-in' aria-hidden='true'>
+                      <Fragment set:html={link.icon} />
+                      <span class='link-name'>{link.label}</span>
+                    </span>
                   </span>
-                </span>
-                <span class='arrow'>&nearr;</span>
-              </a>
-            ))
-          }
-        </div>
+                  <span class='arrow'>&nearr;</span>
+                </a>
+              ))
+            }
+          </div>
 
-        <div class='footer-right'>
-          <div class='copyright text-muted font-mono'>
-            &copy; {currentYear} UWENAYO Alain Pacifique.
+          <div class='footer-meta'>
+            <div class='copyright text-muted font-mono'>
+              &copy; {currentYear} UWENAYO Alain Pacifique.
+            </div>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Signal horizon — layered waveforms drifting at the footer's base -->
+  <!-- Signal horizon — layered waveforms drifting at the footer's base, with
+       the jacaranda rooted on one of the ridges -->
   <div class='footer-horizon'>
-    <canvas id='horizon-canvas'></canvas>
+    <canvas id='horizon-canvas' aria-hidden='true'></canvas>
   </div>
 </footer>
 
@@ -160,10 +166,14 @@ const currentYear = new Date().getFullYear();
 
   // Signal Horizon — layered waveforms drifting at the footer's base, resolved
   // onto a dot-matrix grid: everything is drawn as discrete squares, never
-  // smooth strokes, echoing the site's pixel-dissolve identity.
+  // smooth strokes, echoing the site's pixel-dissolve identity. The jacaranda
+  // is part of the same scene: it is rasterised onto the same grid, rooted on
+  // one of the ridges, so it rides the hill and the nearest wave passes in
+  // front of its roots.
   const CELL = 9; // grid pitch
   const DOT = 7; // drawn square size (pitch minus gutter)
   let cellBuf: Float32Array | null = null;
+  let rowFade: Float32Array | null = null;
   let bufCols = 0;
   let bufRows = 0;
   let horizonRafId: number | null = null;
@@ -172,14 +182,203 @@ const currentYear = new Date().getFullYear();
   let footerObserver: IntersectionObserver | null = null;
   let mouseListener: ((e: MouseEvent) => void) | null = null;
   let mouseLeaveListener: (() => void) | null = null;
-  let waves: any[] = [];
+  let waves: Wave[] = [];
   let horizonCanvas: HTMLCanvasElement | null = null;
   let horizonCtx: CanvasRenderingContext2D | null = null;
   let lastTime = 0;
   let time = 0;
   let mouseX = -9999;
   let targetMouseX = -9999;
+  let mouseY = -9999;
   let isFooterVisible = false;
+
+  interface Wave {
+    baseY: number;
+    amp1: number;
+    amp2: number;
+    k1: number;
+    k2: number;
+    speed1: number;
+    speed2: number;
+    phase1: number;
+    phase2: number;
+    mouseDepth: number;
+    color: number[];
+    lineAlpha: number;
+    fillAlpha: number;
+  }
+
+  // --- Jacaranda ---------------------------------------------------------
+  // Authored in a 96×112 sprite space with the root at the origin (y grows
+  // upward as negative), then scaled onto the grid so trunk, canopy and
+  // petals are the very same squares as the waves.
+  const TREE_RIDGE = 3; // the wave it stands on; wave 4 passes in front
+  const TREE_CLUSTERS = [
+    { x: 0, y: -72, rx: 14, ry: 11, sway: 1.0, phase: 0.1 },
+    { x: -10, y: -68, rx: 12, ry: 9, sway: 0.95, phase: 0.8 },
+    { x: 10, y: -69, rx: 13, ry: 10, sway: 0.95, phase: 1.4 },
+    { x: -20, y: -60, rx: 11, ry: 8, sway: 0.8, phase: 2.1 },
+    { x: 20, y: -62, rx: 11, ry: 8, sway: 0.8, phase: 2.7 },
+    { x: 0, y: -82, rx: 10, ry: 8, sway: 1.1, phase: 3.2 },
+    { x: -26, y: -52, rx: 10, ry: 7, sway: 0.65, phase: 3.8 },
+    { x: 26, y: -54, rx: 10, ry: 7, sway: 0.65, phase: 4.4 },
+    { x: -12, y: -56, rx: 13, ry: 9, sway: 0.7, phase: 5.1 },
+    { x: 12, y: -58, rx: 13, ry: 9, sway: 0.7, phase: 5.7 },
+    { x: 0, y: -60, rx: 12, ry: 8, sway: 0.75, phase: 0.5 },
+    { x: -32, y: -44, rx: 8, ry: 6, sway: 0.5, phase: 1.9 },
+    { x: 32, y: -46, rx: 8, ry: 6, sway: 0.5, phase: 2.4 },
+    // Low skirts that close over the fork so the crown reads as one mass
+    { x: -7, y: -47, rx: 12, ry: 7, sway: 0.6, phase: 3.0 },
+    { x: 7, y: -49, rx: 12, ry: 7, sway: 0.6, phase: 4.0 },
+  ];
+
+  interface Petal {
+    x: number; // grid columns (fractional)
+    y: number; // grid rows (fractional)
+    vx: number;
+    vy: number;
+    sway: number;
+    life: number;
+    maxLife: number;
+    tone: 0 | 1 | 2; // bright, mid, accent
+    settled: boolean;
+  }
+
+  const MAX_PETALS = 12;
+  let petals: Petal[] = [];
+  let treeScale = 0.2; // sprite px → grid cells
+  let treeCol = 0; // root column
+  // Where along the horizon the tree grows, as a fraction of the width. Drawn
+  // once per page load so it lands somewhere new each visit, and kept across
+  // resizes so it does not jump.
+  let treeAnchor = 0.5;
+  let treeRootRow = 0; // refreshed every frame from the ridge
+  let treeLean = 0;
+  let treeLeanTarget = 0;
+  let linkHoverIndex = -1;
+  let treePalette = getTreePalette(false);
+  let treeClickListener: ((e: MouseEvent) => void) | null = null;
+  let treeHoverListener: ((e: MouseEvent) => void) | null = null;
+  let linkHoverListener: ((e: Event) => void) | null = null;
+  let linkLeaveListener: (() => void) | null = null;
+  let linkClickListener: (() => void) | null = null;
+
+  function getTreePalette(isLight: boolean) {
+    return {
+      barkDark: isLight ? [41, 37, 36] : [24, 24, 27],
+      barkMid: isLight ? [87, 83, 78] : [63, 63, 70],
+      barkLight: isLight ? [120, 113, 108] : [82, 82, 91],
+      foliageShadow: isLight ? [49, 46, 129] : [59, 7, 100],
+      foliageMid: isLight ? [109, 40, 217] : [124, 58, 237],
+      foliageBright: isLight ? [139, 92, 246] : [167, 139, 250],
+      foliageAccent: isLight ? [217, 119, 6] : [244, 214, 25],
+    };
+  }
+
+  function waveYAt(wave: Wave, x: number) {
+    let y =
+      wave.baseY +
+      Math.sin(x * wave.k1 + time * wave.speed1 + wave.phase1) * wave.amp1 +
+      Math.sin(x * wave.k2 - time * wave.speed2 + wave.phase2) * wave.amp2;
+    if (mouseX !== -9999) {
+      // The signal peaks toward the cursor: a tall, narrow rise that falls
+      // off fast, so only the columns under the pointer build into a
+      // mountain. Quantising the result makes them step up a row at a time.
+      const dx = x - mouseX;
+      let peak = Math.exp(-(dx * dx) / (2 * 78 * 78)) * 78 * wave.mouseDepth;
+      // The ground under the tree stays put: the peak is damped around its
+      // roots so hovering never lifts it.
+      const dt = x - treeCol * CELL;
+      peak *= 1 - Math.exp(-(dt * dt) / (2 * 60 * 60));
+      y -= peak;
+    }
+    return y;
+  }
+
+  function crestRowAt(wave: Wave, c: number) {
+    return Math.round(waveYAt(wave, c * CELL + CELL / 2) / CELL);
+  }
+
+  // Source-over composite of one square into the cell buffer
+  function plotCell(c: number, r: number, color: number[], sa: number) {
+    const buf = cellBuf;
+    if (!buf || sa <= 0 || c < 0 || r < 0 || c >= bufCols || r >= bufRows) return;
+    const i = (r * bufCols + c) * 4;
+    const da = buf[i + 3];
+    const na = sa + da * (1 - sa);
+    if (na <= 0) return;
+    const w = (da * (1 - sa)) / na;
+    const v = sa / na;
+    buf[i] = color[0] * v + buf[i] * w;
+    buf[i + 1] = color[1] * v + buf[i + 1] * w;
+    buf[i + 2] = color[2] * v + buf[i + 2] * w;
+    buf[i + 3] = na;
+  }
+
+  function spawnPetal(rootRow: number): Petal {
+    const cl = TREE_CLUSTERS[Math.floor(Math.random() * TREE_CLUSTERS.length)];
+    const s = treeScale;
+    const tones: (0 | 1 | 2)[] = [0, 0, 1, 2];
+    return {
+      x: treeCol + (cl.x + (Math.random() * 2 - 1) * cl.rx) * s,
+      y: rootRow + (cl.y + (Math.random() * 2 - 1) * cl.ry) * s,
+      vx: (Math.random() - 0.5) * 0.4 * s,
+      vy: (0.35 + Math.random() * 0.45) * s,
+      sway: Math.random() * Math.PI * 2,
+      life: 0,
+      maxLife: 90 + Math.random() * 80,
+      tone: tones[Math.floor(Math.random() * tones.length)],
+      settled: false,
+    };
+  }
+
+  function seedPetals() {
+    const ridge = waves[TREE_RIDGE];
+    if (!ridge) return;
+    const rootRow = crestRowAt(ridge, treeCol);
+    petals = [];
+    for (let i = 0; i < MAX_PETALS; i++) {
+      const p = spawnPetal(rootRow);
+      p.life = Math.random() * p.maxLife * 0.6;
+      p.y += Math.random() * 45 * treeScale;
+      petals.push(p);
+    }
+  }
+
+  // A gust: petals thrown up from a point (a click) and left to fall back
+  function burstPetals(count: number, atCol?: number, atRow?: number) {
+    const ridge = waves[TREE_RIDGE];
+    if (!ridge) return;
+    const s = treeScale;
+    const rootRow = crestRowAt(ridge, treeCol);
+    const oc = atCol ?? treeCol;
+    const or = atRow ?? rootRow - 62 * s;
+    for (let i = 0; i < count; i++) {
+      if (petals.length >= MAX_PETALS + 14) break;
+      const p = spawnPetal(rootRow);
+      p.x = oc + (Math.random() - 0.5) * 16 * s;
+      p.y = or + (Math.random() - 0.5) * 16 * s;
+      p.vx = (Math.random() - 0.5) * 1.5 * s;
+      p.vy = (-0.8 - Math.random() * 1.2) * s;
+      p.maxLife = 140;
+      petals.push(p);
+    }
+  }
+
+  // A breeze from the links: a few petals carried off toward them
+  function shedPetals(count: number) {
+    const ridge = waves[TREE_RIDGE];
+    if (!ridge) return;
+    const s = treeScale;
+    const rootRow = crestRowAt(ridge, treeCol);
+    for (let i = 0; i < count; i++) {
+      if (petals.length >= MAX_PETALS + 14) break;
+      const p = spawnPetal(rootRow);
+      p.vx = (-0.7 - Math.random() * 0.8) * s;
+      p.vy = (0.2 + Math.random() * 0.35) * s;
+      petals.push(p);
+    }
+  }
 
   function createRandom(seed: number) {
     let s = seed;
@@ -246,9 +445,202 @@ const currentYear = new Date().getFullYear();
     }));
 
     // Sized to the grid, reused across frames
-    bufCols = Math.ceil(width / CELL) + 1;
-    bufRows = Math.ceil(height / CELL) + 1;
-    cellBuf = new Float32Array(bufCols * bufRows * 4);
+    const cols = Math.ceil(width / CELL) + 1;
+    const rows = Math.ceil(height / CELL) + 1;
+    const gridChanged = cols !== bufCols || rows !== bufRows;
+    bufCols = cols;
+    bufRows = rows;
+    cellBuf = new Float32Array(cols * rows * 4);
+
+    // The band's upper edge dissolves so the waves emerge from the page. The
+    // long ramp keeps the top sparse, which is also where the canopy sits,
+    // so the fade is applied to the waves alone rather than masking the
+    // whole canvas.
+    rowFade = new Float32Array(rows);
+    for (let r = 0; r < rows; r++) {
+      const t = ((r + 0.5) * CELL) / height;
+      rowFade[r] =
+        t >= 0.7
+          ? 1
+          : t >= 0.48
+            ? 0.7 + ((t - 0.48) / 0.22) * 0.3
+            : t >= 0.28
+              ? 0.25 + ((t - 0.28) / 0.2) * 0.45
+              : (t / 0.28) * 0.25;
+    }
+
+    // Tree: small enough that its crown stays inside the band, well below
+    // the copy above it, and planted at a random spot along the horizon.
+    treePalette = getTreePalette(isLight);
+    treeScale = width < 768 ? 0.17 : 0.2;
+    const treeX = Math.max(100, Math.min(width - 100, width * treeAnchor));
+    treeCol = Math.round(treeX / CELL);
+
+    if (gridChanged || petals.length === 0) seedPetals();
+  }
+
+  function drawWave(wave: Wave) {
+    const fade = rowFade;
+    if (!fade) return;
+    for (let c = 0; c < bufCols; c++) {
+      const crest = crestRowAt(wave, c);
+      if (crest >= bufRows) continue;
+      for (let r = Math.max(crest, 0); r < bufRows; r++) {
+        // The two rows at the crest read as the wave's edge; below is body
+        const depth = r - crest;
+        const sa =
+          depth === 0
+            ? wave.lineAlpha
+            : depth === 1
+              ? wave.lineAlpha * 0.45 + wave.fillAlpha
+              : wave.fillAlpha;
+        plotCell(c, r, wave.color, sa * fade[r]);
+      }
+    }
+  }
+
+  function drawTree() {
+    const ridge = waves[TREE_RIDGE];
+    if (!ridge) return;
+    const s = treeScale;
+    const pal = treePalette;
+    const rootRow = crestRowAt(ridge, treeCol);
+    treeRootRow = rootRow;
+
+    treeLean += (treeLeanTarget - treeLean) * 0.05;
+    const t = time * 1.5;
+    // Wind in sprite px: a slow swell plus the lean toward the cursor
+    const wind = Math.sin(t * 1.4) * 1.5 + Math.cos(t * 0.6) * 0.8 + treeLean;
+
+    const toCol = (sx: number) => treeCol + sx * s;
+    const toRow = (sy: number) => rootRow + sy * s;
+
+    // Roots grip the ridge: bark follows the crest column by column, so the
+    // tree rides the hill when the signal peaks beneath it.
+    for (let rx = -3; rx <= 3; rx++) {
+      const c = treeCol + rx;
+      const crest = crestRowAt(ridge, c);
+      const shade = rx < -1 ? pal.barkLight : rx > 1 ? pal.barkDark : pal.barkMid;
+      const depth = Math.abs(rx) <= 1 ? 2 : 1;
+      for (let d = 0; d < depth; d++) plotCell(c, crest + d, shade, 1);
+    }
+
+    const branch = (
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number,
+      thick: number,
+      sway: number,
+    ) => {
+      const c0 = toCol(x0);
+      const r0 = toRow(y0);
+      const c1 = toCol(x1 + sway);
+      const r1 = toRow(y1);
+      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(c1 - c0), Math.abs(r1 - r0))));
+      for (let i = 0; i <= steps; i++) {
+        const tt = i / steps;
+        const cc = Math.round(c0 + (c1 - c0) * tt);
+        const rr = Math.round(r0 + (r1 - r0) * tt);
+        const th = Math.max(0, Math.round(thick * (1 - tt * 0.4)));
+        const lo = -Math.floor(th / 2);
+        const hi = Math.ceil(th / 2);
+        for (let k = lo; k <= hi; k++) {
+          const shade =
+            th === 0 ? pal.barkMid : k === lo ? pal.barkLight : k === hi ? pal.barkDark : pal.barkMid;
+          plotCell(cc + k, rr, shade, 1);
+        }
+      }
+    };
+
+    // Trunk, boughs, branchlets — each bough forks from where the trunk has
+    // swayed to, so the whole tree bends as one.
+    const trunkSway = wind * 0.3;
+    branch(0, 0, 0, -30, 2, trunkSway);
+
+    const b1Sway = wind * 0.75;
+    const b2Sway = wind * 0.75;
+    const bMidSway = wind * 0.9;
+    branch(trunkSway, -30, -22, -48, 1, b1Sway);
+    branch(trunkSway, -30, 22, -50, 1, b2Sway);
+    branch(trunkSway, -30, 0, -58, 1, bMidSway);
+
+    branch(-22 + b1Sway, -48, -30, -42, 0, wind * 0.6);
+    branch(-22 + b1Sway, -48, -14, -62, 0, wind * 0.85);
+    branch(22 + b2Sway, -50, 30, -44, 0, wind * 0.6);
+    branch(22 + b2Sway, -50, 14, -64, 0, wind * 0.85);
+    branch(bMidSway, -58, 0, -78, 0, wind * 1.1);
+
+    // Canopy: dithered ellipses, lit from above, gold buds on the crowns
+    for (const cl of TREE_CLUSTERS) {
+      const sway = wind * cl.sway + Math.sin(t * 2.5 + cl.phase) * 0.6;
+      const cx = Math.round(toCol(cl.x + sway));
+      const cy = Math.round(toRow(cl.y));
+      // Grid cells are coarse: pad the ellipses a little so clusters overlap
+      // into a full crown instead of a scatter of discs
+      const rx = Math.max(1.5, cl.rx * s * 1.2);
+      const ry = Math.max(1.2, cl.ry * s * 1.15);
+      const ryi = Math.ceil(ry);
+      for (let dy = -ryi; dy <= ryi; dy++) {
+        const ny = dy / ry;
+        if (Math.abs(ny) > 1) continue;
+        const span = Math.round(Math.sqrt(Math.max(0, 1 - ny * ny)) * rx);
+        for (let dx = -span; dx <= span; dx++) {
+          const c = cx + dx;
+          const r = cy + dy;
+          const d2 = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry);
+          if (d2 > 0.85 && (c + r) % 2 === 0) continue;
+          let color = ny < -0.45 ? pal.foliageBright : ny < 0.25 ? pal.foliageMid : pal.foliageShadow;
+          if (ny < -0.3 && (c * 7 + r * 13) % 17 === 0) color = pal.foliageAccent;
+          plotCell(c, r, color, 1);
+        }
+      }
+    }
+
+    // Petals drift down on the wind and settle on the ridge for a moment
+    // before fading — a jacaranda carpet on the hill.
+    for (let i = petals.length - 1; i >= 0; i--) {
+      const p = petals[i];
+      const col = Math.round(p.x);
+      if (p.settled) {
+        p.life += 1.6;
+        p.y = crestRowAt(ridge, col) - 1;
+      } else {
+        p.life += 1;
+        p.sway += 0.08;
+        p.vy = Math.min(p.vy + 0.004, 0.25);
+        p.x += p.vx + (Math.sin(p.sway) * 0.45 + wind * 0.12) * s;
+        p.y += p.vy;
+        const ground = crestRowAt(ridge, col) - 1;
+        if (p.y >= ground && p.vy > 0) {
+          p.y = ground;
+          p.settled = true;
+          p.life = Math.max(p.life, p.maxLife * 0.5);
+        }
+      }
+
+      if (p.life >= p.maxLife || p.x < 0 || p.x > bufCols || p.y < -4) {
+        if (petals.length > MAX_PETALS) {
+          petals.splice(i, 1);
+        } else {
+          Object.assign(p, spawnPetal(rootRow));
+        }
+        continue;
+      }
+
+      const color = p.tone === 2 ? pal.foliageAccent : p.tone === 0 ? pal.foliageBright : pal.foliageMid;
+      const fade = p.settled
+        ? 1 - (p.life - p.maxLife * 0.5) / (p.maxLife * 0.5)
+        : Math.min(1, (p.maxLife - p.life) / 20);
+      plotCell(col, Math.round(p.y), color, 0.85 * Math.max(0, Math.min(1, fade)));
+    }
+  }
+
+  function isOverTree(px: number, py: number) {
+    const c = Math.floor(px / CELL);
+    const r = Math.floor(py / CELL);
+    const halfWidth = 42 * treeScale;
+    return Math.abs(c - treeCol) <= halfWidth && r >= treeRootRow - 95 * treeScale && r <= treeRootRow + 2;
   }
 
   function drawScene(width: number, height: number) {
@@ -263,54 +655,14 @@ const currentYear = new Date().getFullYear();
     const rows = bufRows;
     buf.fill(0);
 
-    // Resolve every wave onto the grid back-to-front, compositing per cell, so
-    // the horizon paints in one pass of squares with no overdraw seams.
-    for (const wave of waves) {
-      const [sr, sg, sb] = wave.color;
-
-      for (let c = 0; c < cols; c++) {
-        const x = c * CELL + CELL / 2;
-
-        let y =
-          wave.baseY +
-          Math.sin(x * wave.k1 + time * wave.speed1 + wave.phase1) * wave.amp1 +
-          Math.sin(x * wave.k2 - time * wave.speed2 + wave.phase2) * wave.amp2;
-
-        if (mouseX !== -9999) {
-          // The signal peaks toward the cursor: a tall, narrow rise that falls
-          // off fast, so only the columns under the pointer build into a
-          // mountain. Quantising the result makes them step up a row at a time.
-          const dx = x - mouseX;
-          y -= Math.exp(-(dx * dx) / (2 * 78 * 78)) * 78 * wave.mouseDepth;
-        }
-
-        const crest = Math.round(y / CELL);
-        if (crest >= rows) continue;
-
-        for (let r = Math.max(crest, 0); r < rows; r++) {
-          // The two rows at the crest read as the wave's edge; below is body
-          const depth = r - crest;
-          const sa =
-            depth === 0
-              ? wave.lineAlpha
-              : depth === 1
-                ? wave.lineAlpha * 0.45 + wave.fillAlpha
-                : wave.fillAlpha;
-          if (sa <= 0) continue;
-
-          const i = (r * cols + c) * 4;
-          const da = buf[i + 3];
-          const na = sa + da * (1 - sa);
-          if (na <= 0) continue;
-          const w = (da * (1 - sa)) / na;
-          const v = sa / na;
-          buf[i] = sr * v + buf[i] * w;
-          buf[i + 1] = sg * v + buf[i + 1] * w;
-          buf[i + 2] = sb * v + buf[i + 2] * w;
-          buf[i + 3] = na;
-        }
-      }
+    // Resolve every layer onto the grid back-to-front, compositing per cell,
+    // so the horizon paints in one pass of squares with no overdraw seams.
+    // The tree is slotted between its ridge and the front wave.
+    for (let i = 0; i < waves.length; i++) {
+      drawWave(waves[i]);
+      if (i === TREE_RIDGE) drawTree();
     }
+    if (waves.length <= TREE_RIDGE) drawTree();
 
     // Single pass of squares. Alpha is quantised so runs of cells share a
     // fillStyle and the string churn stays bounded.
@@ -356,6 +708,30 @@ const currentYear = new Date().getFullYear();
       window.removeEventListener("mouseleave", mouseLeaveListener);
       mouseLeaveListener = null;
     }
+    if (horizonCanvas) {
+      if (treeClickListener) horizonCanvas.removeEventListener("click", treeClickListener);
+      if (treeHoverListener) horizonCanvas.removeEventListener("mousemove", treeHoverListener);
+    }
+    treeClickListener = null;
+    treeHoverListener = null;
+    if (linkHoverListener) {
+      document.removeEventListener("footer-link-hover", linkHoverListener);
+      linkHoverListener = null;
+    }
+    if (linkLeaveListener) {
+      document.removeEventListener("footer-link-leave", linkLeaveListener);
+      linkLeaveListener = null;
+    }
+    if (linkClickListener) {
+      document.removeEventListener("footer-link-click", linkClickListener);
+      linkClickListener = null;
+    }
+    petals = [];
+    bufCols = 0;
+    bufRows = 0;
+    treeLean = 0;
+    treeLeanTarget = 0;
+    linkHoverIndex = -1;
     horizonCanvas = null;
     horizonCtx = null;
     isFooterVisible = false;
@@ -368,6 +744,9 @@ const currentYear = new Date().getFullYear();
     horizonCtx = horizonCanvas ? horizonCanvas.getContext("2d") : null;
     if (!horizonCanvas || !horizonCtx) return;
     const canvas = horizonCanvas;
+
+    // Somewhere between 12% and 88% of the width, chosen fresh each visit
+    treeAnchor = 0.12 + Math.random() * 0.76;
 
     let logicalWidth = 0;
     let logicalHeight = 0;
@@ -424,6 +803,16 @@ const currentYear = new Date().getFullYear();
         else mouseX += (targetMouseX - mouseX) * 0.15;
       }
 
+      // The tree leans toward a cursor within reach; a hovered link wins
+      if (linkHoverIndex < 0) {
+        if (targetMouseX !== -9999 && Math.abs(mouseY - (treeRootRow * CELL - 110)) < 450) {
+          const rel = (targetMouseX - treeCol * CELL) / 320;
+          treeLeanTarget = Math.max(-3.5, Math.min(3.5, rel * 2.5));
+        } else {
+          treeLeanTarget = 0;
+        }
+      }
+
       drawScene(logicalWidth, logicalHeight);
 
       if (!prefersReduced) {
@@ -437,13 +826,52 @@ const currentYear = new Date().getFullYear();
       mouseListener = (e: MouseEvent) => {
         const rect = canvas.getBoundingClientRect();
         targetMouseX = e.clientX - rect.left;
+        mouseY = e.clientY - rect.top;
       };
       mouseLeaveListener = () => {
         targetMouseX = -9999;
+        mouseY = -9999;
       };
       window.addEventListener("mousemove", mouseListener);
       window.addEventListener("mouseleave", mouseLeaveListener);
+
+      treeHoverListener = (e: MouseEvent) => {
+        const rect = canvas.getBoundingClientRect();
+        canvas.classList.toggle("over-tree", isOverTree(e.clientX - rect.left, e.clientY - rect.top));
+      };
+      canvas.addEventListener("mousemove", treeHoverListener);
     }
+
+    // A tap or click on the canopy shakes petals loose
+    treeClickListener = (e: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      if (!isOverTree(px, py)) return;
+      burstPetals(12, px / CELL, py / CELL);
+      if (!horizonRafId && isFooterVisible) {
+        lastTime = 0;
+        horizonRafId = requestAnimationFrame(animate);
+      }
+    };
+    canvas.addEventListener("click", treeClickListener);
+
+    // The channel links breathe on the tree: hovering one bends it their way
+    // and sheds a few petals; following one shakes the canopy.
+    linkHoverListener = (e: Event) => {
+      const idx = (e as CustomEvent).detail?.index ?? 0;
+      linkHoverIndex = idx;
+      treeLeanTarget = -2.8 - (3 - idx) * 0.4;
+      shedPetals(4);
+    };
+    linkLeaveListener = () => {
+      linkHoverIndex = -1;
+      treeLeanTarget = 0;
+    };
+    linkClickListener = () => burstPetals(12);
+    document.addEventListener("footer-link-hover", linkHoverListener);
+    document.addEventListener("footer-link-leave", linkLeaveListener);
+    document.addEventListener("footer-link-click", linkClickListener);
 
     footerObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
@@ -584,6 +1012,19 @@ const currentYear = new Date().getFullYear();
         }
       });
     }
+
+    const footerLinks = document.querySelectorAll(".footer-link");
+    footerLinks.forEach((link, idx) => {
+      link.addEventListener("mouseenter", () => {
+        document.dispatchEvent(new CustomEvent("footer-link-hover", { detail: { index: idx } }));
+      });
+      link.addEventListener("mouseleave", () => {
+        document.dispatchEvent(new CustomEvent("footer-link-leave"));
+      });
+      link.addEventListener("click", () => {
+        document.dispatchEvent(new CustomEvent("footer-link-click"));
+      });
+    });
   }
 
   let lastBody: HTMLElement | null = null;
@@ -604,7 +1045,8 @@ const currentYear = new Date().getFullYear();
   .footer {
     margin-bottom: 0;
     padding-top: var(--space-xl);
-    padding-bottom: 240px;
+    /* Room for the horizon band and the jacaranda that grows out of it */
+    padding-bottom: 340px;
     min-height: 95vh;
     display: flex;
     flex-direction: column;
@@ -640,6 +1082,13 @@ const currentYear = new Date().getFullYear();
     white-space: nowrap;
   }
 
+  .cta-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    align-items: flex-start;
+  }
+
   .footer-grid {
     display: grid;
     grid-template-columns: 1fr;
@@ -662,8 +1111,8 @@ const currentYear = new Date().getFullYear();
     display: grid;
     grid-template-areas: "stack";
     align-items: center;
-    background: var(--color-glass);
-    border: 1px solid var(--color-glass-border);
+    background: var(--form-bg);
+    border: 1px solid var(--form-border);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     box-shadow: var(--form-shadow);
@@ -675,7 +1124,7 @@ const currentYear = new Date().getFullYear();
   @media (hover: hover) and (pointer: fine) {
     .form-container:hover {
       border-color: var(--color-accent);
-      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.12);
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.2);
     }
   }
 
@@ -701,7 +1150,7 @@ const currentYear = new Date().getFullYear();
   .form-input {
     width: 100%;
     background: var(--form-input-bg);
-    border: 1.5px solid var(--color-border);
+    border: 1.5px solid var(--form-input-border);
     padding: 1.25rem 1.25rem;
     color: var(--color-text);
     font-family: var(--font-mono);
@@ -716,13 +1165,13 @@ const currentYear = new Date().getFullYear();
   .form-input:focus {
     outline: none;
     border-color: var(--color-accent);
-    background: rgba(255, 255, 255, 0.025);
-    box-shadow: 0 0 20px rgba(244, 214, 25, 0.08);
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: 0 0 0 3px rgba(244, 214, 25, 0.18);
   }
 
   :global(html.light) .form-input:focus {
     background: rgba(0, 0, 0, 0.02);
-    box-shadow: 0 0 20px rgba(27, 72, 123, 0.08);
+    box-shadow: 0 0 0 3px rgba(27, 72, 123, 0.18);
   }
 
   .form-label {
@@ -740,7 +1189,7 @@ const currentYear = new Date().getFullYear();
                 font-size 0.3s var(--ease-out-expo),
                 color 0.3s var(--ease-out-expo),
                 opacity 0.3s var(--ease-out-expo);
-    opacity: 0.6;
+    opacity: 0.8;
   }
 
   .form-input:focus ~ .form-label,
@@ -964,21 +1413,11 @@ const currentYear = new Date().getFullYear();
   }
 
   .footer-bottom {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-lg);
     /* Pixel-dot rule — matches the marquee edges and dissolve language */
     border-top: 2px solid transparent;
     border-image: var(--pixel-rule) 2;
     padding-top: var(--space-lg);
     margin-top: var(--space-lg);
-  }
-
-  @media (min-width: 1025px) {
-    .footer-bottom {
-      grid-template-columns: 2.5fr 1fr;
-      align-items: center;
-    }
   }
 
   /* Channel index — the links read as rows of a terminal listing rather than
@@ -1082,7 +1521,8 @@ const currentYear = new Date().getFullYear();
     position: relative;
     display: block;
     flex: 1;
-    height: 1.15em;
+    min-width: 0;
+    height: 1.5em;
     overflow: hidden;
   }
 
@@ -1091,30 +1531,48 @@ const currentYear = new Date().getFullYear();
     inset: 0;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    transition: transform 0.5s var(--ease-out-expo);
+    gap: 0.55rem;
+    transition: transform 0.45s var(--ease-out-expo), opacity 0.35s ease;
+    will-change: transform, opacity;
+  }
+
+  .link-face-out {
+    transform: translateY(0);
+    opacity: 1;
   }
 
   .link-face-in {
-    transform: translateY(100%);
+    transform: translateY(130%);
+    opacity: 0;
     color: var(--color-accent);
+    pointer-events: none;
   }
 
   .footer-link:hover .link-face-out,
   .footer-link:focus-visible .link-face-out {
-    transform: translateY(-100%);
+    transform: translateY(-130%);
+    opacity: 0;
   }
 
   .footer-link:hover .link-face-in,
   .footer-link:focus-visible .link-face-in {
     transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
   }
 
-  .social-icon {
-    width: 15px;
-    height: 15px;
+  /* The icon markup is injected with set:html, so it carries no scope
+     attribute: target it through :global. Pinning the size and refusing to
+     shrink stops the longer labels (CONNECT, CONTACT) from squeezing the
+     icon down in a narrow cell. */
+  .link-face-in :global(.social-icon) {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    flex: 0 0 18px;
     stroke: currentColor;
-    flex-shrink: 0;
+    stroke-width: 1.75;
+    display: block;
   }
 
   .link-name {
@@ -1128,8 +1586,11 @@ const currentYear = new Date().getFullYear();
     font-family: var(--font-mono);
     font-weight: 500;
     text-transform: uppercase;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.08em;
     font-size: var(--text-sm);
+    line-height: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .footer-link .arrow {
@@ -1155,23 +1616,37 @@ const currentYear = new Date().getFullYear();
     }
   }
 
-  .footer-right {
+  .footer-links-wrap {
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
+    gap: var(--space-md);
+    width: 100%;
+  }
+
+  .footer-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
     gap: var(--space-sm);
+    padding-top: var(--space-xs);
   }
 
   @media (max-width: 768px) {
-    .footer-right {
+    .footer {
+      padding-bottom: 270px;
+    }
+    .footer-meta {
+      flex-direction: column;
       align-items: flex-start;
+      gap: var(--space-xs);
     }
   }
 
   .copyright {
     font-size: var(--text-sm);
     color: var(--color-text-muted);
-    opacity: 0.6;
+    opacity: 0.75;
   }
 
   /* Footer signal horizon */
@@ -1180,27 +1655,18 @@ const currentYear = new Date().getFullYear();
     bottom: 0;
     left: 0;
     width: 100%;
-    height: 220px;
+    height: 380px;
     pointer-events: none;
     z-index: 0;
     overflow: hidden;
-    /* Fade the band's upper edge so the waves emerge from the page. The long
-       ramp also keeps the pixels sparse at the top of the band, which is the
-       only place the hover peak can reach the links above it. */
-    mask-image: linear-gradient(
-      to bottom,
-      transparent 0%,
-      rgba(0, 0, 0, 0.25) 28%,
-      rgba(0, 0, 0, 0.7) 48%,
-      black 70%
-    );
-    -webkit-mask-image: linear-gradient(
-      to bottom,
-      transparent 0%,
-      rgba(0, 0, 0, 0.25) 28%,
-      rgba(0, 0, 0, 0.7) 48%,
-      black 70%
-    );
+    /* The waves' upper fade is painted in-canvas (see rowFade) so the
+       canopy, which lives in the band's upper half, stays solid. */
+  }
+
+  @media (max-width: 768px) {
+    .footer-horizon {
+      height: 300px;
+    }
   }
 
   .footer-horizon canvas {
@@ -1209,5 +1675,12 @@ const currentYear = new Date().getFullYear();
     width: 100%;
     height: 100%;
     display: block;
+    /* Only the canvas takes the pointer, so a click on the canopy can shake
+       petals loose; the content layer above it is unaffected. */
+    pointer-events: auto;
+  }
+
+  .footer-horizon canvas.over-tree {
+    cursor: pointer;
   }
 </style>

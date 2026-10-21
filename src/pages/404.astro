@@ -2,30 +2,67 @@
 import Layout from "../layouts/Layout.astro";
 ---
 
-<Layout title='404 - Lost in the Void'>
+<Layout title='404 | UWENAYO Alain Pacifique'>
   <div class='error-page'>
     <div class='content-wrapper'>
+      <!-- Reads like a line in uwe.sh: the shell on the about page -->
+      <p class='prompt font-mono' aria-hidden='true'>
+        <span class='prompt-glyph'>&rsaquo;</span> open <span id='missing-path'>this page</span>
+      </p>
       <h1 class='error-code font-mono' data-text='404'>404</h1>
-      <p class='message text-display'>LOST IN THE VOID</p>
+      <p class='message text-display'>COMMAND NOT FOUND</p>
       <p class='description text-muted'>
-        The page you are looking for has drifted into the digital abyss.
+        Nothing is mounted at this address. The index, the work and the shell
+        are all one link away.
       </p>
 
       <a href='/' class='home-btn magnetic-link'>
-        <span class='btn-text font-mono'>RETURN HOME</span>
+        <span class='btn-text font-mono'>cd ~</span>
       </a>
     </div>
   </div>
 </Layout>
 
+<script>
+  // Echo the path that was asked for, as the shell would
+  function echoMissingPath() {
+    const el = document.getElementById("missing-path");
+    if (el) el.textContent = window.location.pathname;
+  }
+  echoMissingPath();
+  document.addEventListener("astro:page-load", echoMissingPath);
+</script>
+
 <style>
+  .prompt {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    letter-spacing: 0.08em;
+    margin-bottom: var(--space-md);
+    overflow-wrap: anywhere;
+  }
+
+  .prompt-glyph {
+    color: var(--color-accent);
+    font-weight: 700;
+  }
+
+  .description {
+    max-width: 44ch;
+    margin: var(--space-sm) auto 0;
+    line-height: 1.5;
+  }
+
   .error-page {
     min-height: calc(100vh - 150px);
     display: flex;
-    align-items: center;
+    /* `safe` keeps the top of the block reachable when the content is taller
+       than the viewport, instead of pushing the prompt line under the nav */
+    align-items: safe center;
     justify-content: center;
     text-align: center;
-    padding-top: var(--space-xl);
+    padding-top: var(--space-3xl);
+    padding-bottom: var(--space-xl);
   }
 
   .error-code {

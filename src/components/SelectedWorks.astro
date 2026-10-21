@@ -1,14 +1,17 @@
 ---
-import { projects } from "../data/projects";
+import { featuredProjects as projects, projects as allProjects } from "../data/projects";
 import { Image } from "astro:assets";
 ---
 
 <section id='works' class='section selected-works'>
   <div class='container'>
     <div class='section-header fade-up'>
-      <h2 class='section-title'>Selected Works</h2>
+      <div class='section-heading'>
+        <span class='section-eyebrow font-mono'>01 — Work</span>
+        <h2 class='section-title'>Selected work</h2>
+      </div>
       <a href='/works' class='view-all-link group'>
-        <span>View All Projects</span>
+        <span>All {allProjects.length} projects</span>
         <svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='arrow-icon'><line x1='5' y1='12' x2='19' y2='12'></line><polyline points='12 5 19 12 12 19'></polyline></svg>
       </a>
     </div>
@@ -44,7 +47,7 @@ import { Image } from "astro:assets";
                 <span class='project-year'>{project.year}</span>
               </div>
               <p class='project-category'>{project.category}</p>
-              <p class='project-description'>{project.description}</p>
+              <p class='project-description'>{project.tagline}</p>
             </div>
           </a>
         ))
@@ -66,6 +69,19 @@ import { Image } from "astro:assets";
     padding-bottom: var(--space-md);
     border-bottom: 2px solid transparent;
     border-image: var(--pixel-rule) 2;
+  }
+
+  .section-heading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+  }
+
+  .section-eyebrow {
+    font-size: var(--text-sm);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-accent);
   }
 
   .section-title {

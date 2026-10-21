@@ -1,59 +1,21 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import PageHero from "../components/PageHero.astro";
+import { services } from "../data/services";
+import { projects } from "../data/projects";
 
-const services = [
-    {
-        id: "01",
-        slug: "web-design",
-        title: "Web Design",
-        description:
-            "Crafting visually stunning and user-centric interfaces that leave a lasting impression. I focus on typography, layout, and micro-interactions to create a premium feel.",
-        features: [
-            "UI/UX Design",
-            "Prototyping",
-            "Design Systems",
-            "Mobile-First Design",
-        ],
-    },
-    {
-        id: "02",
-        slug: "development",
-        title: "Development",
-        description:
-            "Building robust, scalable, and high-performance websites using modern technologies. I write clean, maintainable code that stands the test of time.",
-        features: [
-            "Frontend Development",
-            "CMS Integration",
-            "Performance Optimization",
-            "SEO Best Practices",
-        ],
-    },
-    {
-        id: "03",
-        slug: "brand-identity",
-        title: "Brand Identity",
-        description:
-            "Defining and elevating your brand's voice and visual language across all touchpoints. A strong brand is the foundation of a successful digital presence.",
-        features: [
-            "Logo Design",
-            "Visual Identity",
-            "Brand Guidelines",
-            "Art Direction",
-        ],
-    },
-];
+const bySlug = new Map(projects.map((p) => [p.slug, p]));
 ---
 
-<Layout title="Services | UWENAYO Alain Pacifique">
+<Layout
+    title="Services | UWENAYO Alain Pacifique"
+    description="Full-stack web applications, data-heavy interfaces and offline-first PWAs, each backed by shipped open-source work.">
     <main class="services-page">
-        <section class="page-hero">
-            <div class="container">
-                <h1 class="page-title fade-up">Services</h1>
-                <p class="page-subtitle fade-up">
-                    Comprehensive digital solutions tailored to your needs.
-                </p>
-            </div>
-        </section>
+        <PageHero
+            eyebrow="02 — Services"
+            title="Services"
+            subtitle="Two things I do well, each shown against the project that proves it."
+        />
 
         <section class="services-list-section section">
             <div class="container">
@@ -62,20 +24,32 @@ const services = [
                         services.map((service) => (
                             <div class="service-item fade-up" id={service.slug}>
                                 <div class="service-header">
-                                    <span class="service-id">{service.id}</span>
-                                    <h2 class="service-title">
-                                        {service.title}
-                                    </h2>
+                                    <span class="service-id font-mono">{service.id}</span>
+                                    <h2 class="service-title">{service.title}</h2>
                                 </div>
                                 <div class="service-body">
-                                    <p class="service-description">
-                                        {service.description}
-                                    </p>
+                                    <p class="service-description">{service.description}</p>
                                     <ul class="service-features">
                                         {service.features.map((feature) => (
                                             <li>{feature}</li>
                                         ))}
                                     </ul>
+                                    <div class="service-proof">
+                                        <span class="proof-label font-mono">Shown in</span>
+                                        <ul class="proof-list">
+                                            {service.proof.map((slug) => {
+                                                const project = bySlug.get(slug);
+                                                return project ? (
+                                                    <li>
+                                                        <a href={`/projects/${project.slug}`} class="proof-link">
+                                                            {project.title}
+                                                            <span class="proof-arrow" aria-hidden="true">&nearr;</span>
+                                                        </a>
+                                                    </li>
+                                                ) : null;
+                                            })}
+                                        </ul>
+                                    </div>
                                 </div>
                             </div>
                         ))
@@ -85,9 +59,14 @@ const services = [
         </section>
 
         <section class="cta-section fade-up">
-            <h2 class="cta-title">Ready to elevate your brand?</h2>
-            <p class="cta-text">Let's craft an experience that resonates.</p>
-            <a href="/#contact" class="cta-button magnetic-link" id="services-cta">Work With Me</a>
+            <div class="container">
+                <span class="cta-eyebrow font-mono">Next step</span>
+                <h2 class="cta-title">Have a data-heavy or offline-first product in mind?</h2>
+                <p class="cta-text">
+                    Tell me what it needs to do and what it needs to survive. I'll reply with how I'd build it.
+                </p>
+                <a href="#contact" class="cta-button magnetic-link" id="services-cta">Start the conversation</a>
+            </div>
         </section>
     </main>
 </Layout>
@@ -109,26 +88,6 @@ const services = [
         padding-top: var(--space-3xl);
     }
 
-    .page-hero {
-        padding: var(--space-lg) 0;
-        border-bottom: 2px solid transparent;
-        border-image: var(--pixel-rule) 2;
-    }
-
-    .page-title {
-        font-size: clamp(3rem, 8vw, 6rem);
-        font-weight: 800;
-        line-height: 0.9;
-        margin-bottom: var(--space-md);
-        text-transform: uppercase;
-    }
-
-    .page-subtitle {
-        font-size: var(--text-xl);
-        color: var(--color-text-muted);
-        max-width: 600px;
-    }
-
     .services-list {
         display: flex;
         flex-direction: column;
@@ -136,11 +95,12 @@ const services = [
 
     .service-item {
         display: grid;
-        grid-template-columns: 1fr 2fr;
+        grid-template-columns: minmax(0, 2fr) 3fr;
         gap: var(--space-2xl);
         padding: var(--space-3xl) 0;
         border-bottom: 2px solid transparent;
         border-image: var(--pixel-rule) 2;
+        scroll-margin-top: var(--space-2xl);
     }
 
     .service-header {
@@ -150,14 +110,17 @@ const services = [
     }
 
     .service-id {
-        font-family: var(--font-mono);
         font-size: var(--text-sm);
-        color: var(--color-text-muted);
+        color: var(--color-accent);
+        letter-spacing: 0.1em;
     }
 
     .service-title {
-        font-size: var(--text-3xl);
+        font-size: var(--text-2xl);
         font-weight: 700;
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
     }
 
     .service-description {
@@ -174,6 +137,7 @@ const services = [
         gap: var(--space-sm);
         list-style: none;
         padding: 0;
+        margin: 0 0 var(--space-lg);
     }
 
     .service-features li {
@@ -185,9 +149,67 @@ const services = [
     }
 
     .service-features li::before {
-        content: "•";
-        color: var(--color-brand-gold);
+        content: "";
+        width: 6px;
+        height: 6px;
+        background: var(--color-accent);
         margin-right: var(--space-xs);
+        flex-shrink: 0;
+    }
+
+    /* Evidence row: the projects that back the claim */
+    .service-proof {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: var(--space-xs) var(--space-md);
+        padding-top: var(--space-md);
+        border-top: 1px solid var(--color-border);
+    }
+
+    .proof-label {
+        font-size: var(--text-xs);
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--color-text-muted);
+    }
+
+    .proof-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-xs) var(--space-md);
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+
+    .proof-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: var(--text-base);
+        font-weight: 500;
+        color: var(--color-text);
+        text-decoration: none;
+        background-image: linear-gradient(currentColor, currentColor);
+        background-size: 0% 1px;
+        background-position: left 100%;
+        background-repeat: no-repeat;
+        transition: background-size 0.4s var(--ease-out-expo), color 0.3s ease;
+    }
+
+    .proof-link:hover {
+        background-size: 100% 1px;
+        color: var(--color-accent);
+    }
+
+    .proof-arrow {
+        font-size: var(--text-sm);
+        transition: transform 0.4s var(--ease-out-expo);
+    }
+
+    .proof-link:hover .proof-arrow {
+        transform: translate(2px, -2px);
     }
 
     .cta-section {
@@ -195,38 +217,61 @@ const services = [
         padding: var(--space-3xl) 0;
     }
 
+    .cta-eyebrow {
+        display: block;
+        font-size: var(--text-sm);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--color-accent);
+        margin-bottom: var(--space-sm);
+    }
+
     .cta-title {
-        font-size: var(--text-4xl);
+        font-size: var(--text-3xl);
         font-weight: 700;
-        margin-bottom: var(--space-md);
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+        margin: 0 auto var(--space-md);
+        max-width: 20ch;
+        text-wrap: balance;
     }
 
     .cta-text {
-        font-size: var(--text-xl);
+        font-size: var(--text-lg);
         color: var(--color-text-muted);
-        margin-bottom: var(--space-xl);
+        margin: 0 auto var(--space-xl);
+        max-width: 52ch;
+        line-height: 1.5;
     }
 
     .cta-button {
         display: inline-block;
-        padding: var(--space-md) var(--space-xl);
+        padding: var(--space-sm) var(--space-xl);
         background: var(--color-text);
         color: var(--color-bg);
-        font-size: var(--text-lg);
+        font-size: var(--text-base);
         font-weight: 600;
         text-decoration: none;
         border-radius: 100px;
-        transition: transform 0.3s ease;
+        transition: transform 0.3s var(--ease-out-expo),
+                    background-color 0.3s ease, color 0.3s ease;
     }
 
     .cta-button:hover {
-        transform: translateY(-5px);
+        transform: translateY(-3px);
+        background: var(--color-accent);
+        color: #0c1a30;
     }
 
     @media (max-width: 768px) {
         .service-item {
             grid-template-columns: 1fr;
             gap: var(--space-lg);
+            padding: var(--space-2xl) 0;
+        }
+
+        .service-features {
+            grid-template-columns: 1fr;
         }
     }
 </style>
