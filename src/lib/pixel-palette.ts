@@ -61,6 +61,16 @@ export function tintFor(p: PixelPalette, i: number): RGB {
   return p.violet;
 }
 
+export type InkName = keyof PixelPalette;
+
+/**
+ * A deterministic tint drawn from a chosen subset of inks, for surfaces that
+ * want a narrower front (the terminal flashes gold and ink, not the full set).
+ */
+export function tintFromInks(p: PixelPalette, inks: readonly InkName[], i: number): RGB {
+  return p[inks[((i * 10) % 11) % inks.length]];
+}
+
 /** A random tint with the same weighting, for motes that are spawned once. */
 export function randomTint(p: PixelPalette): RGB {
   const r = Math.random();

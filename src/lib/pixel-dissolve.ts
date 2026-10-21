@@ -7,7 +7,7 @@
 // state, so the edge of every reveal sparkles in the brand colours rather
 // than stepping from flat block to flat block.
 
-import { readPixelPalette, rgba, tintFor, type PixelPalette } from "./pixel-palette";
+import { readPixelPalette, rgba, tintFor, tintFromInks, type InkName, type PixelPalette } from "./pixel-palette";
 
 const BAYER = [
   [0, 8, 2, 10],
@@ -135,10 +135,11 @@ function animateCells(
 }
 
 /** Strike a cell: clear it, then lay a translucent ink over whatever shows. */
-function makeTint(palette: PixelPalette, size: number) {
+function makeTint(palette: PixelPalette, size: number, inks?: readonly InkName[]) {
+  const pick = inks ? (i: number) => tintFromInks(palette, inks, i) : (i: number) => tintFor(palette, i);
   return (ctx: CanvasRenderingContext2D, x: number, y: number, idx: number) => {
     ctx.clearRect(x, y, size + 0.5, size + 0.5);
-    ctx.fillStyle = rgba(tintFor(palette, idx), TINT_ALPHA);
+    ctx.fillStyle = rgba(pick(idx), TINT_ALPHA);
     ctx.fillRect(x, y, size + 0.5, size + 0.5);
   };
 }
@@ -214,11 +215,16 @@ export function coverElement(el: HTMLElement): HTMLCanvasElement | null {
   return canvas;
 }
 
-/** Dissolve a cover created by coverElement(), removing it when done. */
+/**
+ * Dissolve a cover created by coverElement(), removing it when done.
+ * `inks` narrows the front to a subset of the palette; by default it uses
+ * the full weighted mix.
+ */
 export function dissolveCover(
   canvas: HTMLCanvasElement,
   duration = 600,
   cell = 18,
+  inks?: readonly InkName[],
 ): Promise<void> {
   const rect = canvas.getBoundingClientRect();
   const grid = prepareGridFor(canvas, rect.width, rect.height, cell);
@@ -232,7 +238,7 @@ export function dissolveCover(
   grid.ctx.fillRect(0, 0, rect.width, rect.height);
   canvas.style.background = "none";
 
-  let tint = makeTint(readPixelPalette(), cell);
+  let tint = makeTint(readPixelPalette(), cell, inks);
   return animateCells(
     grid,
     duration,
@@ -242,7 +248,7 @@ export function dissolveCover(
     (ctx, x, y, idx) => tint(ctx, x, y, idx),
     (repaint) =>
       onThemeChange(() => {
-        tint = makeTint(readPixelPalette(), cell);
+        tint = makeTint(readPixelPalette(), cell, inks);
         repaint(getBgColor());
       }),
   ).then(() => {

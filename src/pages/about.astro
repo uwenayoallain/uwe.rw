@@ -518,11 +518,13 @@ const termProjects = projects.map((p, i) => ({
 
     // Every line materialises block-by-block — the same ordered-dither reveal
     // the preloader, page transitions and image unveils use, at a finer
-    // pitch to suit a line of text.
+    // pitch to suit a line of text. The front is held to gold and ink: the
+    // shell is a two-colour surface and a full-palette burst over text
+    // reads as static.
     const revealLine = (line: HTMLElement) => {
       if (prefersReducedMotion()) return;
       const cover = coverElement(line);
-      if (cover) dissolveCover(cover, 320, 10);
+      if (cover) dissolveCover(cover, 320, 10, ["gold", "ink", "gold", "ink", "navy"]);
     };
 
     const printOutput = (html: string) => {
