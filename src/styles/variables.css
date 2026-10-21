@@ -19,6 +19,8 @@
     --pixel-navy: #4C82C0;
     --pixel-blush: #EACAAF;
     --pixel-violet: #A78BFA;
+    /* Gold at three quarters over the dark ground, for the rule's tick */
+    --pixel-rule-tick: #B7A113;
 
     --nav-bg: rgba(10, 10, 14, 0.82);
     --nav-border: rgba(255, 255, 255, 0.12);
@@ -62,7 +64,6 @@
 
     /* Pixel rule — hairline dividers as rows of square dots (dither language),
        with a gold tick every eighth dot so the rule reads as a ruler */
-    --pixel-rule-tick: color-mix(in srgb, var(--pixel-gold) 75%, transparent);
     --pixel-rule: repeating-linear-gradient(
         90deg,
         var(--pixel-rule-tick) 0 3px, transparent 3px 6px,
@@ -109,6 +110,7 @@
         --pixel-navy: #1B487B;
         --pixel-blush: #D49A6A;
         --pixel-violet: #6D28D9;
+        --pixel-rule-tick: #D6BE49;
 
         --nav-bg: rgba(255, 255, 255, 0.88);
         --nav-border: rgba(0, 0, 0, 0.08);
@@ -144,6 +146,7 @@
     --pixel-navy: #1B487B;
     --pixel-blush: #D49A6A;
     --pixel-violet: #6D28D9;
+    --pixel-rule-tick: #D6BE49;
 
     --nav-bg: rgba(255, 255, 255, 0.88);
     --nav-border: rgba(0, 0, 0, 0.08);

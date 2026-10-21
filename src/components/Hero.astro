@@ -115,6 +115,7 @@ import profileLight from "../assets/uwe-light.png";
   import gsap from "gsap";
   import { ScrollTrigger } from "gsap/ScrollTrigger";
   import SplitType from "split-type";
+  import { readPixelPalette } from "../lib/pixel-palette";
 
   gsap.registerPlugin(ScrollTrigger);
 
@@ -166,23 +167,22 @@ import profileLight from "../assets/uwe-light.png";
       this.resize();
     }
 
+    // Cell inks come from the shared pixel palette, so the automaton follows
+    // the theme like every other pixel element. Re-run on a theme change.
     initColorCaches() {
       this.colorCache = [];
       this.glowCache = [];
+      const palette = readPixelPalette();
       // Navy carries the field, gold is the accent, blush the rare warm cell
-      const colors = [
-        { r: 27, g: 72, b: 123 },   // Navy
-        { r: 244, g: 214, b: 25 },  // Gold
-        { r: 234, g: 202, b: 175 }, // Blush
-      ];
-      for (let type = 0; type < colors.length; type++) {
-        const c = colors[type];
+      const colors = [palette.navy, palette.gold, palette.blush];
+      for (let type = 0; type < TONE_COUNT; type++) {
+        const [r, g, b] = colors[type];
         const typeColors = [];
         const typeGlows = [];
         for (let opacityPercent = 0; opacityPercent <= 100; opacityPercent++) {
           const opacity = opacityPercent / 100;
-          typeColors.push(`rgba(${c.r}, ${c.g}, ${c.b}, ${opacity})`);
-          typeGlows.push(`rgba(${c.r}, ${c.g}, ${c.b}, ${opacity * 0.2})`);
+          typeColors.push(`rgba(${r}, ${g}, ${b}, ${opacity})`);
+          typeGlows.push(`rgba(${r}, ${g}, ${b}, ${opacity * 0.2})`);
         }
         this.colorCache.push(typeColors);
         this.glowCache.push(typeGlows);
@@ -323,7 +323,10 @@ import profileLight from "../assets/uwe-light.png";
 
     draw() {
       this.ctx.clearRect(0, 0, this.canvas.clientWidth, this.canvas.clientHeight);
-      const isLightMode = document.documentElement.classList.contains("light");
+      const root = document.documentElement;
+      const isLightMode =
+        root.classList.contains("light") ||
+        (!root.classList.contains("dark") && window.matchMedia("(prefers-color-scheme: light)").matches);
       const baseOpacity = isLightMode ? 0.65 : 0.85;
 
       for (let i = 0; i < BUCKET_COUNT; i++) {
@@ -605,6 +608,7 @@ import profileLight from "../assets/uwe-light.png";
       motionQuery.addEventListener("change", handleMotionChange);
 
       const themeObserver = new MutationObserver(() => {
+        game.initColorCaches();
         game.draw();
       });
       themeObserver.observe(document.documentElement, {
@@ -614,6 +618,7 @@ import profileLight from "../assets/uwe-light.png";
 
       const systemThemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
       const handleSystemTheme = () => {
+        game.initColorCaches();
         game.draw();
       };
       systemThemeQuery.addEventListener("change", handleSystemTheme);
