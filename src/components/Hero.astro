@@ -39,9 +39,12 @@ import profileLight from "../assets/uwe-light.png";
       </div>
     </div>
 
+    <!-- Our own pixel handwriting, rasterised at runtime (see the script):
+         letters sit a little off, and on hover the grid resolves into the
+         clean hand from the pointer outward -->
     <h1 class='name text-giant'>
-      UWENAYO<br />
-      <span class='indent'>ALAIN PACIFIQUE</span>
+      Uwenayo<br />
+      <span class='indent'>Alain Pacifique</span>
     </h1>
 
     <div class='hero-footer'>
@@ -115,13 +118,277 @@ import profileLight from "../assets/uwe-light.png";
   import gsap from "gsap";
   import { ScrollTrigger } from "gsap/ScrollTrigger";
   import SplitType from "split-type";
-  import { readPixelPalette } from "../lib/pixel-palette";
+  import { hexToRgb, readPixelPalette } from "../lib/pixel-palette";
 
   gsap.registerPlugin(ScrollTrigger);
 
   let splitInstances: SplitType[] = [];
   let cleanupFns: (() => void)[] = [];
   let entranceTimeline: gsap.core.Timeline | null = null;
+
+  // --- The hand through the machine ------------------------------------
+  // The name is our own pixel handwriting, made at runtime: each letter is
+  // drawn in the hand face into a tiny buffer at a coarse grid, its edge
+  // alpha is put through the same Bayer dither the dissolves use, and the
+  // tile is blown back up with smoothing off. Every letter keeps its own
+  // tilt and baseline, so the row is never uniform. On hover the grid
+  // resolves, letter by letter from the pointer outward, into the clean
+  // hand, and coarsens again when the pointer leaves; on touch, a tap does
+  // the same. The real text stays in the DOM, transparent, for selection,
+  // search and assistive tech.
+  const HAND_FONT = "'Caveat Variable', 'Segoe Script', cursive";
+  const HAND_WEIGHT = 700;
+  const CELLS_PER_EM = 15; // coarse grid: a letter is about this many cells tall
+  const RESOLVE_MS = 280;
+  const RESOLVE_SPREAD_MS = 24;
+  const BAYER4 = [
+    [0, 8, 2, 10],
+    [12, 4, 14, 6],
+    [3, 11, 1, 9],
+    [15, 7, 13, 5],
+  ];
+
+  interface HandChar {
+    el: HTMLElement;
+    glyph: string;
+    tilt: number; // degrees
+    lift: number; // em
+    res: number; // 0 coarse grid … 1 clean hand
+    from: number;
+    target: number;
+    start: number;
+  }
+
+  interface HandLine {
+    el: HTMLElement;
+    canvas: HTMLCanvasElement;
+    ctx: CanvasRenderingContext2D;
+    chars: HandChar[];
+  }
+
+  // Stable per-letter noise, so the tilt does not change between renders
+  function letterNoise(n: number) {
+    const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  function initNameHand(nameEl: HTMLElement, lineEls: HTMLElement[]) {
+    const buffer = document.createElement("canvas");
+    const maybeTileCtx = buffer.getContext("2d", { willReadFrequently: true });
+    if (!maybeTileCtx) return;
+    const bctx: CanvasRenderingContext2D = maybeTileCtx;
+
+    const lines: HandLine[] = [];
+    let index = 0;
+    for (const el of lineEls) {
+      const charEls = Array.from(el.querySelectorAll<HTMLElement>(".char"));
+      if (charEls.length === 0) continue;
+      const canvas = document.createElement("canvas");
+      canvas.className = "name-raster";
+      canvas.setAttribute("aria-hidden", "true");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) continue;
+      el.appendChild(canvas);
+      lines.push({
+        el,
+        canvas,
+        ctx,
+        chars: charEls.map((charEl) => {
+          const i = index++;
+          return {
+            el: charEl,
+            glyph: charEl.textContent ?? "",
+            tilt: (letterNoise(i) * 2 - 1) * 4,
+            lift: (letterNoise(i + 97) * 2 - 1) * 0.05,
+            res: 0,
+            from: 0,
+            target: 0,
+            start: 0,
+          };
+        }),
+      });
+    }
+    if (lines.length === 0) return;
+    const allChars = lines.flatMap((l) => l.chars);
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function drawChar(line: HandLine, ch: HandChar, lineRect: DOMRect, fontSize: number, cellMax: number, dpr: number) {
+      const r = ch.el.getBoundingClientRect();
+      const ink = hexToRgb(getComputedStyle(ch.el).getPropertyValue("--name-ink").trim()) ?? [243, 243, 243];
+      const x = r.left - lineRect.left;
+      const y = r.top - lineRect.top;
+      // The em box sits centred in the inline-block char; half-leading above
+      const emTop = y + (r.height - fontSize) / 2;
+      const cx = x + r.width / 2;
+      const cy = emTop + fontSize * 0.5;
+      const baseline = emTop + ch.lift * fontSize;
+      const cell = Math.max(1, Math.round(cellMax + (1 - cellMax) * ch.res));
+      const font = `${HAND_WEIGHT} ${fontSize}px ${HAND_FONT}`;
+
+      if (cell === 1) {
+        // Fully resolved: the clean hand, straight onto the line canvas
+        const ctx = line.ctx;
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.translate(cx, cy);
+        ctx.rotate((ch.tilt * Math.PI) / 180);
+        ctx.translate(-cx, -cy);
+        ctx.font = font;
+        ctx.textBaseline = "top";
+        ctx.fillStyle = `rgb(${ink[0]},${ink[1]},${ink[2]})`;
+        ctx.fillText(ch.glyph, x, baseline);
+        ctx.restore();
+        return;
+      }
+
+      // A tile on the shared grid (multiples of the cell from the line's
+      // left edge), padded so the tilt cannot clip
+      const pad = cell * 2;
+      const tx = Math.floor((x - pad) / cell) * cell;
+      const ty = Math.floor((y - pad) / cell) * cell;
+      const tw = Math.ceil((r.width + pad * 2) / cell) + 1;
+      const th = Math.ceil((r.height + pad * 2) / cell) + 1;
+      buffer.width = tw;
+      buffer.height = th;
+      bctx.setTransform(1, 0, 0, 1, 0, 0);
+      bctx.clearRect(0, 0, tw, th);
+      // One buffer pixel per cell: draw in CSS px, scaled down by the cell
+      bctx.scale(1 / cell, 1 / cell);
+      bctx.translate(-tx, -ty);
+      bctx.translate(cx, cy);
+      bctx.rotate((ch.tilt * Math.PI) / 180);
+      bctx.translate(-cx, -cy);
+      bctx.font = font;
+      bctx.textBaseline = "top";
+      bctx.fillStyle = "#000";
+      bctx.fillText(ch.glyph, x, baseline);
+
+      // Edge alpha through a light ordered dither: solid stays solid, the
+      // anti-aliased rim breaks into the Bayer pattern
+      const img = bctx.getImageData(0, 0, tw, th);
+      const d = img.data;
+      for (let py = 0; py < th; py++) {
+        for (let px = 0; px < tw; px++) {
+          const i = (py * tw + px) * 4;
+          const threshold = 88 + (BAYER4[py & 3][px & 3] / 16) * 96;
+          const on = d[i + 3] > threshold;
+          d[i] = ink[0];
+          d[i + 1] = ink[1];
+          d[i + 2] = ink[2];
+          d[i + 3] = on ? 255 : 0;
+        }
+      }
+      bctx.setTransform(1, 0, 0, 1, 0, 0);
+      bctx.putImageData(img, 0, 0);
+
+      const ctx = line.ctx;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(buffer, 0, 0, tw, th, tx * dpr, ty * dpr, tw * cell * dpr, th * cell * dpr);
+    }
+
+    function drawLine(line: HandLine) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const lineRect = line.el.getBoundingClientRect();
+      const w = Math.ceil(lineRect.width);
+      const h = Math.ceil(lineRect.height);
+      if (w === 0 || h === 0) return;
+      if (line.canvas.width !== Math.floor(w * dpr) || line.canvas.height !== Math.floor(h * dpr)) {
+        line.canvas.width = Math.floor(w * dpr);
+        line.canvas.height = Math.floor(h * dpr);
+      }
+      const ctx = line.ctx;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, line.canvas.width, line.canvas.height);
+      const fontSize = parseFloat(getComputedStyle(line.el).fontSize);
+      const cellMax = Math.max(2, Math.round(fontSize / CELLS_PER_EM));
+      for (const ch of line.chars) drawChar(line, ch, lineRect, fontSize, cellMax, dpr);
+    }
+
+    const drawAll = () => lines.forEach(drawLine);
+
+    // Resolve wave: the letter under the pointer goes first, the rest follow
+    // in order of distance
+    let raf = 0;
+    const tick = (now: number) => {
+      let busy = false;
+      for (const ch of allChars) {
+        if (ch.res === ch.target && ch.start <= now) continue;
+        const t = (now - ch.start) / RESOLVE_MS;
+        if (t < 0) {
+          busy = true;
+          continue;
+        }
+        const e = Math.min(1, t);
+        const k = 1 - Math.pow(1 - e, 3);
+        ch.res = e >= 1 ? ch.target : ch.from + (ch.target - ch.from) * k;
+        if (e < 1) busy = true;
+      }
+      drawAll();
+      raf = busy ? requestAnimationFrame(tick) : 0;
+    };
+
+    let resolved = false;
+    const resolve = (target: 0 | 1, pointerX: number) => {
+      resolved = target === 1;
+      if (reduced) {
+        allChars.forEach((ch) => {
+          ch.res = ch.target = target;
+        });
+        drawAll();
+        return;
+      }
+      let origin = 0;
+      let best = Infinity;
+      allChars.forEach((ch, i) => {
+        const r = ch.el.getBoundingClientRect();
+        const d = Math.abs(r.left + r.width / 2 - pointerX);
+        if (d < best) {
+          best = d;
+          origin = i;
+        }
+      });
+      const now = performance.now();
+      allChars.forEach((ch, i) => {
+        ch.from = ch.res;
+        ch.target = target;
+        ch.start = now + Math.abs(i - origin) * RESOLVE_SPREAD_MS;
+      });
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+
+    if (window.matchMedia("(pointer: fine)").matches) {
+      const onEnter = (e: MouseEvent) => resolve(1, e.clientX);
+      const onLeave = (e: MouseEvent) => resolve(0, e.clientX);
+      nameEl.addEventListener("mouseenter", onEnter);
+      nameEl.addEventListener("mouseleave", onLeave);
+      cleanupFns.push(() => {
+        nameEl.removeEventListener("mouseenter", onEnter);
+        nameEl.removeEventListener("mouseleave", onLeave);
+      });
+    } else {
+      const onTap = (e: MouseEvent) => resolve(resolved ? 0 : 1, e.clientX);
+      nameEl.addEventListener("click", onTap);
+      cleanupFns.push(() => nameEl.removeEventListener("click", onTap));
+    }
+
+    // First paint once the hand face is in; redraw on resize and theme
+    drawAll();
+    document.fonts?.load(`${HAND_WEIGHT} 32px ${HAND_FONT}`).then(drawAll, drawAll);
+    const resizeObserver = new ResizeObserver(drawAll);
+    resizeObserver.observe(nameEl);
+    const themeObserver = new MutationObserver(drawAll);
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    scheme.addEventListener("change", drawAll);
+    cleanupFns.push(() => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      resizeObserver.disconnect();
+      themeObserver.disconnect();
+      scheme.removeEventListener("change", drawAll);
+    });
+  }
 
   // 0 navy, 1 gold, 2 blush — indexes into GameOfLife.initColorCaches()
   function pickCellTone(): 0 | 1 | 2 {
@@ -643,9 +910,10 @@ import profileLight from "../assets/uwe-light.png";
 
     if (!nameEl || !roleEl || !introEl) return;
 
-    const title = new SplitType(nameEl, { types: "lines,words" });
+    const title = new SplitType(nameEl, { types: "lines,words,chars" });
     const introHeadline = new SplitType(introEl, { types: "lines,words" });
     splitInstances.push(title, introHeadline);
+    initNameHand(nameEl, (title.lines ?? []) as HTMLElement[]);
 
     const runEntrance = () => {
       entranceTimeline = gsap.timeline({ defaults: { ease: "power4.out" } });
@@ -916,16 +1184,45 @@ import profileLight from "../assets/uwe-light.png";
   }
 
   .name {
+    --name-ink: var(--color-text);
+    font-family: var(--font-hand);
     font-size: var(--text-giant);
-    font-weight: 800;
-    line-height: 0.85;
-    letter-spacing: -0.04em;
+    font-weight: 700;
+    line-height: 0.95;
+    letter-spacing: 0.01em;
     margin: 0;
-    text-transform: uppercase;
-    color: var(--color-text);
-    margin-left: -0.05em;
+    text-transform: none;
+    /* The text is painted by the raster canvases; it stays in the DOM,
+       transparent, for selection, search and assistive tech */
+    color: transparent;
+    margin-left: -0.02em;
     text-align: left;
     filter: drop-shadow(0 0 15px rgba(0,0,0,0.3));
+  }
+
+  /* Without JS there is no raster, so show the hand face itself */
+  :global(html:not(.js)) .name,
+  :global(html:not(.js)) .name .indent {
+    color: var(--name-ink);
+  }
+
+  .name :global(.line) {
+    position: relative;
+  }
+
+  .name :global(.name-raster) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    image-rendering: pixelated;
+  }
+
+  .name ::selection,
+  .name :global(.char)::selection {
+    color: var(--color-bg);
+    background: var(--color-accent);
   }
 
   /* Dark shadow reads as mud on a light background — use a faint navy wash */
@@ -934,8 +1231,9 @@ import profileLight from "../assets/uwe-light.png";
   }
 
   .indent {
+    --name-ink: var(--color-accent);
     display: inline-block;
-    color: var(--color-accent);
+    color: transparent;
     margin-left: 10vw;
   }
 
@@ -1098,10 +1396,10 @@ import profileLight from "../assets/uwe-light.png";
     .name {
       animation: slide-up 1.2s var(--ease-out-expo) forwards;
       animation-delay: 0.4s;
-      /* Cap below the desktop --text-giant floor (6rem) so the longest word
-         ("PACIFIQUE"), offset by .indent, clears the right edge inside .hero's
-         overflow:hidden with breathing room down to ~360px viewports. */
-      font-size: clamp(2.25rem, 11.5vw, 5rem);
+      /* The hand face is far narrower than the old caps, so the phone size
+         can sit higher: "Alain Pacifique" on one line still clears the right
+         edge inside .hero's overflow:hidden down to ~360px viewports. */
+      font-size: clamp(3rem, 15vw, 6rem);
     }
 
     .indent {
@@ -1109,7 +1407,8 @@ import profileLight from "../assets/uwe-light.png";
          off the right edge on phones. Drop the indent so the name reads as a
          clean left-aligned stack that can't clip at any phone width. */
       margin-left: 0;
-      color: var(--color-brand-gold);
+      --name-ink: var(--color-brand-gold);
+      color: transparent;
       display: block;
     }
 
