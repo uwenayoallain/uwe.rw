@@ -32,6 +32,11 @@ const termProjects = projects.map((p, i) => ({
         />
 
         <section class="bio-section section">
+            <!-- Conway's Game of Life, seeded by the cursor: the automaton
+                 that used to run behind the hero (src/lib/game-of-life.ts) -->
+            <div class="about-field" aria-hidden="true">
+                <canvas id="about-game-of-life" class="about-canvas"></canvas>
+            </div>
             <div class="container">
                 <div class="bio-grid">
                     <div class="bio-content fade-up">
@@ -1124,6 +1129,27 @@ const termProjects = projects.map((p, i) => ({
   }
 </script>
 
+<script>
+  import { mountGameOfLife } from "../lib/game-of-life";
+
+  let disposeField: (() => void) | null = null;
+
+  function initAboutField() {
+    disposeField?.();
+    disposeField = null;
+    const canvas = document.getElementById("about-game-of-life") as HTMLCanvasElement | null;
+    const host = canvas?.closest(".bio-section") as HTMLElement | null;
+    if (canvas && host) disposeField = mountGameOfLife(canvas, host);
+  }
+
+  document.addEventListener("astro:page-load", initAboutField);
+  document.addEventListener("astro:before-swap", () => {
+    disposeField?.();
+    disposeField = null;
+  });
+  if (document.readyState !== "loading") initAboutField();
+</script>
+
 <style>
     .about-page {
         padding-top: var(--space-3xl);
@@ -1917,5 +1943,27 @@ const termProjects = projects.map((p, i) => ({
         .terminal-console {
             height: 380px;
         }
+    }
+
+    /* The automaton behind the bio */
+    .bio-section {
+        position: relative;
+    }
+
+    .about-field {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        overflow: hidden;
+        pointer-events: none;
+    }
+
+    .about-canvas {
+        position: absolute;
+        top: -20px;
+        left: -20px;
+        width: calc(100% + 40px);
+        height: calc(100% + 40px);
+        opacity: 0.35;
     }
 </style>

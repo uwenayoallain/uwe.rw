@@ -1,12 +1,13 @@
 ---
-import { Image } from "astro:assets";
-import profileDark from "../assets/uwe.png";
-import profileLight from "../assets/uwe-light.png";
+// The hero: the name in the site's pixel handwriting over the figure, a
+// portrait reduced to a cell grid that lights up under the pointer
+// (src/lib/portrait-field.ts). The Game of Life that used to run here now
+// lives behind the about page.
 ---
 
 <section class='hero section'>
   <div class='hero-background'>
-    <canvas id='hero-game-of-life' class='hero-canvas'></canvas>
+    <canvas id='hero-portrait' class='hero-portrait' role='img' aria-label='UWENAYO Alain Pacifique, drawn as a grid of cells'></canvas>
     <div class='gradient-orb blue'></div>
   </div>
 
@@ -60,56 +61,6 @@ import profileLight from "../assets/uwe-light.png";
         </div>
       </div>
 
-      <div class='hero-image-container'>
-        <div class='hero-image-wrapper glass magnetic-item'>
-          <div class='rgb-shift-container'>
-            <Image
-              src={profileDark}
-              alt='UWENAYO Alain Pacifique'
-              class='profile-image rgb-layer layer-r dark-mode-image'
-              width={300}
-              loading="eager"
-            />
-            <Image
-              src={profileDark}
-              alt='UWENAYO Alain Pacifique'
-              class='profile-image rgb-layer layer-g dark-mode-image'
-              width={300}
-              loading="eager"
-            />
-            <Image
-              src={profileDark}
-              alt='UWENAYO Alain Pacifique'
-              class='profile-image rgb-layer layer-b dark-mode-image'
-              width={300}
-              loading="eager"
-            />
-
-            <!-- Light Mode Images -->
-            <Image
-              src={profileLight}
-              alt='UWENAYO Alain Pacifique'
-              class='profile-image rgb-layer layer-r light-mode-image'
-              width={300}
-              loading="eager"
-            />
-            <Image
-              src={profileLight}
-              alt='UWENAYO Alain Pacifique'
-              class='profile-image rgb-layer layer-g light-mode-image'
-              width={300}
-              loading="eager"
-            />
-            <Image
-              src={profileLight}
-              alt='UWENAYO Alain Pacifique'
-              class='profile-image rgb-layer layer-b light-mode-image'
-              width={300}
-              loading="eager"
-            />
-          </div>
-        </div>
-      </div>
     </div>
   </div>
 </section>
@@ -118,376 +69,14 @@ import profileLight from "../assets/uwe-light.png";
   import gsap from "gsap";
   import { ScrollTrigger } from "gsap/ScrollTrigger";
   import SplitType from "split-type";
-  import { readPixelPalette } from "../lib/pixel-palette";
   import { createPixelHand } from "../lib/pixel-hand";
+  import { mountPortraitField } from "../lib/portrait-field";
 
   gsap.registerPlugin(ScrollTrigger);
 
   let splitInstances: SplitType[] = [];
   let cleanupFns: (() => void)[] = [];
   let entranceTimeline: gsap.core.Timeline | null = null;
-
-  // 0 navy, 1 gold, 2 blush — indexes into GameOfLife.initColorCaches()
-  function pickCellTone(): 0 | 1 | 2 {
-    const r = Math.random();
-    return r < 0.46 ? 0 : r < 0.86 ? 1 : 2;
-  }
-
-  const TONE_COUNT = 3;
-  const BUCKET_COUNT = TONE_COUNT * 101;
-
-  class GameOfLife {
-    canvas: HTMLCanvasElement;
-    ctx: CanvasRenderingContext2D;
-    cellSize = 16;
-    cols = 0;
-    rows = 0;
-    grid!: Uint8Array;
-    nextGrid!: Uint8Array;
-    colorGrid!: Uint8Array;
-    nextColorGrid!: Uint8Array;
-    ageGrid!: Uint16Array;
-    trailGrid!: Float32Array;
-    tickRate = 120;
-    lastTick = 0;
-    rafId = 0;
-    isLooping = false;
-    lastMouseCell = { x: -1, y: -1 };
-    decayRate = 0.04;
-    buckets!: number[][];
-    colorCache!: string[][];
-    glowCache!: string[][];
-    lastFrameTime = 0;
-
-    constructor(canvas: HTMLCanvasElement) {
-      this.canvas = canvas;
-      const ctxOptions = { alpha: true };
-      this.ctx = canvas.getContext("2d", ctxOptions) as CanvasRenderingContext2D;
-      this.buckets = [];
-      for (let i = 0; i < BUCKET_COUNT; i++) {
-        this.buckets.push([]);
-      }
-      this.initColorCaches();
-      this.resize();
-    }
-
-    // Cell inks come from the shared pixel palette, so the automaton follows
-    // the theme like every other pixel element. Re-run on a theme change.
-    initColorCaches() {
-      this.colorCache = [];
-      this.glowCache = [];
-      const palette = readPixelPalette();
-      // Navy carries the field, gold is the accent, blush the rare warm cell
-      const colors = [palette.navy, palette.gold, palette.blush];
-      for (let type = 0; type < TONE_COUNT; type++) {
-        const [r, g, b] = colors[type];
-        const typeColors = [];
-        const typeGlows = [];
-        for (let opacityPercent = 0; opacityPercent <= 100; opacityPercent++) {
-          const opacity = opacityPercent / 100;
-          typeColors.push(`rgba(${r}, ${g}, ${b}, ${opacity})`);
-          typeGlows.push(`rgba(${r}, ${g}, ${b}, ${opacity * 0.2})`);
-        }
-        this.colorCache.push(typeColors);
-        this.glowCache.push(typeGlows);
-      } // end type loop
-    }
-
-    resize(force = false) {
-      const dpr = window.devicePixelRatio || 1;
-      const width = this.canvas.clientWidth;
-      const height = this.canvas.clientHeight;
-      
-      if (force || !this.grid || this.canvas.width !== Math.floor(width * dpr) || this.canvas.height !== Math.floor(height * dpr)) {
-        this.canvas.width = Math.floor(width * dpr);
-        this.canvas.height = Math.floor(height * dpr);
-        
-        this.ctx.restore();
-        this.ctx.save();
-        this.ctx.scale(dpr, dpr);
-        
-        this.cols = Math.ceil(width / this.cellSize);
-        this.rows = Math.ceil(height / this.cellSize);
-        
-        this.grid = new Uint8Array(this.cols * this.rows);
-        this.nextGrid = new Uint8Array(this.cols * this.rows);
-        this.colorGrid = new Uint8Array(this.cols * this.rows);
-        this.nextColorGrid = new Uint8Array(this.cols * this.rows);
-        this.ageGrid = new Uint16Array(this.cols * this.rows);
-        this.trailGrid = new Float32Array(this.cols * this.rows);
-        
-        this.reseed();
-      }
-    }
-
-    reseed() {
-      this.seedUWE();
-    }
-
-    clearGrid() {
-      if (this.grid) this.grid.fill(0);
-      if (this.colorGrid) this.colorGrid.fill(0);
-      if (this.ageGrid) this.ageGrid.fill(0);
-      if (this.trailGrid) this.trailGrid.fill(0);
-    }
-
-    seedUWE() {
-      this.clearGrid();
-      const midX = Math.floor(this.cols / 2);
-      const midY = Math.floor(this.rows / 2);
-      
-      const uCoords = [
-        [-5,-2], [-5,-1], [-5,0], [-5,1], [-5,2],
-        [-4,2], [-3,2],
-        [-2,2], [-2,1], [-2,0], [-2,-1], [-2,-2]
-      ];
-      
-      const wCoords = [
-        [0,-2], [0,-1], [0,0], [0,1],
-        [1,2],
-        [2,0], [2,1],
-        [3,2],
-        [4,-2], [4,-1], [4,0], [4,1]
-      ];
-      
-      const eCoords = [
-        [6,-2], [6,-1], [6,0], [6,1], [6,2],
-        [7,-2], [8,-2], [9,-2],
-        [7,0], [8,0],
-        [7,2], [8,2], [9,2]
-      ];
-
-      const writeCoords = (coords: number[][]) => {
-        coords.forEach(([dx, dy]) => {
-          const x = midX + dx;
-          const y = midY + dy;
-          if (x >= 0 && x < this.cols && y >= 0 && y < this.rows) {
-            const idx = y * this.cols + x;
-            this.grid[idx] = 1;
-            this.colorGrid[idx] = pickCellTone();
-            this.ageGrid[idx] = 1;
-            this.trailGrid[idx] = 1.0;
-          }
-        });
-      };
-
-      writeCoords(uCoords);
-      writeCoords(wCoords);
-      writeCoords(eCoords);
-    }
-
-    countNeighbors(x: number, y: number) {
-      let count = 0;
-      for (let i = -1; i <= 1; i++) {
-        for (let j = -1; j <= 1; j++) {
-          if (i === 0 && j === 0) continue;
-          const nx = (x + j + this.cols) % this.cols;
-          const ny = (y + i + this.rows) % this.rows;
-          count += this.grid[ny * this.cols + nx];
-        }
-      }
-      return count;
-    }
-
-    step() {
-      for (let y = 0; y < this.rows; y++) {
-        for (let x = 0; x < this.cols; x++) {
-          const idx = y * this.cols + x;
-          const neighbors = this.countNeighbors(x, y);
-          const isAlive = this.grid[idx] === 1;
-
-          if (isAlive) {
-            if (neighbors === 2 || neighbors === 3) {
-              this.nextGrid[idx] = 1;
-              this.nextColorGrid[idx] = this.colorGrid[idx];
-              this.ageGrid[idx] = Math.min(100, this.ageGrid[idx] + 1);
-            } else {
-              this.nextGrid[idx] = 0;
-            }
-          } else {
-            if (neighbors === 3) {
-              this.nextGrid[idx] = 1;
-              this.nextColorGrid[idx] = Math.random() < 0.5 ? 0 : 1;
-              this.ageGrid[idx] = 1;
-            } else {
-              this.nextGrid[idx] = 0;
-            }
-          }
-        }
-      }
-      
-      const temp = this.grid;
-      this.grid = this.nextGrid;
-      this.nextGrid = temp;
-
-      const tempColor = this.colorGrid;
-      this.colorGrid = this.nextColorGrid;
-      this.nextColorGrid = tempColor;
-    }
-
-    draw() {
-      this.ctx.clearRect(0, 0, this.canvas.clientWidth, this.canvas.clientHeight);
-      const root = document.documentElement;
-      const isLightMode =
-        root.classList.contains("light") ||
-        (!root.classList.contains("dark") && window.matchMedia("(prefers-color-scheme: light)").matches);
-      // Kept low: the automaton is ground under the name, not a layer on it
-      const baseOpacity = isLightMode ? 0.45 : 0.6;
-
-      for (let i = 0; i < BUCKET_COUNT; i++) {
-        this.buckets[i].length = 0;
-      }
-
-      for (let y = 0; y < this.rows; y++) {
-        for (let x = 0; x < this.cols; x++) {
-          const idx = y * this.cols + x;
-          const trail = this.trailGrid[idx];
-          
-          if (trail > 0) {
-            const colorType = this.colorGrid[idx] || 0;
-            const opacity = trail * baseOpacity;
-            const opacityIndex = Math.min(100, Math.max(0, Math.round(opacity * 100)));
-            
-            if (opacityIndex > 0) {
-              const key = colorType * 101 + opacityIndex;
-              this.buckets[key].push(x, y);
-            }
-          }
-        }
-      }
-
-      for (let key = 0; key < BUCKET_COUNT; key++) {
-        const coords = this.buckets[key];
-        if (coords.length === 0) continue;
-
-        const colorType = Math.floor(key / 101);
-        const opacityIndex = key % 101;
-        const cellColor = this.colorCache[colorType][opacityIndex];
-        const glowColor = this.glowCache[colorType][opacityIndex];
-
-        const rGlow = this.cellSize * 0.25;
-        this.ctx.fillStyle = glowColor;
-        this.ctx.beginPath();
-        for (let i = 0; i < coords.length; i += 2) {
-          const x = coords[i];
-          const y = coords[i + 1];
-          const cx = x * this.cellSize;
-          const cy = y * this.cellSize;
-          if (typeof this.ctx.roundRect === "function") {
-            this.ctx.roundRect(cx, cy, this.cellSize, this.cellSize, rGlow);
-          } else {
-            this.ctx.rect(cx, cy, this.cellSize, this.cellSize);
-          }
-        }
-        this.ctx.fill();
-
-        // Single fill at 1.5px inset covers what the old separate fill (2px
-        // inset) + 0.5px same-color border stroke produced, in one pass.
-        const rCell = (this.cellSize - 3) * 0.25;
-        this.ctx.fillStyle = cellColor;
-        this.ctx.beginPath();
-        for (let i = 0; i < coords.length; i += 2) {
-          const x = coords[i];
-          const y = coords[i + 1];
-          const cx = x * this.cellSize + 1.5;
-          const cy = y * this.cellSize + 1.5;
-          const sz = this.cellSize - 3;
-          if (typeof this.ctx.roundRect === "function") {
-            this.ctx.roundRect(cx, cy, sz, sz, rCell);
-          } else {
-            this.ctx.rect(cx, cy, sz, sz);
-          }
-        }
-        this.ctx.fill();
-      }
-    }
-
-    updateTrails(deltaTime: number = 16.67) {
-      const scaledDecay = this.decayRate * (deltaTime / 16.67);
-      for (let i = 0; i < this.grid.length; i++) {
-        if (this.grid[i] === 1) {
-          this.trailGrid[i] = Math.min(1.0, this.trailGrid[i] + 0.15);
-        } else {
-          this.trailGrid[i] = Math.max(0.0, this.trailGrid[i] - scaledDecay);
-        }
-      }
-    }
-
-    loop(timestamp: number) {
-      if (!this.isLooping) return;
-
-      if (!this.lastTick) this.lastTick = timestamp;
-      const elapsed = timestamp - this.lastTick;
-
-      if (elapsed >= this.tickRate) {
-        this.step();
-        this.lastTick = timestamp - (elapsed % this.tickRate);
-      }
-
-      const deltaTime = this.lastFrameTime ? timestamp - this.lastFrameTime : 16.67;
-      this.lastFrameTime = timestamp;
-
-      this.updateTrails(deltaTime);
-      this.draw();
-      
-      this.rafId = requestAnimationFrame((t) => this.loop(t));
-    }
-
-    start() {
-      if (this.isLooping) return;
-      this.isLooping = true;
-      this.lastTick = 0;
-      this.lastFrameTime = 0;
-      this.rafId = requestAnimationFrame((t) => this.loop(t));
-    }
-
-    stop() {
-      this.isLooping = false;
-      cancelAnimationFrame(this.rafId);
-    }
-
-    spawnCluster(mx: number, my: number) {
-      if (mx === this.lastMouseCell.x && my === this.lastMouseCell.y) return;
-      this.lastMouseCell = { x: mx, y: my };
-
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const x = mx + dx;
-          const y = my + dy;
-          if (x >= 0 && x < this.cols && y >= 0 && y < this.rows) {
-            if (Math.random() < 0.45) {
-              const idx = y * this.cols + x;
-              this.grid[idx] = 1;
-              this.colorGrid[idx] = pickCellTone();
-              this.ageGrid[idx] = 1;
-              this.trailGrid[idx] = 1.0;
-            }
-          }
-        }
-      }
-    }
-
-    spawnBurst(cx: number, cy: number) {
-      const R = 5;
-      for (let dy = -R; dy <= R; dy++) {
-        for (let dx = -R; dx <= R; dx++) {
-          if (dx*dx + dy*dy <= R*R) {
-            const x = cx + dx;
-            const y = cy + dy;
-            if (x >= 0 && x < this.cols && y >= 0 && y < this.rows) {
-              if (Math.random() < 0.65) {
-                const idx = y * this.cols + x;
-                this.grid[idx] = 1;
-                this.colorGrid[idx] = pickCellTone();
-                this.ageGrid[idx] = 1;
-                this.trailGrid[idx] = 1.0;
-              }
-            }
-          }
-        }
-      }
-    }
-  }
 
   function cleanupHero() {
     splitInstances.forEach(instance => instance.revert());
@@ -505,141 +94,34 @@ import profileLight from "../assets/uwe-light.png";
     if (!hero) return;
 
     cleanupHero();
+    let relayoutPortrait: (() => void) | null = null;
 
-    const canvasEl = document.getElementById("hero-game-of-life") as HTMLCanvasElement;
-    if (canvasEl) {
-      const game = new GameOfLife(canvasEl);
-
-
-
-      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        game.start();
-      } else {
-        game.updateTrails();
-        game.draw();
-      }
-
-      // Pause the simulation while the hero is fully off-screen; resumes
-      // instantly when scrolled back into view.
-      let isHeroVisible = true;
-      const visibilityObserver = new IntersectionObserver((entries) => {
-        isHeroVisible = entries[0].isIntersecting;
-        const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (isHeroVisible && !isReduced) {
-          game.start();
+    const portraitEl = document.getElementById("hero-portrait") as HTMLCanvasElement | null;
+    if (portraitEl) {
+      // The figure's eyes sit level with the first line of the name
+      const eyeLine = () => {
+        const line = hero.querySelector(".name .line") as HTMLElement | null;
+        if (!line) return null;
+        const r = line.getBoundingClientRect();
+        const c = portraitEl.getBoundingClientRect();
+        return r.top + r.height * 0.55 - c.top;
+      };
+      const field = mountPortraitField(portraitEl, hero, { eyeLine });
+      cleanupFns.push(field.dispose);
+      relayoutPortrait = field.relayout;
+      // The first visit assembles the figure once the preloader has left;
+      // a view transition shows it already settled
+      if (!document.documentElement.classList.contains("js-loaded")) {
+        const preloader = document.getElementById("preloader");
+        const preloaderActive = preloader && window.getComputedStyle(preloader).display !== "none";
+        if (preloaderActive) {
+          const onDone = () => field.morph();
+          document.addEventListener("preloader-complete", onDone, { once: true });
+          cleanupFns.push(() => document.removeEventListener("preloader-complete", onDone));
         } else {
-          game.stop();
+          field.morph();
         }
-      });
-      visibilityObserver.observe(canvasEl);
-
-      // One reusable tween per axis instead of a new tween per mousemove
-      const canvasXTo = gsap.quickTo(canvasEl, "x", { duration: 1.0, ease: "power2.out" });
-      const canvasYTo = gsap.quickTo(canvasEl, "y", { duration: 1.0, ease: "power2.out" });
-
-      const handleMouseMove = (e: MouseEvent) => {
-        const rect = canvasEl.getBoundingClientRect();
-        const clientX = e.clientX - rect.left;
-        const clientY = e.clientY - rect.top;
-        const mx = Math.floor(clientX / game.cellSize);
-        const my = Math.floor(clientY / game.cellSize);
-        
-        game.spawnCluster(mx, my);
-
-        const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (isReduced) {
-          game.updateTrails();
-          game.draw();
-        }
-
-        const isTouch = window.matchMedia("(pointer: coarse)").matches;
-        if (!isTouch && !isReduced) {
-          canvasXTo((e.clientX / window.innerWidth - 0.5) * 20);
-          canvasYTo((e.clientY / window.innerHeight - 0.5) * 20);
-        }
-      };
-
-      const handleClick = (e: MouseEvent) => {
-        const rect = canvasEl.getBoundingClientRect();
-        const clientX = e.clientX - rect.left;
-        const clientY = e.clientY - rect.top;
-        const cx = Math.floor(clientX / game.cellSize);
-        const cy = Math.floor(clientY / game.cellSize);
-        game.spawnBurst(cx, cy);
-
-        const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (isReduced) {
-          game.updateTrails();
-          game.draw();
-        }
-      };
-
-      const handleMouseLeave = () => {
-        game.lastMouseCell = { x: -1, y: -1 };
-        const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const isTouch = window.matchMedia("(pointer: coarse)").matches;
-        if (!isTouch && !isReduced) {
-          canvasXTo(0);
-          canvasYTo(0);
-        }
-      };
-
-      hero.addEventListener("mousemove", handleMouseMove);
-      hero.addEventListener("click", handleClick);
-      hero.addEventListener("mouseleave", handleMouseLeave);
-
-      let resizeTimeout: ReturnType<typeof setTimeout>;
-      const handleResize = () => {
-        clearTimeout(resizeTimeout);
-        resizeTimeout = setTimeout(() => {
-          game.resize();
-          if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            game.updateTrails();
-            game.draw();
-          }
-        }, 150);
-      };
-      window.addEventListener("resize", handleResize);
-
-      const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-      const handleMotionChange = (e: MediaQueryListEvent) => {
-        if (e.matches) {
-          game.stop();
-          game.draw();
-        } else if (isHeroVisible) {
-          game.start();
-        }
-      };
-      motionQuery.addEventListener("change", handleMotionChange);
-
-      const themeObserver = new MutationObserver(() => {
-        game.initColorCaches();
-        game.draw();
-      });
-      themeObserver.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ["class"]
-      });
-
-      const systemThemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
-      const handleSystemTheme = () => {
-        game.initColorCaches();
-        game.draw();
-      };
-      systemThemeQuery.addEventListener("change", handleSystemTheme);
-
-      cleanupFns.push(() => {
-        game.stop();
-        visibilityObserver.disconnect();
-        hero.removeEventListener("mousemove", handleMouseMove);
-        hero.removeEventListener("click", handleClick);
-        hero.removeEventListener("mouseleave", handleMouseLeave);
-        window.removeEventListener("resize", handleResize);
-        motionQuery.removeEventListener("change", handleMotionChange);
-        themeObserver.disconnect();
-        systemThemeQuery.removeEventListener("change", handleSystemTheme);
-        gsap.set(canvasEl, { x: 0, y: 0 });
-      });
+      }
     }
 
     const nameEl = document.querySelector(".name") as HTMLElement;
@@ -654,6 +136,8 @@ import profileLight from "../assets/uwe-light.png";
     // The name in the site's own pixel handwriting (see src/lib/pixel-hand.ts)
     const nameHand = createPixelHand(nameEl, (title.lines ?? []) as HTMLElement[]);
     if (nameHand) cleanupFns.push(() => nameHand.dispose());
+    // The figure was laid out before the name was split into lines
+    relayoutPortrait?.();
 
     const runEntrance = () => {
       entranceTimeline = gsap.timeline({ defaults: { ease: "power4.out" } });
@@ -692,25 +176,6 @@ import profileLight from "../assets/uwe-light.png";
             stagger: 0.05,
           },
           "-=0.4",
-        )
-        .to(
-          ".hero-image-wrapper",
-          {
-            clipPath: "inset(0% 0% 0% 0%)",
-            scale: 1,
-            duration: 0.8,
-            ease: "power3.out",
-          },
-          "-=0.5",
-        )
-        .to(
-          ".rgb-layer",
-          {
-            scale: 1,
-            duration: 0.8,
-            ease: "power3.out",
-          },
-          "<",
         );
     };
 
@@ -721,19 +186,12 @@ import profileLight from "../assets/uwe-light.png";
       gsap.set(roleEl, { opacity: 1 });
       gsap.set(".location-wrapper", { x: 0, opacity: 1 });
       gsap.set(".intro-subtext", { y: 0, opacity: 1 });
-      gsap.set(".hero-image-wrapper", { clipPath: "inset(0% 0% 0% 0%)", scale: 1 });
-      gsap.set(".rgb-layer", { scale: 1 });
     } else {
       gsap.set(title.lines, { y: 30, opacity: 0 });
       gsap.set(roleEl, { opacity: 0 });
       gsap.set(".location-wrapper", { x: -10, opacity: 0 });
       gsap.set(introHeadline.lines, { y: 20, opacity: 0 });
       gsap.set(".intro-subtext", { y: 20, opacity: 0 });
-      gsap.set(".hero-image-wrapper", {
-        clipPath: "inset(100% 0% 0% 0%)",
-        scale: 1.1,
-      });
-      gsap.set(".rgb-layer", { scale: 1.2 });
 
       const preloader = document.getElementById("preloader");
       const preloaderActive = preloader && window.getComputedStyle(preloader).display !== "none";
@@ -767,67 +225,6 @@ import profileLight from "../assets/uwe-light.png";
     });
     cleanupFns.push(() => parallaxMedia.revert());
 
-    const magneticItem = document.querySelector(
-      ".magnetic-item",
-    ) as HTMLElement;
-
-    const layers = document.querySelectorAll(".rgb-layer");
-
-    if (magneticItem && layers.length >= 3) {
-      // Reusable per-axis tweens — mousemove fires constantly over the image,
-      // so retargeting one tween beats allocating a new one per event.
-      const itemXTo = gsap.quickTo(magneticItem, "x", { duration: 0.5, ease: "power2.out" });
-      const itemYTo = gsap.quickTo(magneticItem, "y", { duration: 0.5, ease: "power2.out" });
-      const layerTos = Array.from(layers).map((layer) => ({
-        xTo: gsap.quickTo(layer, "x", { duration: 0.4, ease: "power2.out" }),
-        yTo: gsap.quickTo(layer, "y", { duration: 0.4, ease: "power2.out" }),
-      }));
-
-      const moveHandler = (e: MouseEvent) => {
-        const { left, top, width, height } =
-          magneticItem.getBoundingClientRect();
-        const x = e.clientX - left - width / 2;
-        const y = e.clientY - top - height / 2;
-
-        itemXTo(x * 0.2);
-        itemYTo(y * 0.2);
-
-        layerTos.forEach((tos, i) => {
-          const depth = i % 3;
-          let moveX = 0;
-          let moveY = 0;
-
-          if (depth === 0) {
-            moveX = x * 0.05;
-            moveY = y * 0.05;
-          } else if (depth === 2) {
-            moveX = x * -0.05;
-            moveY = y * -0.05;
-          }
-
-          tos.xTo(moveX);
-          tos.yTo(moveY);
-        });
-      };
-
-      const leaveHandler = () => {
-        itemXTo(0);
-        itemYTo(0);
-        layerTos.forEach((tos) => {
-          tos.xTo(0);
-          tos.yTo(0);
-        });
-      };
-
-      magneticItem.addEventListener("mousemove", moveHandler as EventListener);
-      magneticItem.addEventListener("mouseleave", leaveHandler);
-
-      cleanupFns.push(() => {
-        magneticItem.removeEventListener("mousemove", moveHandler as EventListener);
-        magneticItem.removeEventListener("mouseleave", leaveHandler);
-        gsap.set([magneticItem, ...Array.from(layers)], { x: 0, y: 0 });
-      });
-    }
   }
 
   let lastBody: HTMLElement | null = null;
@@ -868,15 +265,14 @@ import profileLight from "../assets/uwe-light.png";
     will-change: transform;
   }
 
-  .hero-canvas {
+  /* The figure: full-size canvas, the portrait drawn at its right edge */
+  .hero-portrait {
     position: absolute;
-    top: -20px;
-    left: -20px;
-    width: calc(100% + 40px);
-    height: calc(100% + 40px);
+    inset: 0;
+    width: 100%;
+    height: 100%;
     pointer-events: none;
     z-index: 0;
-    opacity: 0.25;
   }
 
 
@@ -923,9 +319,10 @@ import profileLight from "../assets/uwe-light.png";
     margin-bottom: var(--space-lg);
   }
 
-  /* Face, ink, shadow and raster come from .pixel-hand in global.css */
+  /* Face, ink, shadow and raster come from .pixel-hand in global.css.
+     Sized to share the hero with the figure on its right. */
   .name {
-    font-size: var(--text-giant);
+    font-size: clamp(5rem, 13.5vw, 12.5rem);
     line-height: 0.95;
     margin: 0;
     margin-left: -0.02em;
@@ -942,7 +339,7 @@ import profileLight from "../assets/uwe-light.png";
     --name-ink: var(--color-accent);
     display: inline-block;
     color: transparent;
-    margin-left: 10vw;
+    margin-left: 6vw;
   }
 
   /* In light mode the accent line is itself navy, so its shadow goes gold */
@@ -958,7 +355,7 @@ import profileLight from "../assets/uwe-light.png";
 
   .hero-footer {
     display: grid;
-    grid-template-columns: 1fr 300px;
+    grid-template-columns: 1fr;
     gap: var(--space-2xl);
     align-items: flex-end;
     margin-top: var(--space-2xl);
@@ -988,63 +385,6 @@ import profileLight from "../assets/uwe-light.png";
     font-size: var(--text-base);
     color: var(--color-text-muted);
     max-width: 40ch;
-  }
-
-  .hero-image-container {
-    display: flex;
-    justify-content: flex-end;
-  }
-
-  .hero-image-wrapper {
-    width: 100%;
-    aspect-ratio: 1;
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    position: relative;
-    transition: transform 0.3s ease;
-    will-change: clip-path, transform;
-  }
-
-  .rgb-shift-container {
-    position: relative;
-    width: 100%;
-    height: 100%;
-  }
-
-  .rgb-layer {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    mix-blend-mode: screen;
-    will-change: transform;
-  }
-
-  :global(html.light) .rgb-layer {
-    mix-blend-mode: multiply;
-  }
-
-  .layer-r {
-    opacity: 1;
-  }
-  .layer-g {
-    opacity: 1;
-    mix-blend-mode: normal;
-  }
-  .layer-b {
-    opacity: 1;
-  }
-
-  .magnetic-item {
-    will-change: transform;
-  }
-
-  .profile-image {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
   }
 
   .role {
@@ -1139,13 +479,6 @@ import profileLight from "../assets/uwe-light.png";
 
     .hero-footer-content {
       order: 2;
-    }
-
-    .hero-image-container {
-      order: 1;
-      justify-content: flex-start;
-      width: 100%;
-      max-width: 300px;
     }
 
     .intro-headline {

@@ -6,7 +6,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "portrait:grid": "node scripts/portrait-grid.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.10",
