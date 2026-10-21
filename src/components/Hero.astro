@@ -138,7 +138,13 @@ import profileLight from "../assets/uwe-light.png";
   // search and assistive tech.
   const HAND_FONT = "'Caveat Variable', 'Segoe Script', cursive";
   const HAND_WEIGHT = 700;
-  const CELLS_PER_EM = 15; // coarse grid: a letter is about this many cells tall
+  const CELLS_PER_EM = 20; // coarse grid: a letter is about this many cells tall
+  // The hand's strokes thin out on a coarse grid; a stroke this many cells
+  // wide under the fill keeps every letter at an even pixel weight
+  const STROKE_CELLS = 0.45;
+  // One-cell offset shadow in navy, the pixel-art lettering of the site's
+  // own artwork; it fades out as a letter resolves into the clean hand
+  const SHADOW_ALPHA = 0.55;
   const RESOLVE_MS = 280;
   const RESOLVE_SPREAD_MS = 24;
   const BAYER4 = [
@@ -174,9 +180,12 @@ import profileLight from "../assets/uwe-light.png";
 
   function initNameHand(nameEl: HTMLElement, lineEls: HTMLElement[]) {
     const buffer = document.createElement("canvas");
+    const shadowBuffer = document.createElement("canvas");
     const maybeTileCtx = buffer.getContext("2d", { willReadFrequently: true });
-    if (!maybeTileCtx) return;
+    const maybeShadowCtx = shadowBuffer.getContext("2d");
+    if (!maybeTileCtx || !maybeShadowCtx) return;
     const bctx: CanvasRenderingContext2D = maybeTileCtx;
+    const sctx: CanvasRenderingContext2D = maybeShadowCtx;
 
     const lines: HandLine[] = [];
     let index = 0;
@@ -215,7 +224,9 @@ import profileLight from "../assets/uwe-light.png";
 
     function drawChar(line: HandLine, ch: HandChar, lineRect: DOMRect, fontSize: number, cellMax: number, dpr: number) {
       const r = ch.el.getBoundingClientRect();
-      const ink = hexToRgb(getComputedStyle(ch.el).getPropertyValue("--name-ink").trim()) ?? [243, 243, 243];
+      const styles = getComputedStyle(ch.el);
+      const ink = hexToRgb(styles.getPropertyValue("--name-ink").trim()) ?? [243, 243, 243];
+      const shadow = hexToRgb(styles.getPropertyValue("--name-shadow").trim()) ?? [76, 130, 192];
       const x = r.left - lineRect.left;
       const y = r.top - lineRect.top;
       // The em box sits centred in the inline-block char; half-leading above
@@ -261,30 +272,50 @@ import profileLight from "../assets/uwe-light.png";
       bctx.translate(-cx, -cy);
       bctx.font = font;
       bctx.textBaseline = "top";
+      bctx.lineJoin = "round";
+      bctx.lineWidth = STROKE_CELLS * cell;
+      bctx.strokeStyle = "#000";
       bctx.fillStyle = "#000";
+      bctx.strokeText(ch.glyph, x, baseline);
       bctx.fillText(ch.glyph, x, baseline);
 
       // Edge alpha through a light ordered dither: solid stays solid, the
-      // anti-aliased rim breaks into the Bayer pattern
+      // anti-aliased rim breaks into the Bayer pattern. The same mask is
+      // written twice: the letter in its ink, and its shadow in navy.
       const img = bctx.getImageData(0, 0, tw, th);
       const d = img.data;
+      shadowBuffer.width = tw;
+      shadowBuffer.height = th;
+      const shadowImg = sctx.createImageData(tw, th);
+      const sd = shadowImg.data;
+      const shadowA = Math.round(255 * SHADOW_ALPHA * (1 - ch.res));
       for (let py = 0; py < th; py++) {
         for (let px = 0; px < tw; px++) {
           const i = (py * tw + px) * 4;
-          const threshold = 88 + (BAYER4[py & 3][px & 3] / 16) * 96;
+          const threshold = 104 + (BAYER4[py & 3][px & 3] / 16) * 48;
           const on = d[i + 3] > threshold;
           d[i] = ink[0];
           d[i + 1] = ink[1];
           d[i + 2] = ink[2];
           d[i + 3] = on ? 255 : 0;
+          sd[i] = shadow[0];
+          sd[i + 1] = shadow[1];
+          sd[i + 2] = shadow[2];
+          sd[i + 3] = on ? shadowA : 0;
         }
       }
       bctx.setTransform(1, 0, 0, 1, 0, 0);
       bctx.putImageData(img, 0, 0);
+      sctx.putImageData(shadowImg, 0, 0);
 
       const ctx = line.ctx;
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(buffer, 0, 0, tw, th, tx * dpr, ty * dpr, tw * cell * dpr, th * cell * dpr);
+      const dx = tx * dpr;
+      const dy = ty * dpr;
+      const dw = tw * cell * dpr;
+      const dh = th * cell * dpr;
+      if (shadowA > 0) ctx.drawImage(shadowBuffer, 0, 0, tw, th, dx + cell * dpr, dy + cell * dpr, dw, dh);
+      ctx.drawImage(buffer, 0, 0, tw, th, dx, dy, dw, dh);
     }
 
     function drawLine(line: HandLine) {
@@ -594,7 +625,8 @@ import profileLight from "../assets/uwe-light.png";
       const isLightMode =
         root.classList.contains("light") ||
         (!root.classList.contains("dark") && window.matchMedia("(prefers-color-scheme: light)").matches);
-      const baseOpacity = isLightMode ? 0.65 : 0.85;
+      // Kept low: the automaton is ground under the name, not a layer on it
+      const baseOpacity = isLightMode ? 0.45 : 0.6;
 
       for (let i = 0; i < BUCKET_COUNT; i++) {
         this.buckets[i].length = 0;
@@ -1185,6 +1217,9 @@ import profileLight from "../assets/uwe-light.png";
 
   .name {
     --name-ink: var(--color-text);
+    /* The one-cell shadow under the pixel letters: navy, like the site's
+       own gold-on-navy artwork */
+    --name-shadow: var(--pixel-navy);
     font-family: var(--font-hand);
     font-size: var(--text-giant);
     font-weight: 700;
@@ -1235,6 +1270,17 @@ import profileLight from "../assets/uwe-light.png";
     display: inline-block;
     color: transparent;
     margin-left: 10vw;
+  }
+
+  /* In light mode the accent line is itself navy, so its shadow goes gold */
+  :global(html.light) .indent {
+    --name-shadow: var(--pixel-gold);
+  }
+
+  @media (prefers-color-scheme: light) {
+    :global(html:not(.dark)) .indent {
+      --name-shadow: var(--pixel-gold);
+    }
   }
 
   .hero-footer {

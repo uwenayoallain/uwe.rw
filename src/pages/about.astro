@@ -417,7 +417,7 @@ const termProjects = projects.map((p, i) => ({
       if (wipe && canvas) {
         wiping = true;
         termShell.classList.add("is-instant");
-        await pixelCover(canvas, 240);
+        await pixelCover(canvas, 150);
       }
 
       document.documentElement.classList.toggle("term-fullscreen-open", on);
@@ -455,7 +455,7 @@ const termProjects = projects.map((p, i) => ({
       }
 
       if (wipe && canvas) {
-        await pixelUncover(canvas, 360);
+        await pixelUncover(canvas, 230);
         clearCanvas(canvas);
         termShell.classList.remove("is-instant");
         wiping = false;

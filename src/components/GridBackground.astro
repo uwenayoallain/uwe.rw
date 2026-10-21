@@ -17,19 +17,18 @@
     let cleanupFns: (() => void)[] = [];
 
     // --- Pixel dust -------------------------------------------------------
-    // A handful of cells on an 18px grid (the image-reveal pitch) fade in
-    // and out on slow, offset cycles, so the page shimmers faintly like a
-    // dither pattern settling. Most motes are page ink; roughly a third are
-    // struck in one of the pixel inks (gold, navy, blush, violet), and some
-    // come as two-cell bits, so the field reads as a scatter of coloured
-    // data rather than grey squares. The cursor leaves a short gold trail.
-    // Everything is drawn as whole squares, never soft.
+    // A few cells on an 18px grid (the image-reveal pitch) fade in and out
+    // on slow, offset cycles, so the page shimmers faintly like a dither
+    // pattern settling. It is a background: sparse, small and faint enough
+    // that it never competes with what sits on top of it. Most motes are
+    // page ink; a quarter are struck in one of the pixel inks, a few come
+    // as two-cell bits. Everything is drawn as whole squares, never soft.
     const DUST_CELL = 18;
-    const DUST_DOT = 14;
-    const DUST_DENSITY = 0.012; // share of cells alive at once
+    const DUST_DOT = 10;
+    const DUST_DENSITY = 0.005; // share of cells alive at once
     const DUST_FPS = 24;
-    const DUST_TINT_SHARE = 0.34; // motes that take a colour instead of ink
-    const DUST_PAIR_SHARE = 0.22; // motes that come as a two-cell bit
+    const DUST_TINT_SHARE = 0.25; // motes that take a colour instead of ink
+    const DUST_PAIR_SHARE = 0.1; // motes that come as a two-cell bit
 
     interface Mote {
         c: number;
@@ -37,7 +36,6 @@
         t: number; // seconds into its cycle
         period: number;
         peak: number; // max alpha
-        trail: boolean;
         tone: RGB | null; // null = page ink
         pair: 0 | 1 | 2; // 0 single, 1 a cell to the right, 2 a cell below
     }
@@ -60,32 +58,17 @@
         for (const m of dustMotes) if (m.tone) m.tone = randomTint(dustPalette);
     }
 
-    function spawnMote(trail = false, c?: number, r?: number): Mote {
+    function spawnMote(): Mote {
         const pal = dustPalette;
-        if (trail) {
-            // Gold trail with the odd navy cell, no bits: it has to stay crisp
-            const tone = pal ? (Math.random() < 0.8 ? pal.gold : pal.navy) : null;
-            return {
-                c: c ?? 0,
-                r: r ?? 0,
-                t: 0,
-                period: 0.9 + Math.random() * 0.6,
-                peak: 0.42,
-                trail,
-                tone,
-                pair: 0,
-            };
-        }
         const tinted = !!pal && Math.random() < DUST_TINT_SHARE;
         const roll = Math.random();
         return {
-            c: c ?? Math.floor(Math.random() * dustCols),
-            r: r ?? Math.floor(Math.random() * dustRows),
+            c: Math.floor(Math.random() * dustCols),
+            r: Math.floor(Math.random() * dustRows),
             t: 0,
             period: 3 + Math.random() * 6,
             // Colour needs a little more alpha than ink to register at all
-            peak: tinted ? 0.14 + Math.random() * 0.12 : 0.05 + Math.random() * 0.07,
-            trail,
+            peak: tinted ? 0.07 + Math.random() * 0.06 : 0.03 + Math.random() * 0.04,
             tone: tinted && pal ? randomTint(pal) : null,
             pair: roll < DUST_PAIR_SHARE ? (roll < DUST_PAIR_SHARE / 2 ? 1 : 2) : 0,
         };
@@ -101,7 +84,7 @@
         dustCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         dustCols = Math.ceil(w / DUST_CELL);
         dustRows = Math.ceil(h / DUST_CELL);
-        const target = Math.max(12, Math.round(dustCols * dustRows * DUST_DENSITY));
+        const target = Math.max(8, Math.round(dustCols * dustRows * DUST_DENSITY));
         dustMotes = dustMotes.filter((m) => m.c < dustCols && m.r < dustRows);
         while (dustMotes.length < target) {
             const m = spawnMote();
@@ -115,22 +98,18 @@
         if (!ctx) return;
         ctx.clearRect(0, 0, dustCols * DUST_CELL, dustRows * DUST_CELL);
         const offset = (DUST_CELL - DUST_DOT) / 2;
-        const baseline = Math.max(12, Math.round(dustCols * dustRows * DUST_DENSITY));
+        const baseline = Math.max(8, Math.round(dustCols * dustRows * DUST_DENSITY));
         let ambientCount = 0;
 
         for (let i = dustMotes.length - 1; i >= 0; i--) {
             const m = dustMotes[i];
             m.t += dt;
             if (m.t >= m.period) {
-                if (m.trail) {
-                    dustMotes.splice(i, 1);
-                    continue;
-                }
-                // Ambient motes respawn somewhere new
+                // Motes respawn somewhere new
                 dustMotes[i] = spawnMote();
                 continue;
             }
-            if (!m.trail) ambientCount++;
+            ambientCount++;
             // sin² envelope, quantised to 8 steps so the fade reads as dither
             const env = Math.sin((m.t / m.period) * Math.PI);
             const alpha = Math.round(env * env * m.peak * 8) / 8;
@@ -217,23 +196,6 @@
             for (const m of dustMotes) m.t = m.period / 2;
             drawDust(0);
             return;
-        }
-
-        // The cursor seeds short-lived cells along its path
-        if (window.matchMedia("(pointer: fine)").matches) {
-            let lastCell = "";
-            const onMove = (e: MouseEvent) => {
-                const c = Math.floor(e.clientX / DUST_CELL);
-                const r = Math.floor(e.clientY / DUST_CELL);
-                const key = `${c}:${r}`;
-                if (key === lastCell) return;
-                lastCell = key;
-                if (Math.random() < 0.45 && dustMotes.length < 400) {
-                    dustMotes.push(spawnMote(true, c, r));
-                }
-            };
-            window.addEventListener("mousemove", onMove, { passive: true });
-            dustCleanup.push(() => window.removeEventListener("mousemove", onMove));
         }
 
         // Pause when the tab is hidden so the clock does not run away

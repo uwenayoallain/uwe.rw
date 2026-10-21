@@ -92,6 +92,8 @@ const ogImage = new URL("/og-image.png", Astro.site ?? Astro.url).href;
       // Pixel-dissolve page transitions: cover the old page in dither blocks
       // before the router swaps, then dissolve to reveal the new one. The
       // canvas is transition:persist so the cover survives the DOM swap.
+      // Both wipes are short and in the page colour only: a navigation
+      // should feel like a cut, not a show.
       import { pixelCover, pixelUncover, clearCanvas } from "../lib/pixel-dissolve";
 
       let covered = false;
@@ -110,7 +112,7 @@ const ogImage = new URL("/og-image.png", Astro.site ?? Astro.url).href;
         const originalLoader = event.loader;
         event.loader = async function (...args: unknown[]) {
           covered = true;
-          await pixelCover(canvas, 260);
+          await pixelCover(canvas, 140);
           await originalLoader.apply(this, args);
         };
       });
@@ -120,7 +122,7 @@ const ogImage = new URL("/og-image.png", Astro.site ?? Astro.url).href;
         covered = false;
         const canvas = document.getElementById("pixel-transition") as HTMLCanvasElement;
         if (!canvas) return;
-        await pixelUncover(canvas, 380);
+        await pixelUncover(canvas, 220);
         clearCanvas(canvas);
       });
     </script>

@@ -46,7 +46,7 @@ Three-state theme system (light/dark/system) with CSS custom properties:
 - Brand colors in `src/styles/global.css` — gold (#F4D619), navy (#1B487B), blush (#EACAAF)
 - Theme-aware images use `.light-mode-image`/`.dark-mode-image` CSS classes toggled by `:root.light`
 - Hero name: the site's own pixel handwriting. `initNameHand` in `src/components/Hero.astro` draws each letter of the Caveat face into a tiny buffer on a coarse grid, dithers the edge and scales it up with smoothing off; hover (or tap) resolves it into the clean hand from the pointer outward. The real text stays in the DOM, transparent, so selection, search and assistive tech see it.
-- Pixel palette: `--pixel-ink/gold/navy/blush/violet` in `variables.css` per theme, read by `src/lib/pixel-palette.ts` for canvas code. Pixel dust, the dissolve front, the pixel rule's gold tick and the hero automaton draw from it; the footer horizon keeps its own time-of-day palette.
+- Pixel palette: `--pixel-ink/gold/navy/blush/violet` in `variables.css` per theme, read by `src/lib/pixel-palette.ts` for canvas code. Pixel dust (sparse and faint, behind everything at z-index -1, no cursor trail), the dissolve front on element reveals, the pixel rule's gold tick and the hero automaton draw from it; full-page wipes are short and in the page colour only; the footer horizon keeps its own time-of-day palette.
 - Theme preference stored in `localStorage("theme")`, applied via inline script in Layout.astro head to prevent flash
 
 ### Utility Libraries (`src/lib/utils/`)

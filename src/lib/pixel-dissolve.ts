@@ -2,10 +2,12 @@
 // transitions. Blocks appear/clear in ordered-dither (Bayer) sequence with a
 // touch of jitter — the same visual language as the footer's pixel hills.
 //
-// The dissolve has a front: a cell is first struck in one of the pixel inks
-// (gold, navy, blush, violet) and only a beat later settles into its final
-// state, so the edge of every reveal sparkles in the brand colours rather
-// than stepping from flat block to flat block.
+// A dissolve can have a front: a cell is first struck in one of the pixel
+// inks (gold, navy, blush, violet) and only a beat later settles into its
+// final state, so the edge of a reveal sparkles in the brand colours rather
+// than stepping from flat block to flat block. Element reveals use it; the
+// full-page wipes do not, since a screen-sized mosaic in colour is a lot to
+// look at twice per navigation, and they are meant to be quick and quiet.
 
 import { readPixelPalette, rgba, tintFor, tintFromInks, type InkName, type PixelPalette } from "./pixel-palette";
 
@@ -75,8 +77,8 @@ function animateCells(
   duration: number,
   // Final state of a cell (cleared, or painted in the page colour)
   drawCell: (ctx: CanvasRenderingContext2D, x: number, y: number) => void,
-  // The tinted strike that precedes it
-  tintCell: (ctx: CanvasRenderingContext2D, x: number, y: number, idx: number) => void,
+  // The tinted strike that precedes it; null settles cells with no front
+  tintCell: ((ctx: CanvasRenderingContext2D, x: number, y: number, idx: number) => void) | null,
   // Receives a repaint fn that re-fills the canvas in `color` and replays the
   // cells drawn so far — used to re-colour a running dissolve when the theme
   // flips mid-animation.
@@ -101,9 +103,11 @@ function animateCells(
         const [x, y] = at(i);
         drawCell(ctx, x, y);
       }
-      for (let i = done; i < front; i++) {
-        const [x, y, idx] = at(i);
-        tintCell(ctx, x, y, idx);
+      if (tintCell) {
+        for (let i = done; i < front; i++) {
+          const [x, y, idx] = at(i);
+          tintCell(ctx, x, y, idx);
+        }
       }
     });
 
@@ -114,11 +118,12 @@ function animateCells(
 
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
-      const frontTarget = Math.floor(Math.min(1, t / (1 - FRONT_LAG)) * total);
-      const doneTarget = Math.floor(Math.max(0, (t - FRONT_LAG) / (1 - FRONT_LAG)) * total);
+      const lag = tintCell ? FRONT_LAG : 0;
+      const frontTarget = Math.floor(Math.min(1, t / (1 - lag)) * total);
+      const doneTarget = Math.floor(Math.max(0, (t - lag) / (1 - lag)) * total);
       while (front < frontTarget) {
         const [x, y, idx] = at(front++);
-        tintCell(ctx, x, y, idx);
+        if (tintCell) tintCell(ctx, x, y, idx);
       }
       while (done < doneTarget) {
         const [x, y] = at(done++);
@@ -144,11 +149,15 @@ function makeTint(palette: PixelPalette, size: number, inks?: readonly InkName[]
   };
 }
 
-/** Fill the canvas block-by-block until fully covered. */
+/**
+ * Fill the canvas block-by-block until fully covered. No front by default:
+ * pass `inks` to strike cells in colour first.
+ */
 export function pixelCover(
   canvas: HTMLCanvasElement,
-  duration = 260,
+  duration = 160,
   color = getBgColor(),
+  inks: readonly InkName[] | null = null,
 ): Promise<void> {
   const grid = prepareGrid(canvas);
   if (!grid) return Promise.resolve();
@@ -159,15 +168,19 @@ export function pixelCover(
       ctx.fillStyle = color;
       ctx.fillRect(x, y, CELL + 0.5, CELL + 0.5);
     },
-    makeTint(readPixelPalette(), CELL),
+    inks ? makeTint(readPixelPalette(), CELL, inks) : null,
   );
 }
 
-/** Start fully covered, then clear block-by-block to reveal the page. */
+/**
+ * Start fully covered, then clear block-by-block to reveal the page. No
+ * front by default: pass `inks` to strike cells in colour first.
+ */
 export function pixelUncover(
   canvas: HTMLCanvasElement,
-  duration = 420,
+  duration = 240,
   color = getBgColor(),
+  inks: readonly InkName[] | null = null,
 ): Promise<void> {
   const grid = prepareGrid(canvas);
   if (!grid) return Promise.resolve();
@@ -179,7 +192,7 @@ export function pixelUncover(
     (ctx, x, y) => {
       ctx.clearRect(x, y, CELL + 0.5, CELL + 0.5);
     },
-    makeTint(readPixelPalette(), CELL),
+    inks ? makeTint(readPixelPalette(), CELL, inks) : null,
   );
 }
 
