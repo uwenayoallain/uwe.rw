@@ -2,7 +2,6 @@
 import Layout from "../layouts/Layout.astro";
 import PageHero from "../components/PageHero.astro";
 import { projects } from "../data/projects";
-import { Image } from "astro:assets";
 ---
 
 <Layout
@@ -23,20 +22,7 @@ import { Image } from "astro:assets";
               <a href={`/projects/${project.slug}`} class='project-card fade-up'>
                 <div class='project-image-container'>
                   <div class='project-image-parallax'>
-                    <Image
-                      src={project.image.light}
-                      alt={`${project.title} interface`}
-                      class='project-image light-mode-image'
-                      width={600}
-                      loading='lazy'
-                    />
-                    <Image
-                      src={project.image.dark}
-                      alt={`${project.title} interface`}
-                      class='project-image dark-mode-image'
-                      width={600}
-                      loading='lazy'
-                    />
+                    <project.cover class='project-image' />
                   </div>
                 </div>
                 <div class='project-info'>

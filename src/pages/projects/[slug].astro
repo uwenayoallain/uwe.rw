@@ -1,7 +1,6 @@
 ---
 import Layout from "../../layouts/Layout.astro";
 import { projects } from "../../data/projects";
-import { Image } from "astro:assets";
 
 export function getStaticPaths() {
   return projects.map((project, index) => ({
@@ -46,18 +45,7 @@ const facts = [
     </div>
 
     <div class='hero-image-wrapper' data-pixel-reveal>
-      <Image
-        src={project.image.light}
-        alt={`${project.title} interface`}
-        class='hero-image light-mode-image'
-        width={900}
-      />
-      <Image
-        src={project.image.dark}
-        alt={`${project.title} interface`}
-        class='hero-image dark-mode-image'
-        width={900}
-      />
+      <project.cover class='hero-image' />
     </div>
 
     <div class='content-wrapper'>

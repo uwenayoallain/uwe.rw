@@ -1,0 +1,55 @@
+---
+// The shared stage every project cover is drawn on: the cover ground, a
+// faint grid, and pixel crosshairs in the corners, so the four covers read
+// as one series. Colours come from the --cv-* variables in global.css, which
+// follow the theme, so light and dark are always the same drawing.
+interface Props {
+  label: string;
+  class?: string;
+  /** Covers are drawn in a 928px-wide stage; this scales it about the
+      centre so the drawing fills a card instead of sitting small in it. */
+  zoom?: number;
+}
+
+const { label, class: className = "", zoom = 1.25 } = Astro.props;
+const tx = 640 - 640 * zoom;
+const ty = 400 - 400 * zoom;
+
+// Corner marks: a 5-cell cross at each corner, 8px cells
+const CELL = 8;
+const cross = (cx: number, cy: number) =>
+  [
+    [cx, cy - 2 * CELL],
+    [cx, cy - CELL],
+    [cx - 2 * CELL, cy],
+    [cx - CELL, cy],
+    [cx, cy],
+    [cx + CELL, cy],
+    [cx + 2 * CELL, cy],
+    [cx, cy + CELL],
+    [cx, cy + 2 * CELL],
+  ]
+    .map(([x, y]) => `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" fill="var(--cv-muted)" shape-rendering="crispEdges"/>`)
+    .join("");
+const corners = [cross(72, 72), cross(1208, 72), cross(72, 728), cross(1208, 728)].join("");
+---
+
+<svg
+  class={`project-cover ${className}`}
+  viewBox='0 0 1280 800'
+  preserveAspectRatio='xMidYMid slice'
+  role='img'
+  aria-label={label}
+  xmlns='http://www.w3.org/2000/svg'>
+  <defs>
+    <pattern id='cv-grid' width='32' height='32' patternUnits='userSpaceOnUse'>
+      <path d='M32 0H0V32' fill='none' stroke='var(--cv-grid)' stroke-width='1' shape-rendering='crispEdges' />
+    </pattern>
+  </defs>
+  <rect width='1280' height='800' fill='var(--cv-bg)' />
+  <rect width='1280' height='800' fill='url(#cv-grid)' />
+  <g set:html={corners} />
+  <g transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${zoom})`}>
+    <slot />
+  </g>
+</svg>

@@ -281,3 +281,44 @@ html:not(.js) .pixel-hand * {
     color: var(--color-bg);
     background: var(--color-accent);
 }
+
+/* Project covers (src/components/covers): one SVG drawing per project,
+   coloured through these variables so light and dark are always the same
+   composition. Inks follow the pixel palette; the ground and panel are
+   the cover's own. */
+.project-cover {
+    display: block;
+    width: 100%;
+    height: 100%;
+    --cv-bg: #0B0B0E;
+    --cv-panel: #121217;
+    --cv-grid: rgba(255, 255, 255, 0.05);
+    --cv-muted: #2A2A31;
+    --cv-text-muted: #7A7A85;
+    --cv-ink: var(--pixel-ink);
+    --cv-line: var(--pixel-navy);
+    --cv-navy-deep: #1B487B;
+    --cv-gold: var(--pixel-gold);
+    --cv-blush: var(--pixel-blush);
+    --cv-violet: var(--pixel-violet);
+}
+
+@media (prefers-color-scheme: light) {
+    html:not(.dark) .project-cover {
+        --cv-bg: #F6F4EE;
+        --cv-panel: #FFFFFF;
+        --cv-grid: rgba(27, 72, 123, 0.08);
+        --cv-muted: #DAD6CB;
+        --cv-text-muted: #7A776E;
+        --cv-gold: #DCBA12;
+    }
+}
+
+html.light .project-cover {
+    --cv-bg: #F6F4EE;
+    --cv-panel: #FFFFFF;
+    --cv-grid: rgba(27, 72, 123, 0.08);
+    --cv-muted: #DAD6CB;
+    --cv-text-muted: #7A776E;
+    --cv-gold: #DCBA12;
+}

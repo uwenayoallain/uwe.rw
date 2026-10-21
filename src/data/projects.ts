@@ -1,13 +1,10 @@
-import type { ImageMetadata } from "astro";
+import TheEasyAppCover from "../components/covers/TheEasyAppCover.astro";
+import ChessGodCover from "../components/covers/ChessGodCover.astro";
+import TheRecordsAppCover from "../components/covers/TheRecordsAppCover.astro";
+import SimpleCalculatorCover from "../components/covers/SimpleCalculatorCover.astro";
 
-import recordsAppLight from "../assets/projects/the-records-app-cover-light.png";
-import recordsAppDark from "../assets/projects/the-records-app-cover-dark.png";
-import calculatorLight from "../assets/projects/simple-calculator-cover-light.png";
-import calculatorDark from "../assets/projects/simple-calculator-cover-dark.png";
-import theEasyAppLight from "../assets/projects/theeasyapp-cover-v2-light.png";
-import theEasyAppDark from "../assets/projects/theeasyapp-cover-v2-dark.png";
-import chessgodLight from "../assets/projects/chessgod-cover-light.png";
-import chessgodDark from "../assets/projects/chessgod-cover-dark.png";
+/** A cover is an inline SVG component that follows the theme (see covers/). */
+export type ProjectCover = typeof TheEasyAppCover;
 
 export interface ProjectHighlight {
   title: string;
@@ -23,10 +20,8 @@ export interface Project {
   title: string;
   /** Domain, not form factor: what the thing is for. */
   category: string;
-  image: {
-    light: ImageMetadata;
-    dark: ImageMetadata;
-  };
+  /** Drawn, not photographed: one SVG per project, themed by CSS. */
+  cover: ProjectCover;
   /** Span of active work, from the repo history. */
   year: string;
   slug: string;
@@ -54,10 +49,7 @@ export const projects: Project[] = [
   {
     title: "TheEasyApp",
     category: "Data tool",
-    image: {
-      light: theEasyAppLight,
-      dark: theEasyAppDark,
-    },
+    cover: TheEasyAppCover,
     year: "2025–2026",
     slug: "theeasyapp",
     tagline:
@@ -98,10 +90,7 @@ export const projects: Project[] = [
   {
     title: "ChessGod",
     category: "Chess training",
-    image: {
-      light: chessgodLight,
-      dark: chessgodDark,
-    },
+    cover: ChessGodCover,
     year: "2026",
     slug: "chessgod",
     tagline:
@@ -144,10 +133,7 @@ export const projects: Project[] = [
   {
     title: "The Records App",
     category: "Shared finances",
-    image: {
-      light: recordsAppLight,
-      dark: recordsAppDark,
-    },
+    cover: TheRecordsAppCover,
     year: "2025–2026",
     slug: "the-records-app",
     tagline:
@@ -189,10 +175,7 @@ export const projects: Project[] = [
   {
     title: "Simple Calculator",
     category: "Utility",
-    image: {
-      light: calculatorLight,
-      dark: calculatorDark,
-    },
+    cover: SimpleCalculatorCover,
     year: "2025",
     slug: "simple-calculator",
     tagline:

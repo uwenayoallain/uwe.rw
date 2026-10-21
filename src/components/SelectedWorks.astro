@@ -1,6 +1,5 @@
 ---
 import { featuredProjects as projects, projects as allProjects } from "../data/projects";
-import { Image } from "astro:assets";
 ---
 
 <section id='works' class='section selected-works'>
@@ -22,20 +21,7 @@ import { Image } from "astro:assets";
           <a href={`/projects/${project.slug}`} class='project-card'>
             <div class='project-image-container'>
               <div class='project-image-parallax'>
-                <Image
-                  src={project.image.light}
-                  alt={project.title}
-                  class='project-image light-mode-image'
-                  width={600}
-                  loading="lazy"
-                />
-                <Image
-                  src={project.image.dark}
-                  alt={project.title}
-                  class='project-image dark-mode-image'
-                  width={600}
-                  loading="lazy"
-                />
+                <project.cover class='project-image' />
               </div>
               <div class='project-overlay'>
                 <span class='view-project'>

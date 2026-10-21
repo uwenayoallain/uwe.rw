@@ -97,7 +97,7 @@ const currentYear = new Date().getFullYear();
                 <span class='field-rule' aria-hidden='true'></span>
               </div>
               <button type='submit' class='submit-btn magnetic-link'>
-                Send message <span class='arrow'>&nearr;</span>
+                Send message
               </button>
             </div>
           </form>
@@ -931,44 +931,9 @@ const currentYear = new Date().getFullYear();
     transform: translateY(1px);
   }
 
-  .submit-btn .arrow {
-    display: inline-block;
-    transition: transform var(--duration-fast) var(--ease-out-quart);
-  }
-
-  .submit-btn:hover .arrow {
-    transform: translate(3px, -3px);
-  }
-
   .submit-btn.sending {
     opacity: 0.6;
     pointer-events: none;
-  }
-
-  .submit-btn.sending .arrow {
-    animation: arrow-fly 0.8s var(--ease-out-quart) infinite;
-  }
-
-  @keyframes arrow-fly {
-    0% {
-      transform: translate(0, 0);
-      opacity: 1;
-    }
-
-    50% {
-      transform: translate(8px, -8px);
-      opacity: 0;
-    }
-
-    51% {
-      transform: translate(-8px, 8px);
-      opacity: 0;
-    }
-
-    100% {
-      transform: translate(0, 0);
-      opacity: 1;
-    }
   }
 
   /* Sent: a shell line and a square check drawn in pixel steps */
