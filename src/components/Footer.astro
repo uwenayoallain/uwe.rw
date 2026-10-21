@@ -41,8 +41,8 @@ const currentYear = new Date().getFullYear();
           </h2>
         </div>
 
-        <!-- The form in the site's own language: a ledger of indexed rows on
-             pixel rules, a shell-style header, a square gold key to send -->
+        <!-- The form in the site's own language: a ledger of indexed rows,
+             a shell-style header, and the site's pill button to send -->
         <div class='form-container'>
           <div class='form-head font-mono' aria-hidden='true'>
             <span class='form-prompt'>&rsaquo;</span>
@@ -96,8 +96,7 @@ const currentYear = new Date().getFullYear();
                 <label for='message' class='form-label font-mono'>Message</label>
                 <span class='field-rule' aria-hidden='true'></span>
               </div>
-              <button type='submit' class='submit-btn font-mono magnetic-link'>
-                <span class='submit-index'>04</span>
+              <button type='submit' class='submit-btn magnetic-link'>
                 Send message <span class='arrow'>&nearr;</span>
               </button>
             </div>
@@ -746,7 +745,7 @@ const currentYear = new Date().getFullYear();
     }
   }
 
-  /* The card: square, ink glass, a drifting pixel rule along its top */
+  /* The card: square, ink glass */
   .form-container {
     padding: var(--space-lg) var(--space-lg) var(--space-xl);
     border-radius: 2px;
@@ -762,17 +761,6 @@ const currentYear = new Date().getFullYear();
     box-shadow: var(--form-shadow);
     transition: border-color 0.4s var(--ease-out-expo),
                 box-shadow 0.4s var(--ease-out-expo);
-  }
-
-  .form-container::before {
-    content: "";
-    position: absolute;
-    top: -1px;
-    left: -1px;
-    right: -1px;
-    height: 2px;
-    background-image: var(--pixel-rule);
-    pointer-events: none;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -793,8 +781,7 @@ const currentYear = new Date().getFullYear();
     color: var(--color-text-muted);
     padding-bottom: var(--space-sm);
     margin-bottom: var(--space-md);
-    border-bottom: 2px solid transparent;
-    border-image: var(--pixel-rule) 2;
+    border-bottom: 1px solid var(--form-border);
   }
 
   .form-prompt {
@@ -814,7 +801,7 @@ const currentYear = new Date().getFullYear();
     grid-area: stack;
     width: 100%;
     /* Below the header row */
-    padding-top: calc(var(--text-xs) + var(--space-sm) + var(--space-md) + 2px);
+    padding-top: calc(var(--text-xs) + var(--space-sm) + var(--space-md) + 1px);
     transition:
       opacity 0.5s ease,
       visibility 0.5s ease;
@@ -860,27 +847,28 @@ const currentYear = new Date().getFullYear();
     outline: none;
   }
 
-  /* The pixel rule under each field, with a solid gold bar that steps in
-     from the left on focus */
+  /* A still hairline under each field; the accent bar slides in on focus */
   .field-rule {
     position: absolute;
     left: 2.6rem;
     right: 0;
     bottom: 0;
-    height: 2px;
-    background-image: var(--pixel-rule);
+    height: 1px;
+    background: var(--form-input-border);
     pointer-events: none;
   }
 
   .field-rule::after {
     content: "";
     position: absolute;
-    inset: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
     background: var(--color-accent);
     transform: scaleX(0);
     transform-origin: left;
-    /* Stepped, so the bar advances in blocks rather than sliding */
-    transition: transform 0.35s steps(8, jump-end);
+    transition: transform 0.4s var(--ease-out-expo);
   }
 
   .form-input:focus ~ .field-rule::after {
@@ -912,62 +900,35 @@ const currentYear = new Date().getFullYear();
     color: var(--color-accent);
   }
 
-  /* The key: a square gold block in dark, navy in light, with a stepped
-     colour change rather than a fade */
+  /* The site's pill button, as on /services and the project pages */
   .submit-btn {
     align-self: flex-start;
     margin-top: var(--space-sm);
-    background: var(--pixel-gold);
-    color: #0c1a30;
-    border: none;
-    border-radius: 2px;
-    padding: 0.95rem 1.4rem 0.95rem 1.1rem;
-    font-size: var(--text-sm);
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    font-weight: 700;
-    cursor: pointer;
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 0.75rem;
-    position: relative;
-    transition: transform 160ms var(--ease-out-expo),
-                background-color 0.3s steps(4, jump-end),
-                color 0.3s steps(4, jump-end),
-                box-shadow 0.3s ease;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 4px 4px 0 0 var(--pixel-navy);
-  }
-
-  :global(html.light) .submit-btn {
-    background: var(--color-accent);
-    color: #ffffff;
-    box-shadow: 4px 4px 0 0 var(--pixel-gold);
-  }
-
-  .submit-index {
-    font-size: var(--text-xs);
-    opacity: 0.6;
-    letter-spacing: 0.1em;
+    gap: 0.5rem;
+    padding: var(--space-sm) var(--space-xl);
+    background: var(--color-text);
+    color: var(--color-bg);
+    border: none;
+    border-radius: 100px;
+    font-size: var(--text-base);
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.3s var(--ease-out-expo),
+                background-color 0.3s ease, color 0.3s ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
     .submit-btn:hover {
-      transform: translate(-2px, -2px);
-      background: var(--pixel-navy);
-      color: var(--pixel-gold);
-      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 6px 6px 0 0 var(--pixel-gold);
-    }
-
-    :global(html.light) .submit-btn:hover {
-      background: var(--pixel-gold);
+      transform: translateY(-3px);
+      background: var(--color-accent);
       color: #0c1a30;
-      box-shadow: 6px 6px 0 0 var(--color-accent);
     }
   }
 
   .submit-btn:active {
-    transform: translate(2px, 2px);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 1px 1px 0 0 var(--pixel-navy);
+    transform: translateY(1px);
   }
 
   .submit-btn .arrow {
@@ -985,7 +946,7 @@ const currentYear = new Date().getFullYear();
   }
 
   .submit-btn.sending .arrow {
-    animation: arrow-fly 0.8s steps(6, jump-end) infinite;
+    animation: arrow-fly 0.8s var(--ease-out-quart) infinite;
   }
 
   @keyframes arrow-fly {

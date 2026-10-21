@@ -38,7 +38,10 @@ import { Image } from "astro:assets";
                 />
               </div>
               <div class='project-overlay'>
-                <span class='view-project'>View Project</span>
+                <span class='view-project'>
+                  View project
+                  <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='arrow-icon' aria-hidden='true'><line x1='5' y1='12' x2='19' y2='12'></line><polyline points='12 5 19 12 12 19'></polyline></svg>
+                </span>
               </div>
             </div>
             <div class='project-info'>
@@ -272,17 +275,36 @@ import { Image } from "astro:assets";
     transition: opacity 0.5s ease;
   }
 
+  /* The same outlined mono pill as "All projects", the back links and the
+     cursor toggle, on glass so it reads over the image */
   .view-project {
-    color: var(--color-bg);
-    background: var(--color-text);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-text);
+    background: var(--nav-bg);
+    border: 1px solid var(--nav-border);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     font-size: var(--text-sm);
     font-family: var(--font-mono);
     text-transform: uppercase;
+    letter-spacing: 0.05em;
     font-weight: 600;
     padding: var(--space-sm) var(--space-md);
     border-radius: 100px;
-    transform: translateY(20px) scale(0.9);
-    transition: transform 0.5s var(--ease-out-expo);
+    transform: translateY(20px);
+    transition: transform 0.5s var(--ease-out-expo),
+                background-color 0.4s var(--ease-out-expo),
+                color 0.4s var(--ease-out-expo);
+  }
+
+  .view-project .arrow-icon {
+    transition: transform 0.4s var(--ease-out-expo);
+  }
+
+  .project-card:hover .view-project .arrow-icon {
+    transform: translateX(4px);
   }
 
   .project-card:hover .project-overlay {
