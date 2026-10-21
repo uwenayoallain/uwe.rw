@@ -63,7 +63,13 @@ function letterNoise(n: number) {
   return x - Math.floor(x);
 }
 
+// One instance per element: a second mount (a restored page, a double
+// init) disposes the first, so a line can never carry two rasters.
+const instances = new WeakMap<HTMLElement, PixelHand>();
+
 export function createPixelHand(root: HTMLElement, lineEls: HTMLElement[]): PixelHand | null {
+  instances.get(root)?.dispose();
+  instances.delete(root);
   const buffer = document.createElement("canvas");
   const shadowBuffer = document.createElement("canvas");
   const maybeTileCtx = buffer.getContext("2d", { willReadFrequently: true });
@@ -77,6 +83,7 @@ export function createPixelHand(root: HTMLElement, lineEls: HTMLElement[]): Pixe
   for (const el of lineEls) {
     const charEls = Array.from(el.querySelectorAll<HTMLElement>(".char"));
     if (charEls.length === 0) continue;
+    el.querySelectorAll(".pixel-hand-raster").forEach((old) => old.remove());
     const canvas = document.createElement("canvas");
     canvas.className = "pixel-hand-raster";
     canvas.setAttribute("aria-hidden", "true");
@@ -298,7 +305,7 @@ export function createPixelHand(root: HTMLElement, lineEls: HTMLElement[]): Pixe
   const scheme = window.matchMedia("(prefers-color-scheme: dark)");
   scheme.addEventListener("change", redraw);
 
-  return {
+  const hand: PixelHand = {
     redraw,
     resolve,
     dispose: () => {
@@ -311,6 +318,9 @@ export function createPixelHand(root: HTMLElement, lineEls: HTMLElement[]): Pixe
       // The canvases go with the SplitType revert; drop them here too in
       // case the caller keeps the split
       lines.forEach((l) => l.canvas.remove());
+      if (instances.get(root) === hand) instances.delete(root);
     },
   };
+  instances.set(root, hand);
+  return hand;
 }

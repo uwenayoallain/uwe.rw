@@ -130,6 +130,8 @@
 
     if (!nameEl || !roleEl || !introEl) return;
 
+    // A page restored from the back/forward cache arrives already split
+    if (nameEl.querySelector(".line")) new SplitType(nameEl, { types: "lines,words,chars" }).revert();
     const title = new SplitType(nameEl, { types: "lines,words,chars" });
     const introHeadline = new SplitType(introEl, { types: "lines,words" });
     splitInstances.push(title, introHeadline);
@@ -236,6 +238,13 @@
 
   document.addEventListener("astro:page-load", initHeroOnce);
   document.addEventListener("astro:before-swap", cleanupHero);
+  // Back/forward cache hands the page back with its old state intact; the
+  // canvases and splits are rebuilt from scratch rather than trusted
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    lastBody = null;
+    initHeroOnce();
+  });
   if (document.readyState !== "loading") {
     initHeroOnce();
   }
