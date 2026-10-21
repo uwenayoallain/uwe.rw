@@ -122,6 +122,15 @@ import profileLight from "../assets/uwe-light.png";
   let cleanupFns: (() => void)[] = [];
   let entranceTimeline: gsap.core.Timeline | null = null;
 
+  // 0 navy, 1 gold, 2 blush — indexes into GameOfLife.initColorCaches()
+  function pickCellTone(): 0 | 1 | 2 {
+    const r = Math.random();
+    return r < 0.46 ? 0 : r < 0.86 ? 1 : 2;
+  }
+
+  const TONE_COUNT = 3;
+  const BUCKET_COUNT = TONE_COUNT * 101;
+
   class GameOfLife {
     canvas: HTMLCanvasElement;
     ctx: CanvasRenderingContext2D;
@@ -150,7 +159,7 @@ import profileLight from "../assets/uwe-light.png";
       const ctxOptions = { alpha: true };
       this.ctx = canvas.getContext("2d", ctxOptions) as CanvasRenderingContext2D;
       this.buckets = [];
-      for (let i = 0; i < 202; i++) {
+      for (let i = 0; i < BUCKET_COUNT; i++) {
         this.buckets.push([]);
       }
       this.initColorCaches();
@@ -160,11 +169,13 @@ import profileLight from "../assets/uwe-light.png";
     initColorCaches() {
       this.colorCache = [];
       this.glowCache = [];
+      // Navy carries the field, gold is the accent, blush the rare warm cell
       const colors = [
-        { r: 27, g: 72, b: 123 },  // Navy
-        { r: 244, g: 214, b: 25 }  // Gold
+        { r: 27, g: 72, b: 123 },   // Navy
+        { r: 244, g: 214, b: 25 },  // Gold
+        { r: 234, g: 202, b: 175 }, // Blush
       ];
-      for (let type = 0; type < 2; type++) {
+      for (let type = 0; type < colors.length; type++) {
         const c = colors[type];
         const typeColors = [];
         const typeGlows = [];
@@ -249,7 +260,7 @@ import profileLight from "../assets/uwe-light.png";
           if (x >= 0 && x < this.cols && y >= 0 && y < this.rows) {
             const idx = y * this.cols + x;
             this.grid[idx] = 1;
-            this.colorGrid[idx] = Math.random() < 0.5 ? 0 : 1;
+            this.colorGrid[idx] = pickCellTone();
             this.ageGrid[idx] = 1;
             this.trailGrid[idx] = 1.0;
           }
@@ -315,7 +326,7 @@ import profileLight from "../assets/uwe-light.png";
       const isLightMode = document.documentElement.classList.contains("light");
       const baseOpacity = isLightMode ? 0.65 : 0.85;
 
-      for (let i = 0; i < 202; i++) {
+      for (let i = 0; i < BUCKET_COUNT; i++) {
         this.buckets[i].length = 0;
       }
 
@@ -337,7 +348,7 @@ import profileLight from "../assets/uwe-light.png";
         }
       }
 
-      for (let key = 0; key < 202; key++) {
+      for (let key = 0; key < BUCKET_COUNT; key++) {
         const coords = this.buckets[key];
         if (coords.length === 0) continue;
 
@@ -439,7 +450,7 @@ import profileLight from "../assets/uwe-light.png";
             if (Math.random() < 0.45) {
               const idx = y * this.cols + x;
               this.grid[idx] = 1;
-              this.colorGrid[idx] = Math.random() < 0.5 ? 0 : 1;
+              this.colorGrid[idx] = pickCellTone();
               this.ageGrid[idx] = 1;
               this.trailGrid[idx] = 1.0;
             }
@@ -459,7 +470,7 @@ import profileLight from "../assets/uwe-light.png";
               if (Math.random() < 0.65) {
                 const idx = y * this.cols + x;
                 this.grid[idx] = 1;
-                this.colorGrid[idx] = Math.random() < 0.5 ? 0 : 1;
+                this.colorGrid[idx] = pickCellTone();
                 this.ageGrid[idx] = 1;
                 this.trailGrid[idx] = 1.0;
               }

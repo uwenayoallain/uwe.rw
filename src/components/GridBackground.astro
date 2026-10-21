@@ -9,6 +9,8 @@
 </div>
 
 <script>
+    import { readPixelPalette, randomTint, rgba, type PixelPalette, type RGB } from "../lib/pixel-palette";
+
     // Pointer-following spotlight: lerped CSS vars reveal a brighter patch
     // of grid around the cursor. Skipped on touch and reduced motion.
     let rafId = 0;
@@ -17,12 +19,17 @@
     // --- Pixel dust -------------------------------------------------------
     // A handful of cells on an 18px grid (the image-reveal pitch) fade in
     // and out on slow, offset cycles, so the page shimmers faintly like a
-    // dither pattern settling. The cursor leaves a short trail of cells
-    // behind it. Everything is drawn as whole squares, never soft.
+    // dither pattern settling. Most motes are page ink; roughly a third are
+    // struck in one of the pixel inks (gold, navy, blush, violet), and some
+    // come as two-cell bits, so the field reads as a scatter of coloured
+    // data rather than grey squares. The cursor leaves a short gold trail.
+    // Everything is drawn as whole squares, never soft.
     const DUST_CELL = 18;
     const DUST_DOT = 14;
     const DUST_DENSITY = 0.012; // share of cells alive at once
     const DUST_FPS = 24;
+    const DUST_TINT_SHARE = 0.34; // motes that take a colour instead of ink
+    const DUST_PAIR_SHARE = 0.22; // motes that come as a two-cell bit
 
     interface Mote {
         c: number;
@@ -31,6 +38,8 @@
         period: number;
         peak: number; // max alpha
         trail: boolean;
+        tone: RGB | null; // null = page ink
+        pair: 0 | 1 | 2; // 0 single, 1 a cell to the right, 2 a cell below
     }
 
     let dustRaf = 0;
@@ -39,31 +48,46 @@
     let dustCtx: CanvasRenderingContext2D | null = null;
     let dustCols = 0;
     let dustRows = 0;
-    let dustInk = "255,255,255";
+    let dustPalette: PixelPalette | null = null;
     let dustLast = 0;
     let dustAccum = 0;
     let dustStatic = false;
     let dustCleanup: (() => void)[] = [];
 
-    function readInk() {
-        const c = getComputedStyle(document.documentElement).getPropertyValue("--color-text").trim();
-        // #rgb / #rrggbb → "r,g,b"
-        const hex = c.replace("#", "");
-        if (hex.length === 3 || hex.length === 6) {
-            const full = hex.length === 3 ? hex.split("").map((x) => x + x).join("") : hex;
-            const n = parseInt(full, 16);
-            dustInk = `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
-        }
+    function readPalette() {
+        dustPalette = readPixelPalette();
+        // Motes keep their colour role across a theme flip, not their RGB
+        for (const m of dustMotes) if (m.tone) m.tone = randomTint(dustPalette);
     }
 
     function spawnMote(trail = false, c?: number, r?: number): Mote {
+        const pal = dustPalette;
+        if (trail) {
+            // Gold trail with the odd navy cell, no bits: it has to stay crisp
+            const tone = pal ? (Math.random() < 0.8 ? pal.gold : pal.navy) : null;
+            return {
+                c: c ?? 0,
+                r: r ?? 0,
+                t: 0,
+                period: 0.9 + Math.random() * 0.6,
+                peak: 0.42,
+                trail,
+                tone,
+                pair: 0,
+            };
+        }
+        const tinted = !!pal && Math.random() < DUST_TINT_SHARE;
+        const roll = Math.random();
         return {
             c: c ?? Math.floor(Math.random() * dustCols),
             r: r ?? Math.floor(Math.random() * dustRows),
             t: 0,
-            period: trail ? 0.9 + Math.random() * 0.6 : 3 + Math.random() * 6,
-            peak: trail ? 0.28 : 0.05 + Math.random() * 0.07,
+            period: 3 + Math.random() * 6,
+            // Colour needs a little more alpha than ink to register at all
+            peak: tinted ? 0.14 + Math.random() * 0.12 : 0.05 + Math.random() * 0.07,
             trail,
+            tone: tinted && pal ? randomTint(pal) : null,
+            pair: roll < DUST_PAIR_SHARE ? (roll < DUST_PAIR_SHARE / 2 ? 1 : 2) : 0,
         };
     }
 
@@ -111,8 +135,17 @@
             const env = Math.sin((m.t / m.period) * Math.PI);
             const alpha = Math.round(env * env * m.peak * 8) / 8;
             if (alpha <= 0) continue;
-            ctx.fillStyle = `rgba(${dustInk},${alpha.toFixed(3)})`;
-            ctx.fillRect(m.c * DUST_CELL + offset, m.r * DUST_CELL + offset, DUST_DOT, DUST_DOT);
+            const ink = m.tone ?? dustPalette?.ink ?? [255, 255, 255];
+            ctx.fillStyle = rgba(ink, alpha);
+            const x = m.c * DUST_CELL + offset;
+            const y = m.r * DUST_CELL + offset;
+            ctx.fillRect(x, y, DUST_DOT, DUST_DOT);
+            // The second cell of a bit, one step over, at a dither step less
+            if (m.pair) {
+                ctx.fillStyle = rgba(ink, Math.max(0, alpha - 1 / 8));
+                if (m.pair === 1) ctx.fillRect(x + DUST_CELL, y, DUST_DOT, DUST_DOT);
+                else ctx.fillRect(x, y + DUST_CELL, DUST_DOT, DUST_DOT);
+            }
         }
 
         while (ambientCount < baseline) {
@@ -153,7 +186,7 @@
         if (!dustCanvas || !dustCtx) return;
 
         dustStatic = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        readInk();
+        readPalette();
         sizeDust();
 
         const onResize = () => {
@@ -164,11 +197,20 @@
         dustCleanup.push(() => window.removeEventListener("resize", onResize));
 
         const themeObserver = new MutationObserver(() => {
-            readInk();
+            readPalette();
             if (dustStatic) drawDust(0);
         });
         themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
         dustCleanup.push(() => themeObserver.disconnect());
+
+        // System theme flips do not touch the class list
+        const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+        const onScheme = () => {
+            readPalette();
+            if (dustStatic) drawDust(0);
+        };
+        scheme.addEventListener("change", onScheme);
+        dustCleanup.push(() => scheme.removeEventListener("change", onScheme));
 
         if (dustStatic) {
             // One still frame of settled dust, no loop
