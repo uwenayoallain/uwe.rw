@@ -4,7 +4,7 @@ const items = [
   "Software Developer",
   "Kigali · Rwanda",
   "uwe.rw",
-  "Open source",
+  "Let's build something",
 ];
 // Repeat so one copy is always wider than the viewport
 const sequence = [...items, ...items, ...items];
@@ -30,10 +30,11 @@ const sequence = [...items, ...items, ...items];
     overflow: hidden;
     background-color: var(--color-brand-navy);
     color: var(--color-brand-gold);
-    /* Pixel-dot rules instead of solid hairlines — the site's dither language */
+    /* Pixel-dot rules instead of solid hairlines — the site's dither
+       language, in its plain static form here */
     border-top: 3px solid transparent;
     border-bottom: 3px solid transparent;
-    border-image: var(--pixel-rule) 3;
+    border-image: var(--pixel-rule-static) 3;
     padding: 14px 0;
     position: relative;
     z-index: 1;

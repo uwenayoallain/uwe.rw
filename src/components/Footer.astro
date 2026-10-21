@@ -34,9 +34,10 @@ const currentYear = new Date().getFullYear();
     <div class='footer-content'>
       <div class='footer-grid'>
         <div class='cta-wrapper'>
-          <!-- Echoes the hero: "where the data is the hard part" -->
-          <h2 class='cta-text text-giant font-mono'>
-            BRING<br />THE HARD<br />PART
+          <!-- Echoes the hero, in the same pixel handwriting: "where the data
+               is the hard part" -->
+          <h2 class='cta-text text-giant pixel-hand'>
+            Bring<br />the hard<br />part
           </h2>
         </div>
 
@@ -157,10 +158,12 @@ const currentYear = new Date().getFullYear();
   import gsap from "gsap";
   import { ScrollTrigger } from "gsap/ScrollTrigger";
   import SplitType from "split-type";
+  import { createPixelHand, type PixelHand } from "../lib/pixel-hand";
 
   gsap.registerPlugin(ScrollTrigger);
 
   let splitCta: SplitType | null = null;
+  let ctaHand: PixelHand | null = null;
   let ctaScrollTrigger: ScrollTrigger | null = null;
 
   // Signal Horizon — layered waveforms drifting at the footer's base, resolved
@@ -525,6 +528,10 @@ const currentYear = new Date().getFullYear();
 
   function cleanupFooter() {
     cleanupHorizon();
+    if (ctaHand) {
+      ctaHand.dispose();
+      ctaHand = null;
+    }
     if (splitCta) {
       splitCta.revert();
       splitCta = null;
@@ -551,43 +558,51 @@ const currentYear = new Date().getFullYear();
     if (ctaText) {
       splitCta = new SplitType(ctaText, { types: "lines,words,chars" });
 
+      // The same pixel handwriting as the hero name, with the same resolve
+      // on hover. The raster paints each letter in its --name-ink, so the
+      // per-letter colour toggle below drives that and asks for a repaint.
+      ctaHand = createPixelHand(ctaText, (splitCta.lines ?? []) as HTMLElement[]);
+
       if (splitCta.chars) {
-        const gold = "var(--color-brand-gold)";
-        const navy = "var(--color-brand-navy)";
+        const inks = ["var(--pixel-gold)", "var(--pixel-navy)"];
 
         splitCta.chars.forEach((char) => {
-          char.style.transition = "color 0.4s var(--ease-out-expo)";
-          let colorIndex = 0;
+          let inkIndex = 0;
+          let resetTimer = 0;
 
           char.addEventListener("mouseenter", () => {
-            const colors = [gold, navy];
-            char.style.color = colors[colorIndex];
-            colorIndex = (colorIndex + 1) % colors.length;
+            window.clearTimeout(resetTimer);
+            char.style.setProperty("--name-ink", inks[inkIndex]);
+            inkIndex = (inkIndex + 1) % inks.length;
+            ctaHand?.redraw();
           });
 
           char.addEventListener("mouseleave", () => {
-            setTimeout(() => {
-              if (char) char.style.color = "";
+            resetTimer = window.setTimeout(() => {
+              char.style.removeProperty("--name-ink");
+              ctaHand?.redraw();
             }, 800);
           });
         });
       }
 
-      if (splitCta.words) {
+      // Lines rise in, not words: each line's raster canvas rides with it
+      if (splitCta.lines) {
         const isViewTransition = document.documentElement.classList.contains("js-loaded");
 
         if (isViewTransition) {
-          gsap.set(splitCta.words, { y: 0, opacity: 1 });
+          gsap.set(splitCta.lines, { y: 0, opacity: 1 });
         } else {
-          gsap.set(splitCta.words, { y: 40, opacity: 0 });
+          gsap.set(splitCta.lines, { y: 40, opacity: 0 });
 
-          const animation = gsap.to(splitCta.words, {
+          const animation = gsap.to(splitCta.lines, {
             y: 0,
             opacity: 1,
-            stagger: 0.06,
+            stagger: 0.08,
             duration: 0.7,
             ease: "power3.out",
             paused: true,
+            onComplete: () => ctaHand?.redraw(),
           });
 
           ctaScrollTrigger = ScrollTrigger.create({
@@ -680,17 +695,14 @@ const currentYear = new Date().getFullYear();
     z-index: 1;
   }
 
+  /* Face, ink, shadow and raster come from .pixel-hand in global.css */
   .cta-text {
-    line-height: 0.8;
-    letter-spacing: -0.05em;
+    line-height: 0.95;
     margin-bottom: var(--space-2xl);
-    color: var(--color-text);
-    transition: color 0.3s ease;
     cursor: default;
-    font-size: clamp(3rem, 11.5vw, 10.5rem);
-    font-weight: 800;
-    /* Cap tops paint right at the box edge with line-height 0.8; the footer's
-       overflow:hidden shaves them when the heading sits flush at its top */
+    font-size: clamp(3.5rem, 12vw, 11rem);
+    /* Ascenders paint near the box edge; the footer's overflow:hidden would
+       shave them when the heading sits flush at its top */
     padding-top: 0.08em;
   }
 

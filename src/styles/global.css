@@ -243,3 +243,41 @@ a {
         transition-duration: 0.01ms !important;
     }
 }
+/* Pixel hand — the site's own pixel handwriting (src/lib/pixel-hand.ts).
+   The element keeps its real text, transparent, and a canvas per line
+   paints it; letters take their ink and shadow from --name-ink and
+   --name-shadow, which a line or a single letter can override. */
+.pixel-hand {
+    --name-ink: var(--color-text);
+    --name-shadow: var(--pixel-navy);
+    font-family: var(--font-hand);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    text-transform: none;
+    color: transparent;
+}
+
+/* Without JS there is no raster, so show the hand face itself */
+html:not(.js) .pixel-hand,
+html:not(.js) .pixel-hand * {
+    color: var(--name-ink);
+}
+
+.pixel-hand .line {
+    position: relative;
+}
+
+.pixel-hand-raster {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    image-rendering: pixelated;
+}
+
+.pixel-hand ::selection,
+.pixel-hand .char::selection {
+    color: var(--color-bg);
+    background: var(--color-accent);
+}

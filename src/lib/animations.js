@@ -207,6 +207,14 @@ function initMagneticLinks() {
     });
 }
 
+// A reveal should not start while most of the element is still below the
+// fold: trigger once its bottom edge is inside the viewport. Elements taller
+// than most of the viewport can never satisfy that, so they go at the
+// halfway point instead.
+function revealStart(el) {
+    return () => (el.offsetHeight > window.innerHeight * 0.8 ? 'top 50%' : 'bottom 96%');
+}
+
 function initProjectCardsAnimation() {
     if (prefersReducedMotion()) return;
 
@@ -225,8 +233,8 @@ function initProjectCardsAnimation() {
         const cover = imageContainer ? coverElement(imageContainer) : null;
 
         ScrollTrigger.create({
-            trigger: card,
-            start: 'top 90%',
+            trigger: imageContainer || card,
+            start: revealStart(imageContainer || card),
             onEnter: () => {
                 const delay = (i % 2) * MOTION.stagger;
                 gsap.to(card, {
@@ -259,7 +267,7 @@ function initPixelReveals() {
         if (!cover) return;
         ScrollTrigger.create({
             trigger: el,
-            start: 'top 88%',
+            start: revealStart(el),
             onEnter: () => dissolveCover(cover, 650),
             once: true,
         });

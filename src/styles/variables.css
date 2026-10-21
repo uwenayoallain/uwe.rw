@@ -1,3 +1,11 @@
+/* The pixel rule's drift offset. Registered so it interpolates; engines
+   without @property leave the rule still. */
+@property --rule-shift {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+}
+
 :root {
     /* Colors - Premium Cinematic Theme */
     --color-bg: #030303;
@@ -21,6 +29,7 @@
     --pixel-violet: #A78BFA;
     /* Gold at three quarters over the dark ground, for the rule's tick */
     --pixel-rule-tick: #B7A113;
+    --pixel-rule-dot: rgba(255, 255, 255, 0.22);
 
     --nav-bg: rgba(10, 10, 14, 0.82);
     --nav-border: rgba(255, 255, 255, 0.12);
@@ -64,18 +73,30 @@
     --space-2xl: 8rem;
     --space-3xl: 12rem;
 
-    /* Pixel rule — hairline dividers as rows of square dots (dither language),
-       with a gold tick every eighth dot so the rule reads as a ruler */
+    /* Pixel rule — hairline dividers as rows of 2px squares (dither language)
+       with a gold tick every eighth square. The ticks drift slowly along the
+       line (--rule-shift, animated on :root below), so the rules read as
+       data moving rather than a dotted border. --pixel-rule-static is the
+       plain, still form for the marquee. */
+    --pixel-rule-static: repeating-linear-gradient(90deg, var(--color-border) 0 3px, transparent 3px 6px);
     --pixel-rule: repeating-linear-gradient(
         90deg,
-        var(--pixel-rule-tick) 0 3px, transparent 3px 6px,
-        var(--color-border) 6px 9px, transparent 9px 12px,
-        var(--color-border) 12px 15px, transparent 15px 18px,
-        var(--color-border) 18px 21px, transparent 21px 24px,
-        var(--color-border) 24px 27px, transparent 27px 30px,
-        var(--color-border) 30px 33px, transparent 33px 36px,
-        var(--color-border) 36px 39px, transparent 39px 42px,
-        var(--color-border) 42px 45px, transparent 45px 48px
+        var(--pixel-rule-tick) calc(0px + var(--rule-shift)) calc(2px + var(--rule-shift)),
+        transparent calc(2px + var(--rule-shift)) calc(6px + var(--rule-shift)),
+        var(--pixel-rule-dot) calc(6px + var(--rule-shift)) calc(8px + var(--rule-shift)),
+        transparent calc(8px + var(--rule-shift)) calc(12px + var(--rule-shift)),
+        var(--pixel-rule-dot) calc(12px + var(--rule-shift)) calc(14px + var(--rule-shift)),
+        transparent calc(14px + var(--rule-shift)) calc(18px + var(--rule-shift)),
+        var(--pixel-rule-dot) calc(18px + var(--rule-shift)) calc(20px + var(--rule-shift)),
+        transparent calc(20px + var(--rule-shift)) calc(24px + var(--rule-shift)),
+        var(--pixel-rule-dot) calc(24px + var(--rule-shift)) calc(26px + var(--rule-shift)),
+        transparent calc(26px + var(--rule-shift)) calc(30px + var(--rule-shift)),
+        var(--pixel-rule-dot) calc(30px + var(--rule-shift)) calc(32px + var(--rule-shift)),
+        transparent calc(32px + var(--rule-shift)) calc(36px + var(--rule-shift)),
+        var(--pixel-rule-dot) calc(36px + var(--rule-shift)) calc(38px + var(--rule-shift)),
+        transparent calc(38px + var(--rule-shift)) calc(42px + var(--rule-shift)),
+        var(--pixel-rule-dot) calc(42px + var(--rule-shift)) calc(44px + var(--rule-shift)),
+        transparent calc(44px + var(--rule-shift)) calc(48px + var(--rule-shift))
     );
 
     /* Layout */
@@ -113,6 +134,7 @@
         --pixel-blush: #D49A6A;
         --pixel-violet: #6D28D9;
         --pixel-rule-tick: #D6BE49;
+        --pixel-rule-dot: rgba(0, 0, 0, 0.18);
 
         --nav-bg: rgba(255, 255, 255, 0.88);
         --nav-border: rgba(0, 0, 0, 0.08);
@@ -149,6 +171,7 @@
     --pixel-blush: #D49A6A;
     --pixel-violet: #6D28D9;
     --pixel-rule-tick: #D6BE49;
+    --pixel-rule-dot: rgba(0, 0, 0, 0.18);
 
     --nav-bg: rgba(255, 255, 255, 0.88);
     --nav-border: rgba(0, 0, 0, 0.08);
@@ -162,4 +185,19 @@
     --color-submit-btn-bg: var(--color-accent);
     --color-submit-btn-text: #ffffff;
     --color-submit-btn-border: var(--color-accent);
+}
+/* One period of the pixel rule per cycle, so the loop is seamless */
+@keyframes pixel-rule-drift {
+    from { --rule-shift: 0px; }
+    to { --rule-shift: 48px; }
+}
+
+:root {
+    animation: pixel-rule-drift 6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        animation: none;
+    }
 }
