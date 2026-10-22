@@ -1,0 +1,40 @@
+---
+// The build log: a terminal window printing the post's own facts. On hover
+// the lines type themselves in; the caret always blinks.
+import CoverFrame from "./CoverFrame.astro";
+
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+
+const TX = 232;
+const TY = 128;
+const TW = 816;
+const TH = 540;
+const lines: [string, string][] = [
+  ["› cat build-log.md", "var(--cv-ink)"],
+  ["# Hello World", "var(--cv-gold)"],
+  ["started: 30 Oct 2025", "var(--cv-text-muted)"],
+  ["stack: Astro 7 · Tailwind 4 · GSAP · Lenis", "var(--cv-text-muted)"],
+  ["background: Conway's Game of Life", "var(--cv-text-muted)"],
+  ["shell: uwe.sh v1.3.0", "var(--cv-text-muted)"],
+  ["ai: wrote the code, never the claims", "var(--cv-blush)"],
+];
+---
+
+<CoverFrame label='Hello World: a terminal window printing the build log of this site' index='LOG' name='Hello World' accent='gold' class={className}>
+  <!-- Window with an offset pixel shadow -->
+  <rect x={TX + 12} y={TY + 12} width={TW} height={TH} fill='var(--cv-shadow)' shape-rendering='crispEdges' />
+  <rect x={TX} y={TY} width={TW} height={TH} fill='var(--cv-panel)' stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
+  <rect x={TX} y={TY} width={TW} height='44' fill='var(--cv-line)' shape-rendering='crispEdges' />
+  {[0, 1, 2].map((i) => (
+    <rect x={TX + 20 + i * 24} y={TY + 16} width='12' height='12' fill={i === 0 ? "var(--cv-gold)" : "#F3F3F3"} opacity={i === 0 ? 1 : 0.6} shape-rendering='crispEdges' />
+  ))}
+  <text x={TX + TW / 2} y={TY + 30} font-size='17' letter-spacing='3' text-anchor='middle' fill='#F3F3F3' style='font-family: var(--font-mono)'>UWE.SH — ~/writing</text>
+
+  {lines.map(([text, ink], i) => (
+    <text class='cv-anim-type' style={`--i: ${i * 4}`} x={TX + 36} y={TY + 100 + i * 50} font-size='26' fill={ink} style='font-family: var(--font-mono)'>{text}</text>
+  ))}
+  <rect class='cv-anim-blink' x={TX + 36} y={TY + 100 + lines.length * 50 - 22} width='16' height='30' fill='var(--cv-gold)' shape-rendering='crispEdges' />
+</CoverFrame>

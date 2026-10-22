@@ -4,6 +4,7 @@ import PageHero from "../../components/PageHero.astro";
 import { getCollection } from "astro:content";
 import { Image } from "astro:assets";
 import { shouldShowPost } from "../../config/site";
+import { postCovers } from "../../data/post-covers";
 
 const posts = (await getCollection("posts"))
     .filter((post) => shouldShowPost(post.data.draft))
@@ -25,14 +26,17 @@ const posts = (await getCollection("posts"))
                 {
                     posts.length > 0 ? (
                         <div class="blog-grid">
-                            {posts.map((post) => (
+                            {posts.map((post) => {
+                                const Cover = postCovers[post.id];
+                                return (
                                 <a
                                     href={`/blog/${post.id}/`}
-                                    class="blog-card fade-up"
+                                    class="blog-card fade-up cv-hover"
                                     data-post-slug={post.id}
                                 >
                                     <div class="blog-image-container" data-pixel-reveal>
-                                        {post.data.heroImage && (
+                                        {Cover && <Cover class="blog-image" />}
+                                        {!Cover && post.data.heroImage && (
                                             <Image
                                                 src={post.data.heroImage}
                                                 alt={post.data.title}
@@ -41,7 +45,7 @@ const posts = (await getCollection("posts"))
                                                 loading="lazy"
                                             />
                                         )}
-                                        {post.data.heroImageDark && (
+                                        {!Cover && post.data.heroImageDark && (
                                             <Image
                                                 src={post.data.heroImageDark}
                                                 alt={post.data.title}
@@ -78,7 +82,8 @@ const posts = (await getCollection("posts"))
                                         </p>
                                     </div>
                                 </a>
-                            ))}
+                                );
+                            })}
                         </div>
                     ) : (
                         <div class="empty-state fade-up">

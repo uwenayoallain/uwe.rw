@@ -1,5 +1,6 @@
 ---
 import { getCollection } from "astro:content";
+import { postCovers } from "../data/post-covers";
 import { shouldShowPost } from "../config/site";
 
 const posts = (await getCollection("posts"))
@@ -22,6 +23,8 @@ const posts = (await getCollection("posts"))
             <a
               href={`/blog/${post.id}`}
               class='blog-link'
+              data-post={post.id}
+              data-cover={postCovers[post.id] ? "1" : ""}
               data-image={post.data.heroImage?.src || ""}
               data-image-dark={
                 post.data.heroImageDark?.src ||
@@ -49,9 +52,17 @@ const posts = (await getCollection("posts"))
     </div>
   </div>
 
-  <div class='blog-preview-image'>
+  <div class='blog-preview-image cv-live'>
     <div class='preview-inner'>
       <img src='' alt='Blog Preview' id='preview-img' />
+      {posts.map((post) => {
+        const Cover = postCovers[post.id];
+        return Cover ? (
+          <div class='preview-cover' data-preview={post.id}>
+            <Cover />
+          </div>
+        ) : null;
+      })}
     </div>
   </div>
 </section>
@@ -145,8 +156,17 @@ const posts = (await getCollection("posts"))
           const lightImage = link.getAttribute("data-image");
           const darkImage = link.getAttribute("data-image-dark");
           const imageUrl = isDark ? darkImage || lightImage : lightImage;
-          if (imageUrl) {
-            previewImg.src = imageUrl;
+          // A drawn cover wins over the frontmatter image
+          const slug = link.getAttribute("data-post");
+          let hasCover = false;
+          previewContainer.querySelectorAll<HTMLElement>(".preview-cover").forEach((el) => {
+            const active = el.dataset.preview === slug;
+            el.classList.toggle("is-active", active);
+            if (active) hasCover = true;
+          });
+          previewImg.style.display = hasCover ? "none" : "";
+          if (!hasCover && imageUrl) previewImg.src = imageUrl;
+          if (hasCover || imageUrl) {
             gsap.to(previewContainer, {
               scale: 1,
               opacity: 1,
@@ -289,6 +309,7 @@ const posts = (await getCollection("posts"))
   }
 
   .preview-inner {
+    position: relative;
     width: 100%;
     height: 100%;
     overflow: hidden;
@@ -299,6 +320,16 @@ const posts = (await getCollection("posts"))
     width: 100%;
     height: 100%;
     object-fit: cover;
+    display: block;
+  }
+
+  .preview-cover {
+    position: absolute;
+    inset: 0;
+    display: none;
+  }
+
+  .preview-cover.is-active {
     display: block;
   }
 

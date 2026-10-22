@@ -1,7 +1,7 @@
 ---
-// Simple Calculator: one input, a live answer, and the parser that makes it
-// work. The token strip shows what the tokenizer hands the shunting-yard
-// parser for the expression on the line.
+// Simple Calculator: one input, a live answer, and the parser behind it. On
+// hover the expression types itself in, token by token, and the answer
+// lands.
 import CoverFrame from "./CoverFrame.astro";
 
 interface Props {
@@ -9,12 +9,12 @@ interface Props {
 }
 const { class: className } = Astro.props;
 
-const X0 = 176;
-const W = 928;
+const X0 = 112;
+const W = 1056;
 const expression = "2pi(3 + 4)^2 of 50%";
-// 2π · 49 · 0.5
 const result = (2 * Math.PI * 49 * 0.5).toFixed(2);
-
+const glyphs = expression.split("");
+const ADV = 25.2; // advance of the 42px mono face
 const tokens: [string, "num" | "op" | "paren" | "fn"][] = [
   ["2", "num"],
   ["pi", "fn"],
@@ -30,46 +30,48 @@ const tokens: [string, "num" | "op" | "paren" | "fn"][] = [
 ];
 const tokenInk = { num: "var(--cv-ink)", op: "var(--cv-gold)", paren: "var(--cv-line)", fn: "var(--cv-violet)" };
 let tx = X0;
-const chips = tokens.map(([text, kind]) => {
-  const w = 28 + text.length * 14;
-  const chip = { text, kind, x: tx, w };
+const chips = tokens.map(([text, kind], i) => {
+  const w = 30 + text.length * 15;
+  const chip = { text, kind, x: tx, w, i };
   tx += w + 12;
   return chip;
 });
-
 const history = ["phi^2 - phi = 1", "tau / 4 = 1.5708", "1,000 * 1.5% = 15"];
 ---
 
-<CoverFrame label='Simple Calculator: one input line with a live answer, the tokens the parser reads from it, and a short history' class={className}>
-  <!-- Token strip -->
-  <text x={X0} y='164' font-size='17' letter-spacing='2' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>TOKENS → SHUNTING-YARD → RPN</text>
+<CoverFrame label='Simple Calculator: one input line with a live answer, the tokens the parser reads from it, and a short history' index='04' name='Simple Calculator' accent='violet' class={className}>
+  <!-- Token strip: the parser's view, typed in on hover -->
+  <text x={X0} y='146' font-size='17' letter-spacing='3' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>TOKENS → SHUNTING-YARD → RPN</text>
   {chips.map((c) => (
-    <g>
-      <rect x={c.x} y='184' width={c.w} height='36' fill='var(--cv-panel)' stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
-      <text x={c.x + c.w / 2} y='209' font-size='18' font-weight='700' text-anchor='middle' fill={tokenInk[c.kind]} style='font-family: var(--font-mono)'>{c.text}</text>
+    <g class='cv-anim-type' style={`--i: ${c.i}`}>
+      <rect x={c.x} y='168' width={c.w} height='40' fill='var(--cv-panel)' stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
+      <text x={c.x + c.w / 2} y='195' font-size='19' font-weight='700' text-anchor='middle' fill={tokenInk[c.kind]} style='font-family: var(--font-mono)'>{c.text}</text>
     </g>
   ))}
 
-  <!-- The input line -->
-  <rect x={X0} y='272' width={W} height='88' fill='var(--cv-panel)' stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
-  <text x={X0 + 32} y='328' font-size='36' font-weight='700' fill='var(--cv-gold)' style='font-family: var(--font-mono)'>›</text>
-  <text x={X0 + 72} y='328' font-size='38' fill='var(--cv-ink)' style='font-family: var(--font-mono)'>{expression}</text>
-  <rect x={X0 + 72 + expression.length * 22.9 + 8} y='296' width='16' height='40' fill='var(--cv-gold)' shape-rendering='crispEdges'>
-    <animate attributeName='opacity' values='1;1;0;0' keyTimes='0;0.5;0.5;1' dur='1.1s' repeatCount='indefinite' />
-  </rect>
+  <!-- The input line, with an offset pixel shadow -->
+  <rect x={X0 + 12} y='272' width={W} height='100' fill='var(--cv-shadow)' shape-rendering='crispEdges' />
+  <rect x={X0} y='260' width={W} height='100' fill='var(--cv-panel)' stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
+  <text x={X0 + 32} y='324' font-size='42' font-weight='700' fill='var(--cv-gold)' style='font-family: var(--font-mono)'>›</text>
+  {glyphs.map((g, i) => (
+    <text class='cv-anim-type' style={`--i: ${i}`} x={X0 + 76 + i * ADV} y='324' font-size='42' fill='var(--cv-ink)' style='font-family: var(--font-mono)'>{g === " " ? " " : g}</text>
+  ))}
+  <rect class='cv-anim-blink' x={X0 + 76 + glyphs.length * ADV + 8} y='290' width='18' height='44' fill='var(--cv-gold)' shape-rendering='crispEdges' />
 
-  <!-- Live answer -->
-  <text x={X0 + 72} y='452' font-size='80' font-weight='700' fill='var(--cv-gold)' style='font-family: var(--font-mono)'>= {result}</text>
-  <text x={X0 + W} y='452' font-size='17' letter-spacing='2' text-anchor='end' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>LIVE · NO EVAL</text>
+  <!-- The answer, landing after the typing -->
+  <g class='cv-anim-land' style={`--i: ${glyphs.length}`}>
+    <text x={X0 + 76} y='476' font-size='96' font-weight='700' letter-spacing='-3' fill='var(--cv-gold)' style='font-family: var(--font-mono)'>= {result}</text>
+  </g>
+  <text x={X0 + W} y='476' font-size='17' letter-spacing='3' text-anchor='end' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>LIVE · NO EVAL</text>
 
-  <line x1={X0} y1='500' x2={X0 + W} y2='500' stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
+  <line x1={X0} y1='520' x2={X0 + W} y2='520' stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
 
   <!-- History -->
-  <text x={X0} y='540' font-size='17' letter-spacing='2' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>HISTORY</text>
+  <text x={X0} y='560' font-size='17' letter-spacing='3' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>HISTORY</text>
   {history.map((h, i) => (
-    <text x={X0 + 72} y={584 + i * 44} font-size='24' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>{h}</text>
-  ))}
-  {history.map((_, i) => (
-    <text x={X0 + 32} y={584 + i * 44} font-size='22' fill='var(--cv-muted)' style='font-family: var(--font-mono)'>›</text>
+    <g>
+      <text x={X0 + 32} y={604 + i * 44} font-size='22' fill='var(--cv-muted)' style='font-family: var(--font-mono)'>›</text>
+      <text x={X0 + 76} y={604 + i * 44} font-size='24' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>{h}</text>
+    </g>
   ))}
 </CoverFrame>

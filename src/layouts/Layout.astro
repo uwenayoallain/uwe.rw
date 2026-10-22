@@ -64,6 +64,9 @@ const ogImage = new URL("/og-image.png", Astro.site ?? Astro.url).href;
   </head>
   <body>
     <GridBackground />
+    <!-- The page frame: a rail down each side of the content column with
+         hatched gutters outside, top to bottom (see global.css) -->
+    <div class='page-frame' aria-hidden='true'><div class='page-frame-rail'></div></div>
     <Navbar />
     <script>
       import { initAnimations, cleanupAnimations } from "../lib/animations.js";

@@ -101,6 +101,9 @@
 
     /* Layout */
     --container-width: 1440px;
+    /* Gutter outside the page frame's rails (hatched) */
+    --frame-gutter: clamp(12px, 4vw, 64px);
+    --frame-hatch: rgba(255, 255, 255, 0.05);
     --radius-sm: 8px;
     --radius-md: 16px;
     --radius-lg: 24px;
@@ -135,6 +138,7 @@
         --pixel-violet: #6D28D9;
         --pixel-rule-tick: #D6BE49;
         --pixel-rule-dot: rgba(0, 0, 0, 0.18);
+        --frame-hatch: rgba(27, 72, 123, 0.08);
 
         --nav-bg: rgba(255, 255, 255, 0.88);
         --nav-border: rgba(0, 0, 0, 0.08);
@@ -172,6 +176,7 @@
     --pixel-violet: #6D28D9;
     --pixel-rule-tick: #D6BE49;
     --pixel-rule-dot: rgba(0, 0, 0, 0.18);
+    --frame-hatch: rgba(27, 72, 123, 0.08);
 
     --nav-bg: rgba(255, 255, 255, 0.88);
     --nav-border: rgba(0, 0, 0, 0.08);

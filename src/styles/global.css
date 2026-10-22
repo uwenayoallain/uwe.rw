@@ -123,9 +123,10 @@ a {
 }
 
 .container {
-    max-width: var(--container-width);
+    /* The content column sits between the page frame's rails */
+    max-width: min(var(--container-width), 100% - 2 * var(--frame-gutter));
     margin: 0 auto;
-    padding: 0 var(--space-sm);
+    padding: 0 clamp(var(--space-sm), 2.5vw, var(--space-md));
 }
 
 /* Tablet (769–1024px): widen the flat 16px gutters to 32px so content on
@@ -257,10 +258,21 @@ a {
     color: transparent;
 }
 
+/* The split lines, words and letters carry the transparency themselves:
+   Chromium paints text that only inherits a transparent colour from the
+   heading, which showed the hand face twice under the raster. */
+.pixel-hand .line,
+.pixel-hand .word,
+.pixel-hand .char {
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+}
+
 /* Without JS there is no raster, so show the hand face itself */
 html:not(.js) .pixel-hand,
 html:not(.js) .pixel-hand * {
     color: var(--name-ink);
+    -webkit-text-fill-color: var(--name-ink);
 }
 
 .pixel-hand .line {
@@ -321,4 +333,185 @@ html.light .project-cover {
     --cv-muted: #DAD6CB;
     --cv-text-muted: #7A776E;
     --cv-gold: #DCBA12;
+}
+
+/* Page frame — a hairline rail down each side of the content column and a
+   diagonal hatch in the gutters outside it, running the full height of
+   every page. Fixed, so it is continuous top to bottom. */
+.page-frame {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+}
+
+.page-frame-rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: min(var(--container-width), 100% - 2 * var(--frame-gutter));
+    transform: translateX(-50%);
+    border-left: 1px solid var(--color-border);
+    border-right: 1px solid var(--color-border);
+}
+
+.page-frame::before,
+.page-frame::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: calc((100% - min(var(--container-width), 100% - 2 * var(--frame-gutter))) / 2);
+    background-image: repeating-linear-gradient(315deg, var(--frame-hatch) 0, var(--frame-hatch) 1px, transparent 1px, transparent 50%);
+    background-size: 10px 10px;
+}
+
+.page-frame::before {
+    left: 0;
+}
+
+.page-frame::after {
+    right: 0;
+}
+
+/* Covers: the offset pixel shadow under panels, and the hover motion.
+   Hosts carry .cv-hover (animate while hovered) or .cv-live (always). */
+.project-cover {
+    --cv-shadow: rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-color-scheme: light) {
+    html:not(.dark) .project-cover {
+        --cv-shadow: rgba(27, 72, 123, 0.14);
+    }
+}
+
+html.light .project-cover {
+    --cv-shadow: rgba(27, 72, 123, 0.14);
+}
+
+.project-cover .cv-scene,
+.project-cover [class*="cv-anim-"] {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.project-cover .cv-scene {
+    transition: transform 0.7s var(--ease-out-expo);
+}
+
+.project-cover .cv-anim-blink {
+    animation: cv-blink 1.1s steps(2, jump-none) infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .cv-hover:hover .project-cover .cv-scene {
+        transform: scale(1.025);
+    }
+
+    :is(.cv-hover:hover, .cv-live) .project-cover .cv-anim-scroll {
+        animation: cv-scroll 2.4s linear infinite;
+    }
+
+    :is(.cv-hover:hover, .cv-live) .project-cover .cv-anim-thumb {
+        animation: cv-thumb 2.4s ease-in-out infinite alternate;
+    }
+
+    :is(.cv-hover:hover, .cv-live) .project-cover .cv-anim-pulse {
+        animation: cv-pulse 1.2s ease-in-out infinite alternate;
+    }
+
+    :is(.cv-hover:hover, .cv-live) .project-cover .cv-anim-hop {
+        animation: cv-hop 1.1s cubic-bezier(0.3, 0, 0.2, 1) infinite alternate;
+    }
+
+    :is(.cv-hover:hover, .cv-live) .project-cover .cv-anim-rise {
+        transform-origin: bottom;
+        animation: cv-rise 1.4s ease-in-out infinite alternate;
+    }
+
+    :is(.cv-hover:hover, .cv-live) .project-cover .cv-anim-light {
+        animation: cv-light 1.8s steps(1, jump-none) infinite;
+        animation-delay: calc(var(--i, 0) * 0.18s);
+    }
+
+    :is(.cv-hover:hover, .cv-live) .project-cover .cv-anim-grow {
+        transform-origin: left;
+        animation: cv-grow 0.7s var(--ease-out-expo) both;
+        animation-delay: calc(var(--i, 0) * 0.12s);
+    }
+
+    :is(.cv-hover:hover, .cv-live) .project-cover .cv-anim-draw {
+        stroke-dasharray: 1;
+        animation: cv-draw 0.6s ease-out both;
+        animation-delay: calc(var(--i, 0) * 0.15s);
+    }
+
+    :is(.cv-hover:hover, .cv-live) .project-cover .cv-anim-type {
+        animation: cv-type 0.05s steps(1, jump-none) both;
+        animation-delay: calc(var(--i, 0) * 0.055s);
+    }
+
+    :is(.cv-hover:hover, .cv-live) .project-cover .cv-anim-land {
+        animation: cv-land 0.35s var(--ease-out-expo) both;
+        animation-delay: calc(var(--i, 0) * 0.055s + 0.1s);
+    }
+}
+
+@keyframes cv-scroll {
+    from { transform: translateY(0); }
+    to { transform: translateY(var(--cv-scroll, -400px)); }
+}
+
+@keyframes cv-thumb {
+    from { transform: translateY(0); }
+    to { transform: translateY(-420px); }
+}
+
+@keyframes cv-pulse {
+    from { opacity: 0.35; }
+    to { opacity: 1; }
+}
+
+@keyframes cv-hop {
+    0% { transform: translate(0, 0); }
+    45% { transform: translate(calc(var(--cv-hop-x, 0px) * 0.5), calc(var(--cv-hop-y, 0px) - 40px)); }
+    100% { transform: translate(var(--cv-hop-x, 0px), var(--cv-hop-y, 0px)); }
+}
+
+@keyframes cv-rise {
+    from { transform: scaleY(1); }
+    to { transform: scaleY(1.45); }
+}
+
+@keyframes cv-light {
+    0%, 20% { opacity: 0; }
+    30%, 60% { opacity: 0.9; }
+    70%, 100% { opacity: 0; }
+}
+
+@keyframes cv-grow {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+
+@keyframes cv-draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+}
+
+@keyframes cv-type {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes cv-land {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes cv-blink {
+    from { opacity: 1; }
+    to { opacity: 0; }
 }
