@@ -73,8 +73,7 @@
 
             // pixelUncover paints the full cover synchronously, so hiding the
             // preloader right after cannot flash the page underneath
-            // The one wipe that keeps a colour front: a single, first reveal
-            const wipe = pixelUncover(canvas, 650, undefined, ["gold", "navy", "blush", "violet"]);
+            const wipe = pixelUncover(canvas, 480);
             preloader.style.display = "none";
             document.dispatchEvent(new CustomEvent("preloader-complete"));
             await wipe;

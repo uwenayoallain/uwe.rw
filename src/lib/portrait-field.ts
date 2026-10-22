@@ -12,8 +12,8 @@ import { readPixelPalette, rgba, type PixelPalette, type RGB } from "./pixel-pal
 const HOVER_PX = 84;
 const BURST_PX = 200;
 const LIT_DECAY = 0.03; // per frame at 60fps
-const MORPH_MS = 1500;
-const MORPH_SPREAD_MS = 700;
+const MORPH_MS = 1100;
+const MORPH_SPREAD_MS = 500;
 
 interface Vertex {
   // Photo px, centred on the face box
@@ -265,11 +265,15 @@ export function mountPortraitField(
   draw();
 
   const startMorph = () => {
+    // Each point starts in a loose cloud around its own place, so the face
+    // condenses rather than flying in from the corners
+    const cloudX = faceW * scale * 0.9;
+    const cloudY = faceH * scale * 0.6;
     for (const v of vertices) {
-      v.sx = Math.random() * width;
-      v.sy = Math.random() * height;
-      v.delay = ((v.y + faceH * 0.5) / faceH) * MORPH_SPREAD_MS + Math.random() * 200;
-      v.lit = 0.8;
+      v.sx = v.px + (Math.random() - 0.5) * cloudX;
+      v.sy = v.py + (Math.random() - 0.5) * cloudY;
+      v.delay = ((v.y + faceH * 0.5) / faceH) * MORPH_SPREAD_MS + Math.random() * 160;
+      v.lit = 0.5;
     }
     morphT = 0;
     morphing = true;

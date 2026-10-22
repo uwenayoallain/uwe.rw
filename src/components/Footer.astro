@@ -688,6 +688,10 @@ const currentYear = new Date().getFullYear();
 
 <style>
   .footer {
+    /* Its own ground, above the page frame and the dust */
+    position: relative;
+    z-index: 1;
+    background: var(--color-bg);
     margin-bottom: 0;
     padding-top: var(--space-xl);
     /* Room for the horizon band */
