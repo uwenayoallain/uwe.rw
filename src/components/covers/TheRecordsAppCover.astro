@@ -1,7 +1,4 @@
 ---
-// The Records App: a funded period as the figure, beside the ledger of one
-// shared account. On hover the ownership shares grow in, the debts draw
-// their arrows and the period fills to its number.
 import CoverFrame from "./CoverFrame.astro";
 
 interface Props {
@@ -9,80 +6,272 @@ interface Props {
 }
 const { class: className } = Astro.props;
 
-const PX = 536;
-const PY = 128;
-const PW = 616;
-const PH = 560;
-const PAD = 36;
+const PX = 504;
+const PY = 136;
+const PW = 636;
+const PH = 524;
+const PAD = 32;
 const inner = PW - PAD * 2;
 
 const shares: [string, number, string][] = [
   ["A", 0.45, "var(--cv-gold)"],
-  ["B", 0.35, "var(--cv-line)"],
+  ["B", 0.35, "var(--cv-navy)"],
   ["C", 0.2, "var(--cv-blush)"],
 ];
+
 let acc = 0;
 const segments = shares.map(([who, share, ink], i) => {
   const x = PX + PAD + Math.round(acc * inner);
-  const w = Math.round(share * inner) - 6;
+  const w = Math.round(share * inner) - (i < 2 ? 6 : 0);
   acc += share;
   return { who, share, ink, x, w, i };
 });
+
 const debts: [string, string, string, boolean][] = [
   ["A", "B", "20,000", true],
   ["C", "A", "8,500", true],
   ["B", "C", "3,000", false],
 ];
+
+const SEGS = 18;
+const FUNDED = 13;
 ---
 
-<CoverFrame label='The Records App: a shared account ledger with ownership shares, debts in both directions and a funded budget period' index='03' name='The Records App' accent='blush' class={className}>
-  <!-- The figure -->
-  <text x='112' y='318' font-size='176' font-weight='700' letter-spacing='-6' fill='var(--cv-ink)' style='font-family: var(--font-mono)'>72%</text>
-  <text x='116' y='372' font-size='22' letter-spacing='4' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>FUNDED · OCTOBER</text>
-  <text x='116' y='410' font-size='18' letter-spacing='3' fill='var(--cv-gold)' style='font-family: var(--font-mono)'>ONE ACCOUNT, THREE PEOPLE</text>
-  <line x1='116' y1='448' x2='460' y2='448' stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
-  <text x='116' y='490' font-size='18' letter-spacing='3' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>SHARES FROM DEPOSITS</text>
-  <text x='116' y='524' font-size='18' letter-spacing='3' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>DEBTS BOTH WAYS · OFFLINE</text>
+<CoverFrame
+  label='The Records App: shared ledger equity split, bilateral debt rails, and 18-step period funding'
+  index='03'
+  name='The Records App'
+  accent='blush'
+  figure='72%'
+  caption='SHARED LEDGER'
+  class={className}>
+  <g>
+    {shares.map(([who, share, ink], i) => {
+      const y = 468 + i * 40;
+      return (
+        <g class='cv-rec-share' style={`--o: ${i}`}>
+          <text
+            x='96'
+            y={y + 12}
+            font-size='18'
+            font-weight='700'
+            fill='var(--cv-ink)'
+            style='font-family: var(--font-mono)'>
+            {who}
+          </text>
+          <line
+            x1='128'
+            y1={y + 6}
+            x2='424'
+            y2={y + 6}
+            stroke='var(--cv-muted)'
+            stroke-width='1'
+            shape-rendering='crispEdges'
+          />
+          <rect
+            x='128'
+            y={y + 2}
+            width={Math.round(share * 296)}
+            height='8'
+            fill={ink}
+            shape-rendering='crispEdges'
+          />
+        </g>
+      );
+    })}
+  </g>
 
-  <!-- Ledger panel -->
-  <rect x={PX + 12} y={PY + 12} width={PW} height={PH} fill='var(--cv-shadow)' shape-rendering='crispEdges' />
-  <rect x={PX} y={PY} width={PW} height={PH} fill='var(--cv-panel)' stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
+  <rect
+    x={PX}
+    y={PY}
+    width={PW}
+    height={PH}
+    fill='var(--cv-panel)'
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
 
-  <text x={PX + PAD} y={PY + 58} font-size='17' letter-spacing='3' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>SHARED ACCOUNT</text>
-  <text x={PX + PW - PAD} y={PY + 62} font-size='30' font-weight='700' text-anchor='end' fill='var(--cv-ink)' style='font-family: var(--font-mono)'>RWF 1,240,000</text>
+  <text
+    x={PX + PAD}
+    y={PY + 42}
+    font-size='18'
+    letter-spacing='2'
+    fill='var(--cv-text-muted)'
+    style='font-family: var(--font-mono)'>
+    EQUITY SPLIT
+  </text>
+  <text
+    x={PX + PW - PAD}
+    y={PY + 42}
+    font-size='18'
+    letter-spacing='2'
+    text-anchor='end'
+    fill='var(--cv-ink)'
+    style='font-family: var(--font-mono)'>
+    3 OWNERS
+  </text>
 
-  <!-- Ownership: grows in on hover -->
   {segments.map((s) => (
-    <rect class='cv-anim-grow' style={`--i: ${s.i}`} x={s.x} y={PY + 92} width={s.w} height='28' fill={s.ink} shape-rendering='crispEdges' />
+    <g class='cv-rec-share' style={`--o: ${s.i}`}>
+      <rect x={s.x} y={PY + 64} width={s.w} height='14' fill={s.ink} shape-rendering='crispEdges' />
+      <text
+        x={s.x}
+        y={PY + 108}
+        font-size='18'
+        letter-spacing='2'
+        fill='var(--cv-ink)'
+        style='font-family: var(--font-mono); font-variant-numeric: tabular-nums'>
+        {s.who} {Math.round(s.share * 100)}%
+      </text>
+    </g>
   ))}
-  {segments.map((s) => (
-    <text x={s.x} y={PY + 150} font-size='17' letter-spacing='3' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>{s.who} {Math.round(s.share * 100)}%</text>
-  ))}
-  <line x1={PX + PAD} y1={PY + 180} x2={PX + PW - PAD} y2={PY + 180} stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
 
-  <!-- Debts: arrows draw on hover -->
-  <text x={PX + PAD} y={PY + 220} font-size='17' letter-spacing='3' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>DEBTS</text>
+  <line
+    x1={PX + PAD}
+    y1={PY + 140}
+    x2={PX + PW - PAD}
+    y2={PY + 140}
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
+
+  <text
+    x={PX + PAD}
+    y={PY + 178}
+    font-size='18'
+    letter-spacing='2'
+    fill='var(--cv-text-muted)'
+    style='font-family: var(--font-mono)'>
+    BILATERAL DEBTS
+  </text>
+
   {debts.map(([from, to, amount, right], i) => {
-    const y = PY + 250 + i * 56;
-    const ink = right ? "var(--cv-gold)" : "var(--cv-line)";
-    const ax = PX + PAD + 48;
-    const aw = 180;
-    const x1 = right ? ax : ax + aw;
-    const x2 = right ? ax + aw : ax;
+    const y = PY + 210 + i * 54;
+    const ink = right ? "var(--cv-gold)" : "var(--cv-navy)";
+    const ax = PX + PAD + 44;
+    const aw = 296;
     return (
       <g>
-        <text x={PX + PAD} y={y + 24} font-size='24' font-weight='700' fill='var(--cv-ink)' style='font-family: var(--font-mono)'>{from}</text>
-        <path class='cv-anim-draw' style={`--i: ${i}`} d={`M${x1} ${y + 14} H${x2} M${x2 + (right ? -14 : 14)} ${y + 2} L${x2} ${y + 14} L${x2 + (right ? -14 : 14)} ${y + 26}`} fill='none' stroke={ink} stroke-width='6' pathLength='1' shape-rendering='crispEdges' />
-        <text x={ax + aw + 24} y={y + 24} font-size='24' font-weight='700' fill='var(--cv-ink)' style='font-family: var(--font-mono)'>{to}</text>
-        <text x={PX + PW - PAD} y={y + 24} font-size='22' text-anchor='end' fill='var(--cv-ink)' style='font-family: var(--font-mono)'>{amount}</text>
+        <text
+          x={PX + PAD}
+          y={y + 20}
+          font-size='20'
+          font-weight='700'
+          fill='var(--cv-ink)'
+          style='font-family: var(--font-mono)'>
+          {from}
+        </text>
+
+        <line
+          x1={ax}
+          y1={y + 13}
+          x2={ax + aw}
+          y2={y + 13}
+          stroke='var(--cv-muted)'
+          stroke-width='1'
+          shape-rendering='crispEdges'
+        />
+        <rect x={ax} y={y + 11} width='4' height='4' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+        <rect x={ax + aw - 4} y={y + 11} width='4' height='4' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+
+        <rect
+          class={right ? "cv-rec-pulse" : "cv-rec-pulse-left"}
+          style={`--r: ${i}; --rec-travel: ${aw - 32}px`}
+          x={right ? ax + 8 : ax + aw - 24}
+          y={y + 10}
+          width='16'
+          height='6'
+          fill={ink}
+          shape-rendering='crispEdges'
+        />
+
+        {right ? (
+          <g fill={ink} shape-rendering='crispEdges'>
+            <rect x={ax + aw - 12} y={y + 7} width='4' height='4' />
+            <rect x={ax + aw - 12} y={y + 15} width='4' height='4' />
+            <rect x={ax + aw - 8} y={y + 11} width='4' height='4' />
+          </g>
+        ) : (
+          <g fill={ink} shape-rendering='crispEdges'>
+            <rect x={ax + 8} y={y + 7} width='4' height='4' />
+            <rect x={ax + 8} y={y + 15} width='4' height='4' />
+            <rect x={ax + 4} y={y + 11} width='4' height='4' />
+          </g>
+        )}
+
+        <text
+          x={ax + aw + 20}
+          y={y + 20}
+          font-size='20'
+          font-weight='700'
+          fill='var(--cv-ink)'
+          style='font-family: var(--font-mono)'>
+          {to}
+        </text>
+
+        <text
+          x={PX + PW - PAD}
+          y={y + 20}
+          font-size='18'
+          text-anchor='end'
+          fill='var(--cv-ink)'
+          style='font-family: var(--font-mono); font-variant-numeric: tabular-nums'>
+          {amount}
+        </text>
       </g>
     );
   })}
-  <line x1={PX + PAD} y1={PY + 426} x2={PX + PW - PAD} y2={PY + 426} stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
 
-  <!-- Period: fills to 72% on hover -->
-  <text x={PX + PAD} y={PY + 466} font-size='17' letter-spacing='3' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>LIVING · OCTOBER</text>
-  <text x={PX + PW - PAD} y={PY + 466} font-size='17' letter-spacing='3' text-anchor='end' fill='var(--cv-gold)' style='font-family: var(--font-mono)'>FUNDED 72%</text>
-  <rect x={PX + PAD} y={PY + 484} width={inner} height='20' fill='var(--cv-muted)' shape-rendering='crispEdges' />
-  <rect class='cv-anim-grow' style='--i: 3' x={PX + PAD} y={PY + 484} width={Math.round(inner * 0.72)} height='20' fill='var(--cv-gold)' shape-rendering='crispEdges' />
+  <line
+    x1={PX + PAD}
+    y1={PY + 382}
+    x2={PX + PW - PAD}
+    y2={PY + 382}
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
+
+  <text
+    x={PX + PAD}
+    y={PY + 422}
+    font-size='18'
+    letter-spacing='2'
+    fill='var(--cv-text-muted)'
+    style='font-family: var(--font-mono)'>
+    PERIOD RAIL
+  </text>
+  <text
+    x={PX + PW - PAD}
+    y={PY + 422}
+    font-size='18'
+    letter-spacing='2'
+    text-anchor='end'
+    fill='var(--cv-ink)'
+    style='font-family: var(--font-mono); font-variant-numeric: tabular-nums'>
+    13 / 18 FUNDED
+  </text>
+
+  {Array.from({ length: SEGS }, (_, s) => {
+    const segW = 24;
+    const gap = 8;
+    const sx = PX + PAD + 2 + s * (segW + gap);
+    const isFunded = s < FUNDED;
+    return (
+      <rect
+        class={!isFunded ? "cv-rec-pledge" : undefined}
+        style={!isFunded ? `--p: ${s - FUNDED}` : undefined}
+        x={sx}
+        y={PY + 448}
+        width={segW}
+        height='22'
+        fill={isFunded ? "var(--cv-gold)" : "var(--cv-bg)"}
+        stroke={isFunded ? "var(--cv-gold)" : "var(--cv-muted)"}
+        stroke-width='1'
+        shape-rendering='crispEdges'
+      />
+    );
+  })}
 </CoverFrame>

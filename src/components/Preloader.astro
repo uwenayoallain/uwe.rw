@@ -1,142 +1,155 @@
 <div class="preloader" id="preloader">
-    <div class="loader-text">
-        <span class="word">Crafting</span>
-        <span class="word">Digital</span>
-        <span class="word">Experiences</span>
-    </div>
+  <div class="loader-text">
+    <span class="word">UWENAYO</span>
+    <span class="word">Alain</span>
+    <span class="word">Pacifique</span>
+  </div>
 </div>
 
-<script is:inline>
-    (function () {
-        if (sessionStorage.getItem("preloaderShown")) {
-            document.getElementById("preloader").style.display = "none";
-        }
-    })();
+<script is:inline data-astro-rerun>
+  (function () {
+    var el = document.getElementById("preloader");
+    if (
+      el &&
+      (sessionStorage.getItem("preloaderShown") ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+    ) {
+      el.style.display = "none";
+    }
+  })();
 </script>
 
 <script>
-    import gsap from "gsap";
-    import { pixelUncover } from "../lib/pixel-dissolve";
+  import gsap from "gsap";
+  import { pixelUncover } from "../lib/pixel-dissolve";
 
-    async function initPreloader() {
-        const preloader = document.getElementById("preloader");
-        if (!preloader) return;
+  document.addEventListener("astro:before-swap", (event: any) => {
+    sessionStorage.setItem("preloaderShown", "true");
+    const nextPreloader = event.newDocument?.getElementById("preloader");
+    if (nextPreloader) {
+      nextPreloader.style.display = "none";
+    }
+  });
 
-        if (sessionStorage.getItem("preloaderShown")) {
-            preloader.style.display = "none";
-            return;
-        }
+  async function initPreloader() {
+    const preloader = document.getElementById("preloader");
+    if (!preloader) return;
 
-        sessionStorage.setItem("preloaderShown", "true");
-
-        await Promise.race([
-            document.fonts?.ready || Promise.resolve(),
-            new Promise((resolve) => setTimeout(resolve, 1000))
-        ]);
-
-        const words = preloader.querySelectorAll(".word");
-
-        // Initial state
-        gsap.set(words, {
-            autoAlpha: 0,
-            y: 30,
-        });
-
-        // Exit: the solid preloader hands off to a canvas that dissolves away
-        // in dithered pixel blocks — same language as the footer's pixel
-        // hills. The complete event fires at wipe start so the hero entrance
-        // choreographs with the reveal.
-        const exitWithPixelWipe = async () => {
-            const prefersReduced = window.matchMedia(
-                "(prefers-reduced-motion: reduce)",
-            ).matches;
-
-            if (prefersReduced) {
-                gsap.to(preloader, {
-                    autoAlpha: 0,
-                    duration: 0.3,
-                    onComplete: () => {
-                        preloader.style.display = "none";
-                        document.dispatchEvent(new CustomEvent("preloader-complete"));
-                    },
-                });
-                return;
-            }
-
-            // The canvas lives outside the preloader: init code across the
-            // site gates on the preloader's computed display, so it must be
-            // display:none before preloader-complete is dispatched.
-            const canvas = document.createElement("canvas");
-            canvas.style.cssText =
-                "position:fixed;inset:0;width:100%;height:100%;z-index:10000;pointer-events:none;";
-            document.body.appendChild(canvas);
-
-            // pixelUncover paints the full cover synchronously, so hiding the
-            // preloader right after cannot flash the page underneath
-            const wipe = pixelUncover(canvas, 480);
-            preloader.style.display = "none";
-            document.dispatchEvent(new CustomEvent("preloader-complete"));
-            await wipe;
-            canvas.remove();
-        };
-
-        const tl = gsap.timeline({
-            onComplete: exitWithPixelWipe,
-        });
-
-        tl.to(words, {
-            autoAlpha: 1,
-            y: 0,
-            duration: 0.8,
-            stagger: 0.12,
-            ease: "power3.out",
-        })
-            .to(words, {
-                autoAlpha: 0,
-                y: -30,
-                duration: 0.6,
-                stagger: 0.08,
-                ease: "power3.in",
-                delay: 0.6,
-            });
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (sessionStorage.getItem("preloaderShown") || reducedMotion) {
+      sessionStorage.setItem("preloaderShown", "true");
+      preloader.style.display = "none";
+      if (reducedMotion) {
+        document.dispatchEvent(new CustomEvent("preloader-complete"));
+      }
+      return;
     }
 
-    let lastBody: HTMLElement | null = null;
-    function initPreloaderOnce() {
-        if (document.body === lastBody) return;
-        lastBody = document.body;
-        initPreloader();
-    }
+    sessionStorage.setItem("preloaderShown", "true");
 
-    document.addEventListener("astro:page-load", initPreloaderOnce);
-    if (document.readyState !== "loading") {
-        initPreloaderOnce();
-    }
+    await Promise.race([
+      document.fonts?.ready || Promise.resolve(),
+      new Promise((resolve) => setTimeout(resolve, 1000)),
+    ]);
+
+    const words = preloader.querySelectorAll(".word");
+
+    // Initial state
+    gsap.set(words, {
+      autoAlpha: 0,
+      y: 30,
+    });
+
+    // Exit: the solid preloader hands off to a canvas that dissolves away
+    // in dithered pixel blocks (same language as the footer's pixel
+    // hills). The complete event fires at wipe start so the hero entrance
+    // choreographs with the reveal.
+    const exitWithPixelWipe = async () => {
+      // The canvas lives outside the preloader: init code across the
+      // site gates on the preloader's computed display, so it must be
+      // display:none before preloader-complete is dispatched.
+      const canvas = document.createElement("canvas");
+      canvas.style.cssText =
+        "position:fixed;inset:0;width:100%;height:100%;z-index:10000;pointer-events:none;";
+      document.body.appendChild(canvas);
+
+      // pixelUncover paints the full cover synchronously, so hiding the
+      // preloader right after cannot flash the page underneath
+      const wipe = pixelUncover(canvas, 320);
+      preloader.style.display = "none";
+      document.dispatchEvent(new CustomEvent("preloader-complete"));
+      await wipe;
+      canvas.remove();
+    };
+
+    const tl = gsap.timeline({
+      onComplete: exitWithPixelWipe,
+    });
+
+    tl.to(words, {
+      autoAlpha: 1,
+      y: 0,
+      duration: 0.5,
+      stagger: 0.08,
+      ease: "power3.out",
+    }).to(words, {
+      autoAlpha: 0,
+      y: -30,
+      duration: 0.3,
+      stagger: 0.05,
+      // Out, not in: an exit that starts slowly holds the page back at the
+      // exact moment the visitor is waiting for it
+      ease: "power3.out",
+      delay: 0.3,
+    });
+  }
+
+  let lastBody: HTMLElement | null = null;
+  function initPreloaderOnce() {
+    if (document.body === lastBody) return;
+    lastBody = document.body;
+    initPreloader();
+  }
+
+  document.addEventListener("astro:page-load", initPreloaderOnce);
+  if (document.readyState !== "loading") {
+    initPreloaderOnce();
+  }
 </script>
 
 <style>
+  .preloader {
+    position: fixed;
+    inset: 0;
+    background-color: var(--color-bg);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .loader-text {
+    font-family: var(--font-mono);
+    font-size: clamp(1.15rem, 3vw, 2rem);
+    color: var(--color-accent);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.45rem 0.75rem;
+    padding: 0 var(--space-sm);
+    text-align: center;
+  }
+
+  .word {
+    display: inline-block;
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
     .preloader {
-        position: fixed;
-        inset: 0;
-        background-color: var(--color-bg);
-        z-index: 10000;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        will-change: transform;
+      display: none;
     }
-
-    .loader-text {
-        font-family: var(--font-mono);
-        font-size: clamp(1.2rem, 3vw, 2rem);
-        color: var(--color-brand-gold);
-        font-weight: 600;
-        display: flex;
-        gap: 0.75rem;
-    }
-
-    .word {
-        display: inline-block;
-        opacity: 0;
-    }
+  }
 </style>

@@ -8,35 +8,42 @@
 <section class='hero section'>
   <div class='hero-background'>
     <canvas id='hero-portrait' class='hero-portrait' role='img' aria-label='UWENAYO Alain Pacifique, drawn as a grid of cells'></canvas>
-    <div class='gradient-orb blue'></div>
   </div>
 
-  <div class='hero-content'>
+  <div class='hero-content container'>
     <div class='hero-header'>
       <span class='role font-mono text-muted'>Software Developer</span>
 
-      <button
-        id='cursor-toggle'
-        class='cursor-toggle'
-        aria-label='Toggle Cursor'>
-        <span class='cursor-label'>Enable Cursor</span>
-        <svg
-          xmlns='http://www.w3.org/2000/svg'
-          width='24'
-          height='24'
-          viewBox='0 0 24 24'
-          fill='none'
-          stroke='currentColor'
-          stroke-width='2'
-          stroke-linecap='round'
-          stroke-linejoin='round'
-          class='cursor-icon'>
-          <path d="M21.173 2.052a.75.75 0 00-.916-.14l-18 9a.75.75 0 00.111 1.402l7.108 1.42 1.42 7.108a.75.75 0 001.402.112l9-18a.75.75 0 00-.125-.902z" />
-        </svg>
-      </button>
+      <div class='hero-header-right'>
+        <button
+          id='cursor-toggle'
+          type='button'
+          class='cursor-toggle'>
+          <!-- Both labels share one grid cell, so the pill is always as wide
+               as the longer one and does not resize when it is toggled -->
+          <span class='cursor-label'>
+            <span class='cursor-label-off'>Enable Cursor</span>
+            <span class='cursor-label-on'>Disable Cursor</span>
+          </span>
+          <svg
+            xmlns='http://www.w3.org/2000/svg'
+            width='24'
+            height='24'
+            viewBox='0 0 24 24'
+            fill='none'
+            stroke='currentColor'
+            stroke-width='2'
+            stroke-linecap='round'
+            stroke-linejoin='round'
+            class='cursor-icon'
+            aria-hidden='true'>
+            <path d="M21.173 2.052a.75.75 0 00-.916-.14l-18 9a.75.75 0 00.111 1.402l7.108 1.42 1.42 7.108a.75.75 0 001.402.112l9-18a.75.75 0 00-.125-.902z" />
+          </svg>
+        </button>
 
-      <div class='location-wrapper font-mono text-muted'>
-        <span class='location'>Kigali, Rwanda</span>
+        <div class='location-wrapper font-mono text-muted'>
+          <span class='location'>Kigali, Rwanda</span>
+        </div>
       </div>
     </div>
 
@@ -49,18 +56,16 @@
     </h1>
 
     <div class='hero-footer'>
-      <div class='hero-footer-content'>
-        <div class='intro-wrapper'>
-          <p class='intro-headline text-xl'>
-            Full-stack developer. I build web apps where the data is the hard part.
-          </p>
-          <p class='intro-subtext text-muted'>
-            A spreadsheet for ten-million-row files, a chess trainer built on
-            your own games, shared budgets that work offline. All open source.
-          </p>
-        </div>
+      <div class='intro-wrapper'>
+        <span class='pixel-rule pixel-rule-top' aria-hidden='true'></span>
+        <p class='intro-headline text-xl'>
+          Full-stack developer. I build web apps where the data is the hard part.
+        </p>
+        <p class='intro-subtext text-muted'>
+          A spreadsheet for ten-million-row files, a chess trainer built on
+          your own games, shared budgets that work offline. All open source.
+        </p>
       </div>
-
     </div>
   </div>
 </section>
@@ -95,33 +100,63 @@
 
     cleanupHero();
     let relayoutPortrait: (() => void) | null = null;
+    let morphPortrait: (() => void) | null = null;
 
     const portraitEl = document.getElementById("hero-portrait") as HTMLCanvasElement | null;
     if (portraitEl) {
+      const headerEl = hero.querySelector(".hero-header") as HTMLElement | null;
+      const titleEl = hero.querySelector(".name") as HTMLElement | null;
+      const footerEl = hero.querySelector(".hero-footer") as HTMLElement | null;
+      const introWrapEl = hero.querySelector(".intro-wrapper") as HTMLElement | null;
+
+      // Walk offsetParent up to .hero so GSAP entrance/parallax transforms do
+      // not skew layout anchor bounds.
+      const topInHero = (el: HTMLElement | null) => {
+        if (!el) return null;
+        let y = 0;
+        let cur: HTMLElement | null = el;
+        while (cur && cur !== hero) {
+          y += cur.offsetTop;
+          cur = cur.offsetParent as HTMLElement | null;
+        }
+        return cur === hero ? y : null;
+      };
+
       // The figure's eyes sit level with the first line of the name
       const eyeLine = () => {
         const line = hero.querySelector(".name .line") as HTMLElement | null;
-        if (!line) return null;
-        const r = line.getBoundingClientRect();
-        const c = portraitEl.getBoundingClientRect();
-        return r.top + r.height * 0.55 - c.top;
+        const top = topInHero(line);
+        return top == null || !line ? null : top + line.offsetHeight * 0.55;
       };
-      const field = mountPortraitField(portraitEl, hero, { eyeLine });
-      cleanupFns.push(field.dispose);
+      const headerBottom = () => {
+        const top = topInHero(headerEl);
+        return top == null || !headerEl ? null : top + headerEl.offsetHeight;
+      };
+      const nameBottom = () => {
+        const top = topInHero(titleEl);
+        return top == null || !titleEl ? null : top + titleEl.offsetHeight;
+      };
+      const footerTop = () => topInHero(footerEl);
+      const introRight = () =>
+        introWrapEl ? introWrapEl.getBoundingClientRect().right - hero.getBoundingClientRect().left : null;
+
+      const field = mountPortraitField(portraitEl, hero, {
+        eyeLine,
+        headerBottom,
+        nameBottom,
+        footerTop,
+        introRight,
+      });
+      let disposed = false;
+      cleanupFns.push(() => {
+        disposed = true;
+        field.dispose();
+      });
       relayoutPortrait = field.relayout;
-      // The first visit assembles the figure once the preloader has left;
-      // a view transition shows it already settled
-      if (!document.documentElement.classList.contains("js-loaded")) {
-        const preloader = document.getElementById("preloader");
-        const preloaderActive = preloader && window.getComputedStyle(preloader).display !== "none";
-        if (preloaderActive) {
-          const onDone = () => field.morph();
-          document.addEventListener("preloader-complete", onDone, { once: true });
-          cleanupFns.push(() => document.removeEventListener("preloader-complete", onDone));
-        } else {
-          field.morph();
-        }
-      }
+      morphPortrait = field.morph;
+      document.fonts?.ready.then(() => {
+        if (!disposed) field.relayout();
+      });
     }
 
     const nameEl = document.querySelector(".name") as HTMLElement;
@@ -142,61 +177,94 @@
     relayoutPortrait?.();
 
     const runEntrance = () => {
-      entranceTimeline = gsap.timeline({ defaults: { ease: "power4.out" } });
+      morphPortrait?.();
+      entranceTimeline = gsap.timeline({
+        defaults: { ease: "power4.out" },
+        onComplete: () => {
+          gsap.set(
+            [
+              title.lines,
+              introHeadline.lines,
+              roleEl,
+              ".location-wrapper",
+              "#cursor-toggle",
+              ".intro-subtext",
+            ],
+            {
+              clearProps: "transform,opacity",
+            },
+          );
+          nameHand?.redraw();
+        },
+      });
 
-      // The role line simply fades up with the rest of the entrance
-      entranceTimeline.to(roleEl, {
-        opacity: 1,
-        duration: 0.6,
-        delay: 0.1,
-      })
+      entranceTimeline
+        .to(roleEl, {
+          y: 0,
+          opacity: 1,
+          duration: 0.65,
+          delay: 0.05,
+        })
         .to(
           title.lines,
           {
             y: 0,
             opacity: 1,
-            duration: 0.7,
-            stagger: 0.05,
+            duration: 0.85,
+            stagger: 0.08,
           },
-          0.2,
+          0.12,
         )
         .to(
           ".location-wrapper",
           {
             x: 0,
             opacity: 1,
-            duration: 0.5,
+            duration: 0.6,
           },
-          "-=0.6",
+          "-=0.65",
+        )
+        .to(
+          "#cursor-toggle",
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.6,
+          },
+          "<",
         )
         .to(
           [introHeadline.lines, ".intro-subtext"],
           {
             y: 0,
             opacity: 1,
-            duration: 0.6,
-            stagger: 0.05,
+            duration: 0.7,
+            stagger: 0.06,
           },
-          "-=0.4",
+          "-=0.45",
         );
     };
 
-    const isViewTransition = document.documentElement.classList.contains("js-loaded");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const preloader = document.getElementById("preloader");
+    const preloaderActive = Boolean(
+      preloader && window.getComputedStyle(preloader).display !== "none",
+    );
+    const scrolledPastHero = window.scrollY > window.innerHeight * 0.5;
 
-    if (isViewTransition) {
-      gsap.set([title.lines, introHeadline.lines], { y: 0, opacity: 1 });
-      gsap.set(roleEl, { opacity: 1 });
-      gsap.set(".location-wrapper", { x: 0, opacity: 1 });
-      gsap.set(".intro-subtext", { y: 0, opacity: 1 });
+    if (reducedMotion || scrolledPastHero) {
+      gsap.set([title.lines, introHeadline.lines], { clearProps: "transform,opacity" });
+      gsap.set([roleEl, ".location-wrapper", ".intro-subtext", "#cursor-toggle"], {
+        clearProps: "transform,opacity",
+      });
+      nameHand?.redraw();
     } else {
-      gsap.set(title.lines, { y: 30, opacity: 0 });
-      gsap.set(roleEl, { opacity: 0 });
-      gsap.set(".location-wrapper", { x: -10, opacity: 0 });
-      gsap.set(introHeadline.lines, { y: 20, opacity: 0 });
-      gsap.set(".intro-subtext", { y: 20, opacity: 0 });
-
-      const preloader = document.getElementById("preloader");
-      const preloaderActive = preloader && window.getComputedStyle(preloader).display !== "none";
+      gsap.set(title.lines, { y: 36, opacity: 0 });
+      gsap.set(roleEl, { y: 14, opacity: 0 });
+      gsap.set("#cursor-toggle", { y: 14, opacity: 0 });
+      gsap.set(".location-wrapper", { x: -14, opacity: 0 });
+      gsap.set(introHeadline.lines, { y: 24, opacity: 0 });
+      gsap.set(".intro-subtext", { y: 24, opacity: 0 });
 
       if (preloaderActive) {
         const handlePreloader = () => {
@@ -212,21 +280,22 @@
 
     // Scroll parallax on desktop only. gsap.matchMedia reverts its tweens
     // and triggers together when the context is reverted on cleanup.
-    const parallaxMedia = gsap.matchMedia();
-    parallaxMedia.add("(min-width: 768px)", () => {
-      gsap.to(".hero-background", {
-        yPercent: 20,
-        ease: "none",
-        scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true },
+    if (!reducedMotion) {
+      const parallaxMedia = gsap.matchMedia();
+      parallaxMedia.add("(min-width: 768px)", () => {
+        gsap.to(".hero-background", {
+          yPercent: 20,
+          ease: "none",
+          scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true },
+        });
+        gsap.to(".name", {
+          yPercent: 30,
+          ease: "none",
+          scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true },
+        });
       });
-      gsap.to(".name", {
-        yPercent: 30,
-        ease: "none",
-        scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true },
-      });
-    });
-    cleanupFns.push(() => parallaxMedia.revert());
-
+      cleanupFns.push(() => parallaxMedia.revert());
+    }
   }
 
   let lastBody: HTMLElement | null = null;
@@ -253,6 +322,8 @@
 <style>
   .hero {
     min-height: 100vh;
+    /* What is visible with the browser chrome showing, on any touch device */
+    min-height: 100svh;
     height: auto;
     width: 100%;
     display: flex;
@@ -284,31 +355,6 @@
     z-index: 0;
   }
 
-
-
-  /* No blur filter needed — the radial gradients are already soft, and
-     filtering a 600px+ element costs a full GPU pass every animated frame. */
-  .gradient-orb {
-    position: absolute;
-    border-radius: 50%;
-    opacity: 0.4;
-    animation: float 10s infinite ease-in-out;
-  }
-
-  .gradient-orb.blue {
-    bottom: 10%;
-    left: 5%;
-    width: 700px;
-    height: 700px;
-    background: radial-gradient(
-      circle,
-      rgba(27, 72, 123, 0.15) 0%,
-      rgba(27, 72, 123, 0.05) 35%,
-      rgba(0, 0, 0, 0) 68%
-    );
-    animation-delay: -5s;
-  }
-
   .hero-content {
     display: flex;
     flex-direction: column;
@@ -324,8 +370,21 @@
     width: 100%;
     display: flex;
     justify-content: space-between;
-    padding: 0 var(--space-md);
+    align-items: center;
+    gap: var(--space-md);
     margin-bottom: var(--space-lg);
+  }
+
+  .role {
+    font-size: var(--text-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .hero-header-right {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
   }
 
   /* Face, ink, shadow and raster come from .pixel-hand in global.css.
@@ -336,12 +395,18 @@
     margin: 0;
     margin-left: -0.02em;
     text-align: left;
-    filter: drop-shadow(0 0 15px rgba(0,0,0,0.3));
+    filter: drop-shadow(0 0 15px rgba(0, 0, 0, 0.3));
   }
 
-  /* Dark shadow reads as mud on a light background — use a faint navy wash */
+  /* Dark shadow reads as mud on a light background: use a faint navy wash */
   :global(html.light) .name {
     filter: drop-shadow(0 0 12px rgba(27, 72, 123, 0.12));
+  }
+
+  @media (prefers-color-scheme: light) {
+    :global(html:not(.dark)) .name {
+      filter: drop-shadow(0 0 12px rgba(27, 72, 123, 0.12));
+    }
   }
 
   .indent {
@@ -363,50 +428,37 @@
   }
 
   .hero-footer {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-2xl);
+    display: flex;
+    justify-content: space-between;
     align-items: flex-end;
     margin-top: var(--space-2xl);
-    border-top: 1px solid var(--color-border);
-    padding-top: var(--space-lg);
-    padding-left: var(--space-md);
-    padding-right: var(--space-md);
   }
 
-  .hero-footer-content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-md);
+  .intro-wrapper {
     max-width: 600px;
+    border-top: 2px solid transparent;
+    position: relative;
+    padding-top: var(--space-md);
   }
 
   .intro-headline {
     font-size: var(--text-xl);
-    font-weight: 400;
-    line-height: 1.2;
-    margin-bottom: var(--space-sm);
+    font-weight: 500;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+    max-width: 600px;
+    margin-bottom: var(--space-xs);
     color: var(--color-text);
   }
 
   .intro-subtext {
     font-size: var(--text-base);
     color: var(--color-text-muted);
-    max-width: 40ch;
-  }
-
-  .role {
-    font-size: var(--text-lg);
-    font-weight: 500;
-    color: var(--color-text);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    max-width: 48ch;
+    line-height: 1.55;
   }
 
   .location-wrapper {
-    display: flex;
-    align-items: center;
-    gap: 12px;
     font-size: var(--text-sm);
     text-transform: uppercase;
     letter-spacing: 0.1em;
@@ -416,17 +468,40 @@
     background: transparent;
     border: 1px solid var(--color-border);
     color: var(--color-text-muted);
-    padding: 8px 16px;
+    padding: 6px 14px;
     border-radius: 100px;
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-shrink: 0;
+    white-space: nowrap;
     cursor: pointer;
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+    transition: background-color var(--duration-hover) ease,
+                color var(--duration-hover) ease,
+                border-color var(--duration-hover) ease,
+                transform var(--duration-hover) var(--ease-out-expo);
+  }
+
+  .cursor-label {
+    display: inline-grid;
+  }
+
+  .cursor-label > span {
+    grid-area: 1 / 1;
+  }
+
+  .cursor-toggle:not([aria-pressed="true"]) .cursor-label-on,
+  .cursor-toggle[aria-pressed="true"] .cursor-label-off {
+    visibility: hidden;
+  }
+
+  .cursor-toggle[aria-pressed="true"] {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
   }
 
   .cursor-toggle:hover {
@@ -435,113 +510,155 @@
     border-color: var(--color-text);
   }
 
-  .cursor-icon {
-    width: 16px;
-    height: 16px;
+  .cursor-toggle:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+    border-color: var(--color-accent);
+    color: var(--color-text);
   }
 
-  /* The custom cursor only exists for fine pointers — hide the toggle on touch */
-  @media (pointer: coarse) {
+  @media (prefers-reduced-motion: reduce) {
+    .cursor-toggle {
+      transition: none;
+    }
+  }
+
+  .cursor-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* The custom cursor only exists for fine pointers: hide the toggle on touch or narrow screens */
+  @media (max-width: 640px), (pointer: coarse) {
     .cursor-toggle {
       display: none;
     }
   }
 
-
-
-  @keyframes float {
-    0%,
-    100% {
-      transform: translate(0, 0);
-    }
-    50% {
-      transform: translate(0, 40px);
-    }
-  }
-
   @media (max-width: 768px) {
+    .hero {
+      min-height: 100svh;
+      align-items: flex-start;
+      padding-top: calc(var(--space-xl) + var(--space-lg) + 0.5rem);
+    }
+
+    .hero-content {
+      padding-bottom: var(--space-lg);
+    }
+
+    .hero-header {
+      margin-bottom: var(--space-sm);
+      gap: var(--space-sm);
+    }
+
+    .role,
+    .location-wrapper {
+      font-size: clamp(0.68rem, 3.1vw, var(--text-sm));
+      white-space: nowrap;
+    }
+
     .name {
-      animation: slide-up 1.2s var(--ease-out-expo) forwards;
-      animation-delay: 0.4s;
-      /* The hand face is far narrower than the old caps, so the phone size
-         can sit higher: "Alain Pacifique" on one line still clears the right
-         edge inside .hero's overflow:hidden down to ~360px viewports. */
       font-size: clamp(3rem, 15vw, 6rem);
     }
 
     .indent {
-      /* Was 15vw — combined with the giant type it pushed "ALAIN PACIFIQUE"
-         off the right edge on phones. Drop the indent so the name reads as a
-         clean left-aligned stack that can't clip at any phone width. */
       margin-left: 0;
-      --name-ink: var(--color-brand-gold);
       color: transparent;
       display: block;
     }
 
     .hero-footer {
-      grid-template-columns: 1fr;
-      gap: var(--space-lg);
-      margin-top: var(--space-xl);
-    }
-
-    .hero-footer-content {
-      order: 2;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-md);
+      margin-top: clamp(18.5rem, 39vh, 22.5rem);
     }
 
     .intro-headline {
       font-size: var(--text-lg);
     }
-
-    @keyframes fade-in {
-      from {
-        opacity: 0;
-      }
-      to {
-        opacity: 1;
-      }
-    }
-
-    @keyframes slide-up {
-      from {
-        opacity: 0;
-        transform: translateY(50px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    @keyframes scale-in {
-      from {
-        opacity: 0;
-        transform: scale(0.9);
-      }
-      to {
-        opacity: 1;
-        transform: scale(1);
-      }
-    }
   }
 
-  /* Tablet (769–1024px): the desktop --text-giant (18vw) name plus its 10vw
-     indent clips "PACIFIQUE" inside .hero's overflow:hidden across this whole
-     band, and the 128px hero-footer gap crushes the text column. Keep the
-     desktop character (indented accent second line, side-by-side footer) but
-     cap the type and shrink the gap so nothing clips or gets pinched.
-     Everything here is gated ≤1024px so the ≥1025px desktop is untouched. */
   @media (min-width: 769px) and (max-width: 1024px) {
+    .hero {
+      padding-top: clamp(6rem, 11vh, 8rem);
+    }
+
     .name {
-      font-size: clamp(3.5rem, 9vw, 7rem);
+      font-size: clamp(3rem, 7vw, 5.1rem);
     }
 
     .indent {
-      margin-left: 4vw;
+      margin-left: 3vw;
     }
 
     .hero-footer {
-      gap: var(--space-lg);
+      margin-top: clamp(8.5rem, 17vh, 12rem);
+    }
+  }
+
+  @media (max-width: 1024px) {
+    .intro-wrapper {
+      width: 100%;
+      max-width: 100%;
+    }
+  }
+
+  @media (min-width: 1025px) {
+    .hero {
+      padding: clamp(5rem, 10vh, 7.5rem) 0 clamp(2rem, 5vh, 3.5rem);
+    }
+
+    .hero-content {
+      padding-bottom: 0;
+    }
+
+    .hero-header {
+      margin-bottom: clamp(1rem, 2.8vh, 2.25rem);
+    }
+
+    .name {
+      font-size: clamp(3.6rem, min(9.5vw, 15.5vh), 10.5rem);
+    }
+
+    .indent {
+      margin-left: 3vw;
+    }
+
+    .hero-footer {
+      margin-top: clamp(2rem, 5.5vh, 4.5rem);
+    }
+
+    .intro-wrapper {
+      max-width: min(560px, 38.5vw);
+      padding-top: clamp(1rem, 2.2vh, 1.75rem);
+    }
+  }
+
+  @media (min-width: 1025px) and (max-height: 820px),
+    (min-width: 1025px) and (max-width: 1380px) {
+    .hero {
+      padding: clamp(5.5rem, 10vh, 7rem) 0 clamp(1.25rem, 3vh, 2.25rem);
+    }
+
+    .hero-content {
+      padding-bottom: 0;
+    }
+
+    .hero-header {
+      margin-bottom: clamp(1rem, 2.4vh, 2rem);
+    }
+
+    .name {
+      font-size: clamp(3.6rem, min(7.4vw, 13vh), 7.6rem);
+    }
+
+    .indent {
+      margin-left: 3vw;
+    }
+
+    .hero-footer {
+      margin-top: clamp(1.75rem, 4.5vh, 3.5rem);
     }
   }
 </style>

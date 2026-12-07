@@ -1,7 +1,4 @@
 ---
-// TheEasyApp: the figure that matters, ten million rows, beside the grid
-// that holds them. On hover the rows scroll, the virtual scrollbar's thumb
-// slides, and the edited cells pulse.
 import CoverFrame from "./CoverFrame.astro";
 
 interface Props {
@@ -9,71 +6,236 @@ interface Props {
 }
 const { class: className } = Astro.props;
 
-const GX = 536;
-const GY = 128;
-const GUTTER = 96;
-const COL = 130;
-const COLS = 4;
-const HEAD = 52;
-const ROW = 44;
-const ROWS = 11; // visible
+const clipId = `easy-rows-${crypto.randomUUID().slice(0, 8)}`;
+
+const GX = 504;
+const GY = 136;
+const GUTTER = 156;
+const COL = 160;
+const COLS = 3;
+const HEAD = 44;
+const ROW = 48;
+const ROWS = 10;
 const W = GUTTER + COL * COLS;
 const H = HEAD + ROW * ROWS;
-const columns = ["id", "region", "amount", "status"];
-// Twice the visible rows so the scroll loops seamlessly
+
+const columns = ["REGION", "AMOUNT", "STATUS"];
 const firstRow = 10_000_000 - ROWS + 1;
-const rowNumbers = Array.from({ length: ROWS * 2 }, (_, i) => (firstRow + (i % ROWS)).toLocaleString("en-US"));
-const struck: [number, number, string][] = [
-  [2, 2, "var(--cv-gold)"],
-  [5, 1, "var(--cv-violet)"],
-  [8, 3, "var(--cv-blush)"],
-];
+const rowNumbers = Array.from({ length: ROWS * 2 }, (_, i) =>
+  (firstRow + (i % ROWS)).toLocaleString("en-US"),
+);
+
+const bars = [0.34, 0.56, 0.42, 0.78, 0.62, 1.0, 0.74, 0.48, 0.3];
 ---
 
-<CoverFrame label='TheEasyApp: ten million rows in a grid, with its virtual scrollbar' index='01' name='TheEasyApp' accent='gold' class={className}>
-  <!-- The figure -->
-  <text x='112' y='318' font-size='176' font-weight='700' letter-spacing='-6' fill='var(--cv-ink)' style='font-family: var(--font-mono)'>10M</text>
-  <text x='116' y='372' font-size='22' letter-spacing='4' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>ROWS · ONE GRID</text>
-  <text x='116' y='410' font-size='18' letter-spacing='3' fill='var(--cv-gold)' style='font-family: var(--font-mono)'>WARM OPEN 213 MS</text>
-  <line x1='116' y1='448' x2='460' y2='448' stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
-  <text x='116' y='490' font-size='18' letter-spacing='3' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>DUCKDB · 3 WORKERS</text>
-  <text x='116' y='524' font-size='18' letter-spacing='3' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>SCROLL P95 16.8 MS</text>
+<CoverFrame
+  label='TheEasyApp: ten million rows in a virtualized grid aperture'
+  index='01'
+  name='TheEasyApp'
+  accent='gold'
+  figure='10M'
+  caption='ROWS · ONE GRID'
+  class={className}>
+  <g>
+    {bars.map((v, i) => {
+      const bh = Math.round(v * 104);
+      return (
+        <rect
+          class='cv-easy-bar'
+          style={`--b: ${i}`}
+          x={96 + i * 36}
+          y={576 - bh}
+          width='12'
+          height={bh}
+          fill={i === 5 ? "var(--cv-gold)" : "var(--cv-navy)"}
+          opacity={i === 5 ? 1 : 0.68}
+          shape-rendering='crispEdges'
+        />
+      );
+    })}
+    <line
+      x1='96'
+      y1='576'
+      x2='424'
+      y2='576'
+      stroke='var(--cv-muted)'
+      stroke-width='1'
+      shape-rendering='crispEdges'
+    />
+  </g>
 
-  <!-- The grid: a panel with an offset pixel shadow -->
-  <rect x={GX + 12} y={GY + 12} width={W} height={H} fill='var(--cv-shadow)' shape-rendering='crispEdges' />
-  <rect x={GX} y={GY} width={W} height={H} fill='var(--cv-panel)' stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
-  <clipPath id='easy-rows'>
-    <rect x={GX} y={GY + HEAD} width={W} height={ROW * ROWS} />
+  <rect
+    x={GX}
+    y={GY}
+    width={W}
+    height={H}
+    fill='var(--cv-panel)'
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
+
+  <clipPath id={clipId}>
+    <rect x={GX + 1} y={GY + HEAD + 1} width={W - 2} height={ROW * ROWS - 2} />
   </clipPath>
-  <g clip-path='url(#easy-rows)'>
-    <g class='cv-anim-scroll' style={`--cv-scroll: ${-ROW * ROWS}px`}>
+
+  <g clip-path={`url(#${clipId})`}>
+    <g class='cv-easy-rows' style={`--easy-shift: ${-ROW * 5}px; --easy-wrap: ${-ROW * ROWS}px`}>
       {rowNumbers.map((n, r) => (
         <g>
-          <text x={GX + GUTTER - 14} y={GY + HEAD + r * ROW + 29} font-size='17' text-anchor='end' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>{n}</text>
-          {[0, 1, 2, 3].map((c) => (
-            <rect x={GX + GUTTER + c * COL + 14} y={GY + HEAD + r * ROW + 16} width={40 + ((r * 7 + c * 13) % 5) * 12} height='12' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+          <text
+            x={GX + GUTTER - 20}
+            y={GY + HEAD + r * ROW + 30}
+            font-size='18'
+            text-anchor='end'
+            fill={n === "10,000,000" ? "var(--cv-ink)" : "var(--cv-text-muted)"}
+            style='font-family: var(--font-mono); font-variant-numeric: tabular-nums'>
+            {n}
+          </text>
+          {[0, 1, 2].map((c) => (
+            <rect
+              x={GX + GUTTER + c * COL + 20}
+              y={GY + HEAD + r * ROW + 22}
+              width={44 + ((r * 7 + c * 13) % 5) * 14}
+              height='4'
+              fill='var(--cv-muted)'
+              shape-rendering='crispEdges'
+            />
           ))}
-          <line x1={GX} y1={GY + HEAD + (r + 1) * ROW} x2={GX + W} y2={GY + HEAD + (r + 1) * ROW} stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
-        </g>
-      ))}
-      {struck.map(([r, c, ink]) => (
-        <g>
-          <rect class='cv-anim-pulse' x={GX + GUTTER + c * COL + 2} y={GY + HEAD + r * ROW + 2} width={COL - 4} height={ROW - 4} fill={ink} opacity='0.9' shape-rendering='crispEdges' />
-          <rect class='cv-anim-pulse' x={GX + GUTTER + c * COL + 2} y={GY + HEAD + (r + ROWS) * ROW + 2} width={COL - 4} height={ROW - 4} fill={ink} opacity='0.9' shape-rendering='crispEdges' />
+          {r % 5 === 2 && (
+            <rect
+              x={GX + GUTTER + 2 * COL + 128}
+              y={GY + HEAD + r * ROW + 20}
+              width='8'
+              height='8'
+              fill='var(--cv-gold)'
+              shape-rendering='crispEdges'
+            />
+          )}
+          <line
+            x1={GX + 1}
+            y1={GY + HEAD + (r + 1) * ROW}
+            x2={GX + W - 1}
+            y2={GY + HEAD + (r + 1) * ROW}
+            stroke='var(--cv-muted)'
+            stroke-width='1'
+            opacity='0.65'
+            shape-rendering='crispEdges'
+          />
         </g>
       ))}
     </g>
+
+    <g class='cv-easy-cursor' style={`--cursor-y: ${ROW * 3}px`}>
+      <rect
+        x={GX + 1}
+        y={GY + HEAD + 2 * ROW + 1}
+        width={W - 2}
+        height={ROW - 2}
+        fill='var(--cv-gold)'
+        fill-opacity='0.08'
+        stroke='var(--cv-gold)'
+        stroke-width='1.5'
+        shape-rendering='crispEdges'
+      />
+      <rect
+        x={GX + 1}
+        y={GY + HEAD + 2 * ROW + 1}
+        width='4'
+        height={ROW - 2}
+        fill='var(--cv-gold)'
+        shape-rendering='crispEdges'
+      />
+    </g>
   </g>
+
   {Array.from({ length: COLS }, (_, c) => (
-    <line x1={GX + GUTTER + c * COL} y1={GY} x2={GX + GUTTER + c * COL} y2={GY + H} stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
-  ))}
-  <!-- Header on top of the rows -->
-  <rect x={GX} y={GY} width={W} height={HEAD} fill='var(--cv-line)' shape-rendering='crispEdges' />
-  {columns.map((name, i) => (
-    <text x={GX + GUTTER + i * COL + 14} y={GY + 33} font-size='18' font-weight='700' letter-spacing='3' fill='#F3F3F3' style='font-family: var(--font-mono)'>{name.toUpperCase()}</text>
+    <line
+      x1={GX + GUTTER + c * COL}
+      y1={GY}
+      x2={GX + GUTTER + c * COL}
+      y2={GY + H}
+      stroke='var(--cv-muted)'
+      stroke-width='1'
+      shape-rendering='crispEdges'
+    />
   ))}
 
-  <!-- Virtual scrollbar: a sliver of a thumb at the bottom of the track -->
-  <rect x={GX + W + 20} y={GY} width='16' height={H} fill='var(--cv-muted)' shape-rendering='crispEdges' />
-  <rect class='cv-anim-thumb' x={GX + W + 20} y={GY + H - 40} width='16' height='28' fill='var(--cv-gold)' shape-rendering='crispEdges' />
+  <rect
+    x={GX + 1}
+    y={GY + 1}
+    width={W - 2}
+    height={HEAD - 1}
+    fill='var(--cv-bg)'
+    shape-rendering='crispEdges'
+  />
+  <line
+    x1={GX}
+    y1={GY + HEAD}
+    x2={GX + W}
+    y2={GY + HEAD}
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
+  <rect x={GX + 20} y={GY + 20} width='4' height='4' fill='var(--cv-gold)' shape-rendering='crispEdges' />
+  <text
+    x={GX + GUTTER - 20}
+    y={GY + 28}
+    font-size='18'
+    letter-spacing='2'
+    text-anchor='end'
+    fill='var(--cv-ink)'
+    style='font-family: var(--font-mono)'>
+    ROW
+  </text>
+  {columns.map((col, i) => (
+    <text
+      x={GX + GUTTER + i * COL + 20}
+      y={GY + 28}
+      font-size='18'
+      letter-spacing='2'
+      fill='var(--cv-text-muted)'
+      style='font-family: var(--font-mono)'>
+      {col}
+    </text>
+  ))}
+
+  <line
+    x1={GX + W + 24}
+    y1={GY}
+    x2={GX + W + 24}
+    y2={GY + H}
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
+  <line
+    x1={GX + W + 20}
+    y1={GY}
+    x2={GX + W + 28}
+    y2={GY}
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
+  <line
+    x1={GX + W + 20}
+    y1={GY + H}
+    x2={GX + W + 28}
+    y2={GY + H}
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
+  <rect
+    class='cv-easy-thumb'
+    style='--thumb-travel: -416px'
+    x={GX + W + 21}
+    y={GY + H - 64}
+    width='6'
+    height='56'
+    fill='var(--cv-gold)'
+    shape-rendering='crispEdges'
+  />
 </CoverFrame>

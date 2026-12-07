@@ -1,370 +1,378 @@
-import fs from 'fs';
-import path from 'path';
-import ts from 'typescript';
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 
-// 1. Read Hero.astro and extract the GameOfLife class
-const heroAstroPath = path.resolve('src/components/Hero.astro');
-const fileContent = fs.readFileSync(heroAstroPath, 'utf8');
+const moduleCache = new Map();
 
-// Parse the Astro script as TypeScript so nested method braces cannot truncate
-// the class the way a regular-expression extractor can.
-const scriptMatch = fileContent.match(/<script>([\s\S]*?)<\/script>/);
-if (!scriptMatch) {
-  console.error("Failed to find the script block in Hero.astro");
-  process.exit(1);
-}
+function loadTsModule(filePath) {
+  const abs = path.resolve(filePath);
+  if (moduleCache.has(abs)) return moduleCache.get(abs);
 
-const sourceFile = ts.createSourceFile(
-  'Hero.ts',
-  scriptMatch[1],
-  ts.ScriptTarget.Latest,
-  true,
-  ts.ScriptKind.TS,
-);
-const classNode = sourceFile.statements.find(
-  (statement) =>
-    ts.isClassDeclaration(statement) && statement.name?.text === 'GameOfLife',
-);
+  const source = fs.readFileSync(abs, "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS,
+      esModuleInterop: true,
+    },
+  });
 
-if (!classNode) {
-  console.error("Failed to find GameOfLife class in Hero.astro");
-  process.exit(1);
-}
+  const mod = { exports: {} };
+  moduleCache.set(abs, mod.exports);
 
-const classCode = ts.transpileModule(classNode.getText(sourceFile), {
-  compilerOptions: {
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.None,
-  },
-}).outputText;
+  const localRequire = (specifier) => {
+    const resolvedBase = path.resolve(path.dirname(abs), specifier);
+    const tsTarget = fs.existsSync(`${resolvedBase}.ts`) ? `${resolvedBase}.ts` : resolvedBase;
+    if (tsTarget.endsWith(".ts")) return loadTsModule(tsTarget);
+    throw new Error(`Unsupported import in test loader: ${specifier}`);
+  };
 
-// Mock DOM & canvas environment
-class MockCanvas {
-  constructor(width = 800, height = 600) {
-    this.clientWidth = width;
-    this.clientHeight = height;
-    this.width = width;
-    this.height = height;
-    this.getContextCalled = false;
-    this.scaleCalled = false;
-    this.scaleX = 1;
-    this.scaleY = 1;
-  }
-
-  getContext(_type, _options) {
-    this.getContextCalled = true;
-    return new MockContext(this);
-  }
+  new Function("exports", "require", "module", outputText)(
+    mod.exports,
+    localRequire,
+    mod,
+  );
+  moduleCache.set(abs, mod.exports);
+  return mod.exports;
 }
 
 class MockContext {
   constructor(canvas) {
     this.canvas = canvas;
-    this.fillStyle = '';
-    this.strokeStyle = '';
-    this.lineWidth = 0;
+    this.fillStyle = "";
     this.rects = [];
     this.cleared = false;
   }
 
-  restore() {}
-  save() {}
-  scale(sx, sy) {
-    this.canvas.scaleX = sx;
-    this.canvas.scaleY = sy;
-    this.canvas.scaleCalled = true;
-  }
-  clearRect(_x, _y, _w, _h) {
+  setTransform() {}
+  clearRect() {
     this.cleared = true;
   }
   fillRect(x, y, w, h) {
-    this.rects.push({ type: 'fill', x, y, w, h, style: this.fillStyle });
-  }
-  strokeRect(x, y, w, h) {
-    this.rects.push({ type: 'stroke', x, y, w, h, style: this.strokeStyle });
+    this.rects.push({ x, y, w, h, style: this.fillStyle });
   }
 }
 
-// Set up global mocks for the class execution
-globalThis.window = {
-  devicePixelRatio: 2,
-  matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })
-};
-globalThis.document = {
-  documentElement: {
-    classList: {
-      contains: () => false
+class MockCanvas {
+  constructor(width = 480, height = 360) {
+    this.clientWidth = width;
+    this.clientHeight = height;
+    this.width = width;
+    this.height = height;
+    this.ctx = new MockContext(this);
+  }
+
+  getContext() {
+    return this.ctx;
+  }
+
+  getBoundingClientRect() {
+    return {
+      left: 0,
+      top: 0,
+      width: this.clientWidth,
+      height: this.clientHeight,
+      right: this.clientWidth,
+      bottom: this.clientHeight,
+    };
+  }
+}
+
+class MockHost {
+  constructor() {
+    this.listeners = new Map();
+  }
+
+  querySelector() {
+    return null;
+  }
+
+  addEventListener(type, fn) {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+    this.listeners.get(type).add(fn);
+  }
+
+  removeEventListener(type, fn) {
+    this.listeners.get(type)?.delete(fn);
+  }
+
+  dispatch(type, event) {
+    for (const fn of this.listeners.get(type) ?? []) {
+      fn(event);
     }
   }
-};
-globalThis.requestAnimationFrame = () => 0;
-globalThis.cancelAnimationFrame = () => {};
-
-// Evaluate the GameOfLife class in this context
-let GameOfLife;
-try {
-  // We wrap it in an IIFE returning the class to assign it
-  const evalString = `(function() { 
-    ${classCode}
-    return GameOfLife;
-  })()`;
-  GameOfLife = eval(evalString);
-} catch (err) {
-  console.error("Failed to parse and evaluate GameOfLife class:", err);
-  console.error("Processed code excerpt:\n", classCode.slice(0, 1000));
-  process.exit(1);
 }
 
-// 2. Define our test suite
+function setupGlobals() {
+  const classSet = new Set();
+  const observers = [];
+  const windowListeners = new Map();
+
+  globalThis.window = {
+    devicePixelRatio: 2,
+    matchMedia: () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+    addEventListener: (type, fn) => {
+      if (!windowListeners.has(type)) windowListeners.set(type, new Set());
+      windowListeners.get(type).add(fn);
+    },
+    removeEventListener: (type, fn) => {
+      windowListeners.get(type)?.delete(fn);
+    },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  };
+
+  globalThis.document = {
+    documentElement: {
+      classList: {
+        contains: (name) => classSet.has(name),
+        add: (name) => classSet.add(name),
+        remove: (name) => classSet.delete(name),
+      },
+    },
+  };
+
+  globalThis.getComputedStyle = () => ({
+    getPropertyValue: (prop) => {
+      const light = classSet.has("light");
+      const map = light
+        ? {
+            "--pixel-ink": "#1A1A1A",
+            "--pixel-gold": "#C9A80C",
+            "--pixel-navy": "#1B487B",
+            "--pixel-blush": "#D49A6A",
+            "--pixel-violet": "#6D28D9",
+          }
+        : {
+            "--pixel-ink": "#F3F3F3",
+            "--pixel-gold": "#F4D619",
+            "--pixel-navy": "#4C82C0",
+            "--pixel-blush": "#EACAAF",
+            "--pixel-violet": "#A78BFA",
+          };
+      return map[prop] || "";
+    },
+  });
+
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+
+  globalThis.MutationObserver = class {
+    constructor(cb) {
+      this.cb = cb;
+      observers.push(this);
+    }
+    observe() {}
+    disconnect() {
+      this.disconnected = true;
+    }
+    trigger() {
+      this.cb();
+    }
+  };
+
+  globalThis.IntersectionObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+
+  globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+
+  return { classSet, observers, windowListeners };
+}
+
+const env = setupGlobals();
+const { GameOfLife, mountGameOfLife } = loadTsModule("src/lib/game-of-life.ts");
+const { mountPortraitField } = loadTsModule("src/lib/portrait-field.ts");
+
 const tests = [];
 function test(name, fn) {
   tests.push({ name, fn });
 }
 
-test('Initialization and grid sizes', () => {
-  const canvas = new MockCanvas(120, 120); // 120x120 pixels
+test("GameOfLife initialization, 12px grid sizing, and UWE seed", () => {
+  const canvas = new MockCanvas(480, 360);
   const game = new GameOfLife(canvas);
-  
-  // Cell size is 16. cols = Math.ceil(width / cellSize) = 8. rows = Math.ceil(height / cellSize) = 8.
-  if (game.cols !== 8) throw new Error(`Expected 8 cols, got ${game.cols}`);
-  if (game.rows !== 8) throw new Error(`Expected 8 rows, got ${game.rows}`);
-  if (game.grid.length !== 64) throw new Error(`Expected grid of 64 cells, got ${game.grid.length}`);
+
+  assert.equal(game.cellSize, 12);
+  assert.equal(game.cols, 40);
+  assert.equal(game.rows, 30);
+  assert.equal(game.grid.length, 1200);
+
+  const liveCount = game.grid.reduce((acc, v) => acc + v, 0);
+  assert.ok(liveCount > 20, `Expected seeded UWE cells, got ${liveCount}`);
 });
 
-test('Underpopulation rule (cell dies with < 2 neighbors)', () => {
-  const canvas = new MockCanvas(120, 120);
-  const game = new GameOfLife(canvas);
-  
-  // Clear the seeded UWE for testing
-  game.grid.fill(0);
-  
-  // Set cell at (5, 5) alive with 0 neighbors
-  game.grid[5 * game.cols + 5] = 1;
-  game.step();
-  
-  if (game.grid[5 * game.cols + 5] !== 0) {
-    throw new Error('Live cell with 0 neighbors should die');
-  }
+test("GameOfLife underpopulation rule (< 2 neighbors dies)", () => {
+  const game = new GameOfLife(new MockCanvas(120, 120));
 
-  // Set cell at (5, 5) alive with 1 neighbor
-  game.grid.fill(0);
+  game.clearGrid();
+  game.grid[5 * game.cols + 5] = 1;
+  game.stepGeneration();
+  assert.equal(game.grid[5 * game.cols + 5], 0);
+
+  game.clearGrid();
   game.grid[5 * game.cols + 5] = 1;
   game.grid[5 * game.cols + 6] = 1;
-  game.step();
-  
-  if (game.grid[5 * game.cols + 5] !== 0) {
-    throw new Error('Live cell with 1 neighbor should die');
-  }
+  game.stepGeneration();
+  assert.equal(game.grid[5 * game.cols + 5], 0);
 });
 
-test('Survival rule (cell survives with 2 or 3 neighbors)', () => {
-  const canvas = new MockCanvas(120, 120);
-  const game = new GameOfLife(canvas);
-  
-  // 2 neighbors
-  game.grid.fill(0);
+test("GameOfLife survival rule (2 or 3 neighbors survives)", () => {
+  const game = new GameOfLife(new MockCanvas(120, 120));
+
+  game.clearGrid();
   game.grid[5 * game.cols + 5] = 1;
   game.grid[5 * game.cols + 6] = 1;
   game.grid[5 * game.cols + 4] = 1;
-  game.step();
-  
-  if (game.grid[5 * game.cols + 5] !== 1) {
-    throw new Error('Live cell with 2 neighbors should survive');
-  }
+  game.stepGeneration();
+  assert.equal(game.grid[5 * game.cols + 5], 1);
 
-  // 3 neighbors
-  game.grid.fill(0);
+  game.clearGrid();
   game.grid[5 * game.cols + 5] = 1;
   game.grid[5 * game.cols + 6] = 1;
   game.grid[5 * game.cols + 4] = 1;
   game.grid[4 * game.cols + 5] = 1;
-  game.step();
-  
-  if (game.grid[5 * game.cols + 5] !== 1) {
-    throw new Error('Live cell with 3 neighbors should survive');
-  }
+  game.stepGeneration();
+  assert.equal(game.grid[5 * game.cols + 5], 1);
 });
 
-test('Overpopulation rule (cell dies with > 3 neighbors)', () => {
-  const canvas = new MockCanvas(120, 120);
-  const game = new GameOfLife(canvas);
-  
-  // 4 neighbors
-  game.grid.fill(0);
+test("GameOfLife overpopulation rule (> 3 neighbors dies)", () => {
+  const game = new GameOfLife(new MockCanvas(120, 120));
+
+  game.clearGrid();
   game.grid[5 * game.cols + 5] = 1;
   game.grid[5 * game.cols + 6] = 1;
   game.grid[5 * game.cols + 4] = 1;
   game.grid[4 * game.cols + 5] = 1;
   game.grid[6 * game.cols + 5] = 1;
-  game.step();
-  
-  if (game.grid[5 * game.cols + 5] !== 0) {
-    throw new Error('Live cell with 4 neighbors should die');
-  }
+  game.stepGeneration();
+  assert.equal(game.grid[5 * game.cols + 5], 0);
 });
 
-test('Reproduction rule (dead cell becomes alive with exactly 3 neighbors)', () => {
-  const canvas = new MockCanvas(120, 120);
-  const game = new GameOfLife(canvas);
-  
-  // 3 neighbors
-  game.grid.fill(0);
-  // (5,5) is dead
+test("GameOfLife reproduction rule (dead cell with 3 neighbors lives)", () => {
+  const game = new GameOfLife(new MockCanvas(120, 120));
+
+  game.clearGrid();
   game.grid[5 * game.cols + 6] = 1;
   game.grid[5 * game.cols + 4] = 1;
   game.grid[4 * game.cols + 5] = 1;
-  game.step();
-  
-  if (game.grid[5 * game.cols + 5] !== 1) {
-    throw new Error('Dead cell with exactly 3 neighbors should become alive');
-  }
+  game.stepGeneration();
+  assert.equal(game.grid[5 * game.cols + 5], 1);
 
-  // 2 neighbors (should stay dead)
-  game.grid.fill(0);
+  game.clearGrid();
   game.grid[5 * game.cols + 6] = 1;
   game.grid[5 * game.cols + 4] = 1;
-  game.step();
-  
-  if (game.grid[5 * game.cols + 5] !== 0) {
-    throw new Error('Dead cell with 2 neighbors should stay dead');
-  }
+  game.stepGeneration();
+  assert.equal(game.grid[5 * game.cols + 5], 0);
 });
 
-test('Border wrapping (toroidal topology)', () => {
-  const canvas = new MockCanvas(120, 120);
-  const game = new GameOfLife(canvas);
-  
+test("GameOfLife toroidal border wrapping", () => {
+  const game = new GameOfLife(new MockCanvas(120, 120));
   const lastCol = game.cols - 1;
   const lastRow = game.rows - 1;
-  
-  // Set cell at (0, 0) dead, and three neighbors wrapping around
-  game.grid.fill(0);
-  game.grid[0 * game.cols + lastCol] = 1; // wrapping x left
-  game.grid[lastRow * game.cols + 0] = 1; // wrapping y top
-  game.grid[lastRow * game.cols + lastCol] = 1; // wrapping diagonal
-  
-  // (0,0) should have exactly these 3 neighbors wrapping around
-  const neighbors = game.countNeighbors(0, 0);
-  if (neighbors !== 3) {
-    throw new Error(`Expected 3 neighbors at (0,0) due to wrapping, got ${neighbors}`);
-  }
-  
-  game.step();
-  if (game.grid[0 * game.cols + 0] !== 1) {
-    throw new Error('Dead cell at (0,0) with 3 wrapped neighbors should become alive');
-  }
+
+  game.clearGrid();
+  game.grid[lastCol] = 1;
+  game.grid[lastRow * game.cols] = 1;
+  game.grid[lastRow * game.cols + lastCol] = 1;
+
+  assert.equal(game.countNeighbors(0, 0), 3);
+  game.stepGeneration();
+  assert.equal(game.grid[0], 1);
 });
 
-test('Cell aging logic', () => {
+test("GameOfLife quantised Bayer trail decay and draw output", () => {
   const canvas = new MockCanvas(120, 120);
   const game = new GameOfLife(canvas);
-  
-  // Spawn a stable 2x2 block to avoid deaths
-  game.grid.fill(0);
-  game.ageGrid.fill(0);
-  
-  // (3,3), (3,4), (4,3), (4,4)
-  const blockIdxs = [
-    3 * game.cols + 3,
-    3 * game.cols + 4,
-    4 * game.cols + 3,
-    4 * game.cols + 4
-  ];
-  
-  blockIdxs.forEach(idx => {
-    game.grid[idx] = 1;
-    game.ageGrid[idx] = 1;
-  });
-  
-  // Step once
-  game.step();
-  blockIdxs.forEach(idx => {
-    if (game.grid[idx] !== 1) throw new Error('Block cell died unexpectedly');
-    if (game.ageGrid[idx] !== 2) throw new Error(`Expected age 2, got ${game.ageGrid[idx]}`);
-  });
-  
-  // Step 105 more times. Age should cap at 100.
-  for (let i = 0; i < 105; i++) {
-    game.step();
-  }
-  
-  blockIdxs.forEach(idx => {
-    if (game.ageGrid[idx] !== 100) {
-      throw new Error(`Expected age to cap at 100, got ${game.ageGrid[idx]}`);
-    }
-  });
-});
 
-test('Trail decay logic', () => {
-  const canvas = new MockCanvas(120, 120);
-  const game = new GameOfLife(canvas);
-  
-  game.grid.fill(0);
-  game.trailGrid.fill(0);
-  
-  // Make (5, 5) alive.
+  game.clearGrid();
   const idx = 5 * game.cols + 5;
   game.grid[idx] = 1;
-  
-  // Running updateTrails should increase trail value
-  game.updateTrails();
-  if (Math.abs(game.trailGrid[idx] - 0.15) > 0.0001) {
-    throw new Error(`Expected trail to increase to 0.15, got ${game.trailGrid[idx]}`);
-  }
-  
-  // Make (5,5) dead
+  game.stepTrails(1);
+  assert.equal(game.levelGrid[idx], 10);
+
   game.grid[idx] = 0;
-  game.updateTrails();
-  // It should decay by decayRate (0.04)
-  const expectedTrail = 0.15 - 0.04;
-  if (Math.abs(game.trailGrid[idx] - expectedTrail) > 0.0001) {
-    throw new Error(`Expected trail to decay to ${expectedTrail}, got ${game.trailGrid[idx]}`);
-  }
+  game.stepTrails(1);
+  assert.equal(game.levelGrid[idx], 8);
+
+  canvas.ctx.rects.length = 0;
+  game.draw();
+  assert.ok(canvas.ctx.rects.length > 0, "Expected dither dots to be drawn");
+  assert.equal(canvas.ctx.rects[0].w, 2);
+  assert.equal(canvas.ctx.rects[0].h, 2);
 });
 
-test('Mouse interactions (spawnCluster and spawnBurst)', () => {
-  const canvas = new MockCanvas(120, 120);
-  const game = new GameOfLife(canvas);
-  
-  // Test spawnCluster
-  game.grid.fill(0);
-  game.spawnCluster(5, 5);
-  
-  // Check that at least some cells around (5,5) are activated
-  let activeInCluster = 0;
+test("GameOfLife pointer spawnTrail and spawnBurst", () => {
+  const game = new GameOfLife(new MockCanvas(120, 120));
+
+  game.clearGrid();
+  game.spawnTrail(5, 5);
+  assert.equal(game.grid[5 * game.cols + 5], 1);
+  assert.equal(game.levelGrid[5 * game.cols + 5], 14);
+
+  game.clearGrid();
+  game.spawnBurst(5, 5);
+  let active = 0;
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
-      if (game.grid[(5 + dy) * game.cols + (5 + dx)] === 1) {
-        activeInCluster++;
-      }
+      if (game.grid[(5 + dy) * game.cols + (5 + dx)] === 1) active++;
     }
   }
-  if (activeInCluster === 0) {
-    throw new Error('spawnCluster failed to spawn any cells');
-  }
-
-  // Test spawnBurst
-  game.grid.fill(0);
-  game.spawnBurst(5, 5);
-  
-  // Check that cells up to distance 5 are activated
-  let activeInBurst = 0;
-  for (let dy = -5; dy <= 5; dy++) {
-    for (let dx = -5; dx <= 5; dx++) {
-      if (dx*dx + dy*dy <= 25) {
-        if (game.grid[(5 + dy) * game.cols + (5 + dx)] === 1) {
-          activeInBurst++;
-        }
-      }
-    }
-  }
-  if (activeInBurst === 0) {
-    throw new Error('spawnBurst failed to spawn any cells');
-  }
+  assert.ok(active >= 1);
 });
 
-// 3. Run all tests
-console.log('Running Conway\'s Game of Life tests...');
+test("mountGameOfLife attaches and cleans up host listeners", () => {
+  const canvas = new MockCanvas(480, 360);
+  const host = new MockHost();
+  const dispose = mountGameOfLife(canvas, host);
+
+  assert.equal(host.listeners.get("mousemove")?.size, 1);
+  assert.equal(host.listeners.get("click")?.size, 1);
+
+  dispose();
+  assert.equal(host.listeners.get("mousemove")?.size, 0);
+  assert.equal(host.listeners.get("click")?.size, 0);
+});
+
+test("mountPortraitField renders Bayer portrait, repaints on theme change, and disposes", () => {
+  env.classSet.clear();
+  const canvas = new MockCanvas(1440, 900);
+  const host = new MockHost();
+  const field = mountPortraitField(canvas, host);
+
+  const darkRects = canvas.ctx.rects.length;
+  assert.ok(darkRects > 1000, `Expected portrait dots on desktop canvas, got ${darkRects}`);
+
+  env.classSet.add("light");
+  canvas.ctx.rects.length = 0;
+  env.observers.at(-1).trigger();
+  const lightRects = canvas.ctx.rects.length;
+  assert.ok(lightRects > 1000, `Expected light-mode portrait dots, got ${lightRects}`);
+
+  const hasDarkInk = canvas.ctx.rects.some(
+    (r) => r.style.startsWith("rgba(26,26,26") || r.style.startsWith("rgba(27,72,123"),
+  );
+  assert.ok(hasDarkInk, "Expected engraved ink/navy palette in light mode");
+
+  host.dispatch("mousemove", { clientX: 900, clientY: 360 });
+  host.dispatch("click", { clientX: 900, clientY: 360 });
+
+  field.dispose();
+  assert.equal(host.listeners.get("mousemove")?.size, 0);
+  assert.equal(host.listeners.get("click")?.size, 0);
+  env.classSet.clear();
+});
+
+console.log("Running GameOfLife and PortraitField tests...");
 let failed = false;
 for (const t of tests) {
   try {
@@ -377,9 +385,4 @@ for (const t of tests) {
   }
 }
 
-if (failed) {
-  process.exit(1);
-} else {
-  console.log('All tests passed successfully!');
-  process.exit(0);
-}
+process.exit(failed ? 1 : 0);

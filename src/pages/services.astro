@@ -8,269 +8,430 @@ const bySlug = new Map(projects.map((p) => [p.slug, p]));
 ---
 
 <Layout
-    title="Services | UWENAYO Alain Pacifique"
-    description="Full-stack web applications, data-heavy interfaces and offline-first PWAs, each backed by shipped open-source work.">
-    <main class="services-page">
-        <PageHero
-            eyebrow="02 — Services"
-            title="Services"
-            subtitle="Two things I do well, each shown against the project that proves it."
-        />
+  title='Services | UWENAYO Alain Pacifique'
+  description='Full-stack web applications, data-heavy interfaces and offline-first PWAs, each backed by shipped open-source work.'>
+  <main class='services-page' id='main-content' tabindex='-1'>
+    <PageHero
+      eyebrow='02 / Services'
+      title='Services'
+      subtitle='Two things I do well, each shown against the project that proves it.'
+    />
 
-        <section class="services-list-section section">
-            <div class="container">
-                <div class="services-list">
-                    {
-                        services.map((service) => (
-                            <div class="service-item fade-up" id={service.slug}>
-                                <div class="service-header">
-                                    <span class="service-id font-mono">{service.id}</span>
-                                    <h2 class="service-title">{service.title}</h2>
-                                </div>
-                                <div class="service-body">
-                                    <p class="service-description">{service.description}</p>
-                                    <ul class="service-features">
-                                        {service.features.map((feature) => (
-                                            <li>{feature}</li>
-                                        ))}
-                                    </ul>
-                                    <div class="service-proof">
-                                        <span class="proof-label font-mono">Shown in</span>
-                                        <ul class="proof-list">
-                                            {service.proof.map((slug) => {
-                                                const project = bySlug.get(slug);
-                                                return project ? (
-                                                    <li>
-                                                        <a href={`/projects/${project.slug}`} class="proof-link">
-                                                            {project.title}
-                                                            <span class="proof-arrow" aria-hidden="true">&nearr;</span>
-                                                        </a>
-                                                    </li>
-                                                ) : null;
-                                            })}
-                                        </ul>
-                                    </div>
-                                </div>
-                            </div>
-                        ))
-                    }
+    <section class='services-list-section section'>
+      <div class='container'>
+        <div class='services-list'>
+          {
+            services.map((service) => (
+              <div class='service-item fade-up' id={service.slug}>
+                <div class='service-header'>
+                  <span class='service-id font-mono'>{service.id}</span>
+                  <h2 class='service-title'>{service.title}</h2>
+                  <p class='service-lead'>{service.lead}</p>
                 </div>
-            </div>
-        </section>
+                <div class='service-body'>
+                  <p class='service-description'>{service.description}</p>
+                  <ul class='service-features'>
+                    {service.features.map((feature, idx) => (
+                      <li>
+                        <span class='feature-idx font-mono'>
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
+                        <span>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div class='service-proof'>
+                    <span class='proof-label font-mono'>Proof in production</span>
+                    <div class='proof-links'>
+                      {service.proof.map((slug) => {
+                        const project = bySlug.get(slug);
+                        if (!project) return null;
+                        return (
+                          <a href={`/projects/${project.slug}`} class='proof-link'>
+                            <span class='proof-title'>{project.title}</span>
+                            <span class='proof-tagline'>{project.tagline}</span>
+                            <span class='proof-arrow font-mono' aria-hidden='true'>
+                              &rarr;
+                            </span>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </section>
 
-        <section class="cta-section fade-up">
-            <div class="container">
-                <span class="cta-eyebrow font-mono">Next step</span>
-                <h2 class="cta-title">Have a data-heavy or offline-first product in mind?</h2>
-                <p class="cta-text">
-                    Tell me what it needs to do and what it needs to survive. I'll reply with how I'd build it.
-                </p>
-                <a href="#contact" class="cta-button magnetic-link" id="services-cta">Start the conversation</a>
-            </div>
-        </section>
-    </main>
+    <section class='services-next-section fade-up'>
+      <div class='container'>
+        <div class='services-next-row'>
+          <div class='services-next-header'>
+            <span class='services-next-eyebrow font-mono'>03 / Next step</span>
+            <h2 class='services-next-title'>Have a project like this?</h2>
+          </div>
+
+          <div class='services-next-body'>
+            <p class='services-next-copy'>
+              Tell me what it needs to do and what it needs to survive. I'll reply with how I'd build it.
+            </p>
+            <a href='#contact' class='services-cta-button font-mono' id='services-cta'>
+              Tell me about it
+              <span class='cta-arrow' aria-hidden='true'>&rarr;</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
 </Layout>
 
 <script>
-    const captureServicesCta = () => {
-        window.posthog?.capture("services_cta_clicked", {
-            destination: "contact_form",
-        });
-    };
+  let servicesController: AbortController | null = null;
+  let lastBody: HTMLElement | null = null;
 
-    document.addEventListener("astro:page-load", () => {
-        document.getElementById("services-cta")?.addEventListener("click", captureServicesCta, { once: true });
-    });
+  function cleanupServices() {
+    if (servicesController) {
+      servicesController.abort();
+      servicesController = null;
+    }
+    lastBody = null;
+  }
+
+  function initServicesPage() {
+    if (document.body === lastBody) return;
+    lastBody = document.body;
+
+    if (servicesController) {
+      servicesController.abort();
+    }
+    servicesController = new AbortController();
+    const { signal } = servicesController;
+
+    const cta = document.getElementById("services-cta");
+    cta?.addEventListener(
+      "click",
+      () => {
+        window.posthog?.capture("services_cta_clicked", {
+          destination: "contact_form",
+        });
+      },
+      { signal },
+    );
+  }
+
+  document.addEventListener("astro:before-swap", cleanupServices);
+  document.addEventListener("astro:page-load", initServicesPage);
+  if (document.readyState !== "loading") {
+    initServicesPage();
+  }
 </script>
 
 <style>
-    .services-page {
-        padding-top: var(--space-3xl);
-    }
+  .services-page {
+    padding-top: clamp(7rem, 11vw, 9.5rem);
+  }
 
-    .services-list {
-        display: flex;
-        flex-direction: column;
-    }
+  .services-list {
+    display: flex;
+    flex-direction: column;
+  }
 
+  .service-item {
+    display: grid;
+    grid-template-columns: 1.5fr 2.5fr;
+    gap: var(--space-2xl);
+    padding: clamp(3rem, 5.5vw, 5rem) 0;
+    border-bottom: 1px solid var(--color-border);
+    scroll-margin-top: var(--space-2xl);
+  }
+
+  .service-header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+  }
+
+  .service-id {
+    font-size: var(--text-sm);
+    color: var(--color-accent);
+  }
+
+  .service-title {
+    font-size: clamp(1.85rem, 3.5vw, 2.85rem);
+    font-weight: 700;
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  .service-lead {
+    font-size: var(--text-base);
+    color: var(--color-text-muted);
+    line-height: 1.5;
+    margin: var(--space-xs) 0 0;
+    max-width: 34ch;
+  }
+
+  .service-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+  }
+
+  .service-description {
+    font-size: var(--text-lg);
+    color: var(--color-text);
+    margin: 0;
+    line-height: 1.6;
+    max-width: 58ch;
+  }
+
+  .service-features {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-sm) var(--space-md);
+    list-style: none;
+    padding: var(--space-md) 0;
+    margin: 0;
+    border-top: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .service-features li {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .feature-idx {
+    font-size: var(--text-xs);
+    color: var(--color-accent);
+    flex-shrink: 0;
+  }
+
+  .service-proof {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding-top: var(--space-xs);
+  }
+
+  .proof-label {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--color-text-muted);
+  }
+
+  .proof-links {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+  }
+
+  .proof-link {
+    display: grid;
+    grid-template-columns: minmax(10.5rem, 12.5rem) 1fr auto;
+    align-items: baseline;
+    gap: var(--space-md);
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid var(--color-border);
+    text-decoration: none;
+    color: var(--color-text);
+    transition: border-color 0.3s ease;
+  }
+
+  .proof-link:first-child {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .proof-link:hover,
+  .proof-link:focus-visible {
+    border-color: var(--color-accent);
+  }
+
+  .proof-link:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+  }
+
+  .proof-title {
+    font-weight: 600;
+    font-size: var(--text-base);
+    transition: color var(--duration-hover) ease;
+  }
+
+  .proof-link:hover .proof-title,
+  .proof-link:focus-visible .proof-title {
+    color: var(--color-accent);
+  }
+
+  .proof-tagline {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    line-height: 1.45;
+    min-width: 0;
+  }
+
+  .proof-arrow {
+    color: var(--color-text-muted);
+    transition:
+      transform var(--duration-fast) var(--ease-out-expo),
+      color 0.3s ease;
+  }
+
+  .proof-link:hover .proof-arrow,
+  .proof-link:focus-visible .proof-arrow {
+    transform: translateX(4px);
+    color: var(--color-accent);
+  }
+
+  .services-next-section {
+    padding: clamp(3.5rem, 6vw, 5.5rem) 0 clamp(4.5rem, 8vw, 7rem);
+  }
+
+  .services-next-row {
+    display: grid;
+    grid-template-columns: 1.5fr 2.5fr;
+    gap: var(--space-2xl);
+    align-items: start;
+  }
+
+  .services-next-header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+  }
+
+  .services-next-eyebrow {
+    font-size: var(--text-xs);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+
+  .services-next-title {
+    font-size: clamp(1.75rem, 3.2vw, var(--text-2xl));
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+    margin: 0;
+    text-wrap: balance;
+    color: var(--color-text);
+  }
+
+  .services-next-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+    align-items: flex-start;
+  }
+
+  .services-next-copy {
+    font-size: clamp(1.125rem, 1.8vw, 1.35rem);
+    font-weight: 500;
+    color: var(--color-text);
+    margin: 0;
+    max-width: 48ch;
+    line-height: 1.55;
+  }
+
+  .services-cta-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.85rem 1.75rem;
+    background: var(--color-text);
+    color: var(--color-bg);
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: 100px;
+    transition:
+      transform 0.3s var(--ease-out-expo),
+      background-color 0.3s ease,
+      color 0.3s ease;
+  }
+
+  .services-cta-button:hover {
+    transform: translateY(-2px);
+    background: var(--color-accent);
+    color: var(--color-bg);
+  }
+
+  .services-cta-button:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+  }
+
+  .services-cta-button:active {
+    transform: scale(0.96);
+  }
+
+  .cta-arrow {
+    transition: transform var(--duration-fast) var(--ease-out-expo);
+  }
+
+  .services-cta-button:hover .cta-arrow {
+    transform: translateX(3px);
+  }
+
+  @media (max-width: 768px) {
     .service-item {
-        display: grid;
-        grid-template-columns: minmax(0, 2fr) 3fr;
-        gap: var(--space-2xl);
-        padding: var(--space-3xl) 0;
-        border-bottom: 1px solid var(--color-border);
-        scroll-margin-top: var(--space-2xl);
-    }
-
-    .service-header {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-sm);
-    }
-
-    .service-id {
-        font-size: var(--text-sm);
-        color: var(--color-accent);
-        letter-spacing: 0.1em;
-    }
-
-    .service-title {
-        font-size: var(--text-2xl);
-        font-weight: 700;
-        line-height: 1.05;
-        letter-spacing: -0.02em;
-        text-wrap: balance;
-    }
-
-    .service-description {
-        font-size: var(--text-lg);
-        color: var(--color-text-muted);
-        margin-bottom: var(--space-lg);
-        line-height: 1.6;
-        max-width: 600px;
+      grid-template-columns: 1fr;
+      gap: var(--space-lg);
     }
 
     .service-features {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: var(--space-sm);
-        list-style: none;
-        padding: 0;
-        margin: 0 0 var(--space-lg);
-    }
-
-    .service-features li {
-        font-family: var(--font-mono);
-        font-size: var(--text-sm);
-        color: var(--color-text);
-        display: flex;
-        align-items: center;
-    }
-
-    .service-features li::before {
-        content: "";
-        width: 6px;
-        height: 6px;
-        background: var(--color-accent);
-        margin-right: var(--space-xs);
-        flex-shrink: 0;
-    }
-
-    /* Evidence row: the projects that back the claim */
-    .service-proof {
-        display: flex;
-        align-items: baseline;
-        flex-wrap: wrap;
-        gap: var(--space-xs) var(--space-md);
-        padding-top: var(--space-md);
-        border-top: 1px solid var(--color-border);
-    }
-
-    .proof-label {
-        font-size: var(--text-xs);
-        text-transform: uppercase;
-        letter-spacing: 0.12em;
-        color: var(--color-text-muted);
-    }
-
-    .proof-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-xs) var(--space-md);
-        list-style: none;
-        padding: 0;
-        margin: 0;
+      grid-template-columns: 1fr;
     }
 
     .proof-link {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        font-size: var(--text-base);
-        font-weight: 500;
-        color: var(--color-text);
-        text-decoration: none;
-        background-image: linear-gradient(currentColor, currentColor);
-        background-size: 0% 1px;
-        background-position: left 100%;
-        background-repeat: no-repeat;
-        transition: background-size 0.4s var(--ease-out-expo), color 0.3s ease;
+      grid-template-columns: 1fr auto;
+      gap: 4px var(--space-sm);
     }
 
-    .proof-link:hover {
-        background-size: 100% 1px;
-        color: var(--color-accent);
+    .proof-tagline {
+      grid-column: 1 / -1;
+      order: 3;
     }
 
-    .proof-arrow {
-        font-size: var(--text-sm);
-        transition: transform 0.4s var(--ease-out-expo);
+    .services-next-row {
+      grid-template-columns: 1fr;
+      gap: var(--space-lg);
     }
 
-    .proof-link:hover .proof-arrow {
-        transform: translate(2px, -2px);
+    .services-next-copy {
+      font-size: 1.125rem;
+      line-height: 1.6;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .proof-link,
+    .proof-title,
+    .proof-arrow,
+    .services-cta-button,
+    .cta-arrow {
+      transition: none;
     }
 
-    .cta-section {
-        text-align: center;
-        padding: var(--space-3xl) 0;
+    .proof-link:hover .proof-arrow,
+    .proof-link:focus-visible .proof-arrow,
+    .services-cta-button:hover,
+    .services-cta-button:active,
+    .services-cta-button:hover .cta-arrow {
+      transform: none;
     }
-
-    .cta-eyebrow {
-        display: block;
-        font-size: var(--text-sm);
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--color-accent);
-        margin-bottom: var(--space-sm);
-    }
-
-    .cta-title {
-        font-size: var(--text-3xl);
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        line-height: 1.1;
-        margin: 0 auto var(--space-md);
-        max-width: 20ch;
-        text-wrap: balance;
-    }
-
-    .cta-text {
-        font-size: var(--text-lg);
-        color: var(--color-text-muted);
-        margin: 0 auto var(--space-xl);
-        max-width: 52ch;
-        line-height: 1.5;
-    }
-
-    .cta-button {
-        display: inline-block;
-        padding: var(--space-sm) var(--space-xl);
-        background: var(--color-text);
-        color: var(--color-bg);
-        font-size: var(--text-base);
-        font-weight: 600;
-        text-decoration: none;
-        border-radius: 100px;
-        transition: transform 0.3s var(--ease-out-expo),
-                    background-color 0.3s ease, color 0.3s ease;
-    }
-
-    .cta-button:hover {
-        transform: translateY(-3px);
-        background: var(--color-accent);
-        color: #0c1a30;
-    }
-
-    @media (max-width: 768px) {
-        .service-item {
-            grid-template-columns: 1fr;
-            gap: var(--space-lg);
-            padding: var(--space-2xl) 0;
-        }
-
-        .service-features {
-            grid-template-columns: 1fr;
-        }
-    }
+  }
 </style>

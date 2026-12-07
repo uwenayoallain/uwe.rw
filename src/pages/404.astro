@@ -3,161 +3,128 @@ import Layout from "../layouts/Layout.astro";
 ---
 
 <Layout title='404 | UWENAYO Alain Pacifique'>
-  <div class='error-page'>
-    <div class='content-wrapper'>
-      <!-- Reads like a line in uwe.sh: the shell on the about page -->
-      <p class='prompt font-mono' aria-hidden='true'>
-        <span class='prompt-glyph'>&rsaquo;</span> open <span id='missing-path'>this page</span>
-      </p>
-      <h1 class='error-code font-mono' data-text='404'>404</h1>
-      <p class='message text-display'>COMMAND NOT FOUND</p>
-      <p class='description text-muted'>
-        Nothing is mounted at this address. The index, the work and the shell
-        are all one link away.
-      </p>
-
-      <a href='/' class='home-btn magnetic-link'>
-        <span class='btn-text font-mono'>cd ~</span>
-      </a>
+  <main class='error-page' id='main-content' tabindex='-1'>
+    <div class='container'>
+      <div class='error-content fade-up'>
+        <span class='error-eyebrow font-mono'>404 / Not found</span>
+        <h1 class='error-code' id='error-title'>404</h1>
+        <p class='message text-display'>Page not found</p>
+        <p class='description text-muted'>
+          The page you are looking for does not exist or has been moved.
+        </p>
+        <a href='/' class='back-home font-mono'>
+          Go home <span class='arrow' aria-hidden='true'>&rarr;</span>
+        </a>
+      </div>
     </div>
-  </div>
+  </main>
 </Layout>
 
-<script>
-  // Echo the path that was asked for, as the shell would
-  function echoMissingPath() {
-    const el = document.getElementById("missing-path");
-    if (el) el.textContent = window.location.pathname;
-  }
-  echoMissingPath();
-  document.addEventListener("astro:page-load", echoMissingPath);
-</script>
-
 <style>
-  .prompt {
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
-    letter-spacing: 0.08em;
-    margin-bottom: var(--space-md);
-    overflow-wrap: anywhere;
-  }
-
-  .prompt-glyph {
-    color: var(--color-accent);
-    font-weight: 700;
-  }
-
-  .description {
-    max-width: 44ch;
-    margin: var(--space-sm) auto 0;
-    line-height: 1.5;
-  }
-
   .error-page {
-    min-height: calc(100vh - 150px);
+    min-height: calc(100vh - 140px);
+    min-height: calc(100svh - 140px);
     display: flex;
-    /* `safe` keeps the top of the block reachable when the content is taller
-       than the viewport, instead of pushing the prompt line under the nav */
     align-items: safe center;
     justify-content: center;
     text-align: center;
     padding-top: var(--space-3xl);
-    padding-bottom: var(--space-xl);
+    padding-bottom: var(--space-2xl);
+  }
+
+  .error-content {
+    max-width: 480px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .error-eyebrow {
+    font-size: var(--text-xs);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+    margin-bottom: var(--space-xs);
   }
 
   .error-code {
-    font-size: clamp(8rem, 20vw, 15rem);
-    line-height: 0.8;
+    font-family: var(--font-family-display);
+    font-weight: 400;
+    font-size: clamp(6.5rem, 18vw, 13rem);
+    line-height: 0.85;
+    color: var(--color-text);
+    margin: 0 0 var(--space-sm);
+    letter-spacing: -0.02em;
+  }
+
+  .message {
+    font-size: clamp(1.5rem, 3.5vw, 2.25rem);
     font-weight: 700;
-    position: relative;
+    margin: 0 0 var(--space-sm);
+    letter-spacing: -0.02em;
     color: var(--color-text);
-    margin-bottom: var(--space-md);
   }
 
-  /* Glitch Effect */
-  .error-code::before,
-  .error-code::after {
-    content: attr(data-text);
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: var(--color-bg);
+  .description {
+    margin: 0 0 var(--space-lg);
+    line-height: 1.6;
+    font-size: var(--text-base);
+    max-width: 38ch;
   }
 
-  .error-code::before {
-    left: 2px;
-    text-shadow: -1px 0 var(--color-brand-gold);
-    clip-path: inset(10% 0 85% 0);
-    animation: glitch-anim-2 3s infinite linear alternate-reverse;
-  }
-
-  .home-btn {
+  .back-home {
     display: inline-flex;
-    margin-top: var(--space-xl);
-    padding: var(--space-sm) var(--space-xl);
-    border: 1px solid var(--color-border);
-    border-radius: 100px;
-    background: transparent;
-    color: var(--color-text);
-    text-decoration: none;
-    transition: all 0.3s var(--ease-out-expo);
-  }
-
-  .home-btn:hover {
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.85rem 1.75rem;
     background: var(--color-text);
     color: var(--color-bg);
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 600;
+    border-radius: 100px;
+    text-decoration: none;
+    transition:
+      transform 0.3s var(--ease-out-expo),
+      background-color 0.3s ease,
+      color 0.3s ease;
+  }
+
+  .back-home:hover {
     transform: translateY(-2px);
+    background: var(--color-accent);
+    color: var(--color-bg);
   }
 
-  .error-code::after {
-    left: -2px;
-    text-shadow: -1px 0 var(--color-brand-navy);
-    clip-path: inset(80% 0 10% 0);
-    animation: glitch-anim 2.5s infinite linear alternate-reverse;
+  .back-home:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
   }
 
-  /* Modernized Keyframes using clip-path */
-  @keyframes glitch-anim {
-    0% {
-      clip-path: inset(10% 0 80% 0);
-    }
-    20% {
-      clip-path: inset(30% 0 10% 0);
-    }
-    40% {
-      clip-path: inset(80% 0 5% 0);
-    }
-    60% {
-      clip-path: inset(5% 0 90% 0);
-    }
-    80% {
-      clip-path: inset(40% 0 20% 0);
-    }
-    100% {
-      clip-path: inset(15% 0 60% 0);
-    }
+  .back-home:active {
+    transform: scale(0.96);
   }
 
-  @keyframes glitch-anim-2 {
-    0% {
-      clip-path: inset(60% 0 10% 0);
+  .arrow {
+    transition: transform 0.3s var(--ease-out-expo);
+  }
+
+  .back-home:hover .arrow {
+    transform: translateX(3px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .back-home,
+    .arrow {
+      transition: none;
     }
-    20% {
-      clip-path: inset(10% 0 85% 0);
-    }
-    40% {
-      clip-path: inset(40% 0 30% 0);
-    }
-    60% {
-      clip-path: inset(5% 0 60% 0);
-    }
-    80% {
-      clip-path: inset(80% 0 5% 0);
-    }
-    100% {
-      clip-path: inset(20% 0 50% 0);
+
+    .back-home:hover,
+    .back-home:active,
+    .back-home:hover .arrow {
+      transform: none;
     }
   }
 </style>

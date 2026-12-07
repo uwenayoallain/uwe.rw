@@ -1,6 +1,4 @@
 ---
-// The build log: a terminal window printing the post's own facts. On hover
-// the lines type themselves in; the caret always blinks.
 import CoverFrame from "./CoverFrame.astro";
 
 interface Props {
@@ -8,33 +6,157 @@ interface Props {
 }
 const { class: className } = Astro.props;
 
-const TX = 232;
-const TY = 128;
-const TW = 816;
-const TH = 540;
-const lines: [string, string][] = [
-  ["› cat build-log.md", "var(--cv-ink)"],
-  ["# Hello World", "var(--cv-gold)"],
-  ["started: 30 Oct 2025", "var(--cv-text-muted)"],
-  ["stack: Astro 7 · Tailwind 4 · GSAP · Lenis", "var(--cv-text-muted)"],
-  ["background: Conway's Game of Life", "var(--cv-text-muted)"],
-  ["shell: uwe.sh v1.3.0", "var(--cv-text-muted)"],
-  ["ai: wrote the code, never the claims", "var(--cv-blush)"],
+const TX = 504;
+const TY = 136;
+const TW = 636;
+const TH = 524;
+const HEAD = 44;
+
+const rows: [string, string][] = [
+  ["STARTED", "30 OCT 2025"],
+  ["STACK", "ASTRO 7 · TAILWIND 4"],
+  ["HERO", "8X8 BAYER PORTRAIT"],
+  ["ABOUT", "CONWAY · UWE.SH"],
+  ["FOOTER", "5-WAVE DOT MATRIX"],
+  ["AI RULE", "CODE, NEVER CLAIMS"],
+];
+
+const glider: [number, number][] = [
+  [1, 0],
+  [2, 1],
+  [0, 2],
+  [1, 2],
+  [2, 2],
 ];
 ---
 
-<CoverFrame label='Hello World: a terminal window printing the build log of this site' index='LOG' name='Hello World' accent='gold' class={className}>
-  <!-- Window with an offset pixel shadow -->
-  <rect x={TX + 12} y={TY + 12} width={TW} height={TH} fill='var(--cv-shadow)' shape-rendering='crispEdges' />
-  <rect x={TX} y={TY} width={TW} height={TH} fill='var(--cv-panel)' stroke='var(--cv-muted)' stroke-width='2' shape-rendering='crispEdges' />
-  <rect x={TX} y={TY} width={TW} height='44' fill='var(--cv-line)' shape-rendering='crispEdges' />
-  {[0, 1, 2].map((i) => (
-    <rect x={TX + 20 + i * 24} y={TY + 16} width='12' height='12' fill={i === 0 ? "var(--cv-gold)" : "#F3F3F3"} opacity={i === 0 ? 1 : 0.6} shape-rendering='crispEdges' />
-  ))}
-  <text x={TX + TW / 2} y={TY + 30} font-size='17' letter-spacing='3' text-anchor='middle' fill='#F3F3F3' style='font-family: var(--font-mono)'>UWE.SH — ~/writing</text>
+<CoverFrame
+  label='Hello World: editorial build log folio for uwe.rw with Conway glider'
+  index='LOG'
+  name='Hello World'
+  accent='gold'
+  figure='LOG'
+  caption='UWE.SH · BUILD'
+  class={className}>
+  <g>
+    {Array.from({ length: 3 }, (_, r) =>
+      Array.from({ length: 3 }, (_, c) => {
+        const alive = glider.some(([gx, gy]) => gx === c && gy === r);
+        return (
+          <rect
+            class={alive ? "cv-conway-cell" : undefined}
+            style={alive ? `--c: ${c + r}` : undefined}
+            x={96 + c * 28}
+            y={464 + r * 28}
+            width='22'
+            height='22'
+            fill={alive ? "var(--cv-gold)" : "none"}
+            stroke={alive ? "var(--cv-gold)" : "var(--cv-muted)"}
+            stroke-width='1'
+            shape-rendering='crispEdges'
+          />
+        );
+      }),
+    )}
+  </g>
 
-  {lines.map(([text, ink], i) => (
-    <text class='cv-anim-type' style={`--i: ${i * 4}`} x={TX + 36} y={TY + 100 + i * 50} font-size='26' fill={ink} style='font-family: var(--font-mono)'>{text}</text>
-  ))}
-  <rect class='cv-anim-blink' x={TX + 36} y={TY + 100 + lines.length * 50 - 22} width='16' height='30' fill='var(--cv-gold)' shape-rendering='crispEdges' />
+  <rect
+    x={TX}
+    y={TY}
+    width={TW}
+    height={TH}
+    fill='var(--cv-panel)'
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
+  <line
+    x1={TX}
+    y1={TY + HEAD}
+    x2={TX + TW}
+    y2={TY + HEAD}
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
+  <rect x={TX + 24} y={TY + 20} width='4' height='4' fill='var(--cv-gold)' shape-rendering='crispEdges' />
+  <text
+    x={TX + 40}
+    y={TY + 28}
+    font-size='18'
+    letter-spacing='2'
+    fill='var(--cv-ink)'
+    style='font-family: var(--font-mono)'>
+    ~/uwe.rw · ASTRO 7
+  </text>
+  <text
+    x={TX + TW - 24}
+    y={TY + 28}
+    font-size='18'
+    letter-spacing='2'
+    text-anchor='end'
+    fill='var(--cv-text-muted)'
+    style='font-family: var(--font-mono)'>
+    BUILD LOG
+  </text>
+
+  <rect
+    class='cv-log-scan'
+    style='--scan-travel: 280px'
+    x={TX + 16}
+    y={TY + 66}
+    width={TW - 32}
+    height='46'
+    fill='var(--cv-gold)'
+    fill-opacity='0.08'
+    stroke='var(--cv-gold)'
+    stroke-width='1'
+    opacity='0'
+    shape-rendering='crispEdges'
+  />
+
+  {rows.map(([key, value], i) => {
+    const rowY = TY + 98 + i * 56;
+    return (
+      <g>
+        <text
+          x={TX + 28}
+          y={rowY}
+          font-size='20'
+          letter-spacing='2'
+          fill='var(--cv-text-muted)'
+          style='font-family: var(--font-mono)'>
+          {key}
+        </text>
+        <text
+          x={TX + 188}
+          y={rowY}
+          font-size='21'
+          letter-spacing='1'
+          fill='var(--cv-ink)'
+          style='font-family: var(--font-mono)'>
+          {value}
+        </text>
+        <line
+          x1={TX + 24}
+          y1={rowY + 20}
+          x2={TX + TW - 24}
+          y2={rowY + 20}
+          stroke='var(--cv-grid)'
+          stroke-width='1'
+          shape-rendering='crispEdges'
+        />
+      </g>
+    );
+  })}
+
+  <rect
+    class='cv-anim-blink'
+    x={TX + 28}
+    y={TY + TH - 52}
+    width='10'
+    height='18'
+    fill='var(--cv-gold)'
+    shape-rendering='crispEdges'
+  />
 </CoverFrame>

@@ -17,6 +17,13 @@ type Props = CollectionEntry<"posts">;
 const post = Astro.props;
 const Cover = postCovers[post.id];
 const { Content } = await render(post);
+const formattedDate = post.data.pubDate.toLocaleDateString("en-US", {
+  year: "numeric",
+  month: "short",
+  day: "2-digit",
+});
+const wordCount = (post.body ?? "").trim().split(/\s+/).filter(Boolean).length;
+const readingMinutes = Math.max(1, Math.round(wordCount / 220));
 ---
 
 <Layout title={post.data.title} description={post.data.description}>
@@ -24,59 +31,95 @@ const { Content } = await render(post);
     <div class='progress-bar'></div>
   </div>
 
-  <article class='blog-post section'>
-    <div class='post-header'>
-      <a href='/blog' class='back-link font-mono text-muted'>
-        <span class='arrow'>&larr;</span> Back to Blog
-      </a>
-      <div class='meta font-mono text-muted'>
-        <span class='date'>
-          {
-            post.data.pubDate.toLocaleDateString("en-US", {
-              year: "numeric",
-              month: "long",
-              day: "numeric",
-            })
-          }
-        </span>
-        <span class='separator'>/</span>
-        <span class='tag'>{post.data.tags[0]}</span>
-      </div>
-      <h1 class='title text-display split-text'>{post.data.title}</h1>
-    </div>
+  <main id='main-content' tabindex='-1'>
+    <article class='blog-post section'>
+      <div class='container'>
+        <div class='blog-shell'>
+          <header class='post-header'>
+            <a href='/blog' class='back-link font-mono'>
+              <span class='arrow' aria-hidden='true'>&larr;</span> All writing
+            </a>
 
-    {Cover && (
-      <div class='hero-image-wrapper cv-hover' data-pixel-reveal>
-        <Cover class='hero-image' />
-      </div>
-    )}
-    {
-      !Cover && post.data.heroImage && (
-        <div class='hero-image-wrapper' data-pixel-reveal>
-          <Image
-            src={post.data.heroImage}
-            alt={post.data.title}
-            class={`hero-image ${post.data.heroImageDark ? "light-mode-image" : ""}`}
-            width={900}
-          />
-          {post.data.heroImageDark && (
-            <Image
-              src={post.data.heroImageDark}
-              alt={post.data.title}
-              class='hero-image dark-mode-image'
-              width={900}
-            />
+            <div class='post-kicker font-mono text-muted'>
+              <span class='index'>04</span>
+              <span class='separator'>/</span>
+              <span>Writing</span>
+              {
+                post.data.draft && (
+                  <>
+                    <span class='separator'>/</span>
+                    <span class='draft-state'>Draft</span>
+                  </>
+                )
+              }
+            </div>
+
+            <h1 class='title text-display split-text'>{post.data.title}</h1>
+            {post.data.description && (
+              <p class='post-subtitle'>{post.data.description}</p>
+            )}
+
+            <dl class='meta font-mono'>
+              <div class='meta-cell'>
+                <dt class='meta-label'>Published</dt>
+                <dd>{formattedDate}</dd>
+              </div>
+              <div class='meta-cell'>
+                <dt class='meta-label'>Topics</dt>
+                <dd>{post.data.tags.join(" · ")}</dd>
+              </div>
+              <div class='meta-cell'>
+                <dt class='meta-label'>Reading time</dt>
+                <dd>{readingMinutes} min read</dd>
+              </div>
+            </dl>
+          </header>
+
+          {Cover && (
+            <div class='hero-image-wrapper cv-live'>
+              <Cover class='hero-image' />
+            </div>
           )}
-        </div>
-      )
-    }
+          {
+            !Cover && post.data.heroImage && (
+              <div class='hero-image-wrapper'>
+                <Image
+                  src={post.data.heroImage}
+                  alt={post.data.title}
+                  class={`hero-image ${post.data.heroImageDark ? "light-mode-image" : ""}`}
+                  width={900}
+                />
+                {post.data.heroImageDark && (
+                  <Image
+                    src={post.data.heroImageDark}
+                    alt={post.data.title}
+                    class='hero-image dark-mode-image'
+                    width={900}
+                  />
+                )}
+              </div>
+            )
+          }
 
-    <div class='content-wrapper'>
-      <div class='content'>
-        <Content />
+          <div class='content-wrapper'>
+            <div class='content'>
+              <Content />
+            </div>
+          </div>
+
+          <div class='post-navigation'>
+            <span class='pixel-rule pixel-rule-top' aria-hidden='true'></span>
+            <a href='/blog' class='next-writing'>
+              <span class='nav-label font-mono text-muted'>Writing index</span>
+              <span class='nav-title'>
+                <span class='arrow' aria-hidden='true'>&larr;</span> All writing
+              </span>
+            </a>
+          </div>
+        </div>
       </div>
-    </div>
-  </article>
+    </article>
+  </main>
 </Layout>
 
 <script>
@@ -87,6 +130,13 @@ const { Content } = await render(post);
   gsap.registerPlugin(ScrollTrigger);
 
   function initBlogPost() {
+    const blogRoot = document.querySelector(".blog-post");
+    if (!blogRoot) return;
+
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
     gsap.to(".progress-bar", {
       scaleX: 1,
       ease: "none",
@@ -94,19 +144,32 @@ const { Content } = await render(post);
         trigger: "body",
         start: "top top",
         end: "bottom bottom",
-        scrub: 0.3,
+        scrub: prefersReducedMotion ? true : 0.3,
       },
     });
 
     animateHeroText(".split-text");
 
-    // scrub parallax fights native touch scrolling — skip it on coarse pointers.
-    const isTouch = window.matchMedia("(pointer: coarse)").matches;
-    const heroImages = document.querySelectorAll(".hero-image");
-    if (!isTouch) {
-      heroImages.forEach((heroImage) => {
-        gsap.to(heroImage, {
-          yPercent: 30,
+    if (prefersReducedMotion) {
+      document.documentElement.classList.add("js-loaded");
+      gsap.set([".back-link", ".post-kicker", ".meta", ".post-subtitle", ".post-navigation"], {
+        y: 0,
+        opacity: 1,
+        clearProps: "transform,opacity",
+      });
+      return;
+    }
+
+    const isTouch =
+      !window.matchMedia("(any-pointer: fine)").matches &&
+      window.matchMedia("(pointer: coarse)").matches;
+    const heroGlows = blogRoot.querySelectorAll(".hero-image .cv-glow");
+    if (heroGlows.length > 0 && !isTouch) {
+      gsap.fromTo(
+        heroGlows,
+        { yPercent: 4 },
+        {
+          yPercent: -4,
           ease: "none",
           scrollTrigger: {
             trigger: ".hero-image-wrapper",
@@ -114,43 +177,40 @@ const { Content } = await render(post);
             end: "bottom top",
             scrub: true,
           },
-        });
-      });
+        },
+      );
     }
 
-    const contentElements = document.querySelectorAll(".content > *");
-    if (contentElements.length > 0) {
-      gsap.to(contentElements, {
+    // The header is the page's one entrance. The article itself is there
+    // to be read: it is on the page when you scroll to it, not revealed
+    // paragraph by paragraph.
+    gsap.fromTo(
+      [".back-link", ".post-kicker", ".meta"],
+      { y: 20, opacity: 0 },
+      {
         y: 0,
         opacity: 1,
-        duration: 0.8,
-        stagger: 0.05,
-        ease: "power2.out",
-        scrollTrigger: {
-          trigger: ".content",
-          start: "top 85%",
-        },
-      });
-    }
-
-    gsap.to([".back-link", ".meta"], {
-      y: 0,
-      opacity: 1,
-      duration: 0.8,
-      stagger: 0.1,
-      ease: "power2.out",
-      delay: 0.1,
-      clearProps: "transform",
-    });
+        duration: 0.6,
+        stagger: 0.06,
+        ease: "power3.out",
+        delay: 0.1,
+        clearProps: "transform,opacity",
+      },
+    );
   }
 
   let lastBody: HTMLElement | null = null;
+  function cleanupBlogPost() {
+    lastBody = null;
+  }
+
   function initBlogPostOnce() {
     if (document.body === lastBody) return;
     lastBody = document.body;
     initBlogPost();
   }
 
+  document.addEventListener("astro:before-swap", cleanupBlogPost);
   document.addEventListener("astro:page-load", initBlogPostOnce);
   if (document.readyState !== "loading") {
     initBlogPostOnce();
@@ -158,16 +218,13 @@ const { Content } = await render(post);
 </script>
 
 <style>
-  /* Prevent FOUC */
-  :global(.js) .back-link,
-  :global(.js) .meta {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-
-  :global(.js) .content > * {
-    opacity: 0;
-    transform: translateY(30px);
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.js:not(.js-loaded)) .back-link,
+    :global(.js:not(.js-loaded)) .post-kicker,
+    :global(.js:not(.js-loaded)) .meta {
+      opacity: 0;
+      transform: translateY(-16px);
+    }
   }
 
   .progress-container {
@@ -182,113 +239,203 @@ const { Content } = await render(post);
 
   .progress-bar {
     height: 100%;
-    background: var(--color-brand-gold);
+    background: var(--color-accent);
     width: 100%;
     transform: scaleX(0);
     transform-origin: left;
   }
 
   .blog-post {
-    padding-top: var(--space-2xl);
-    max-width: 900px;
-    margin-left: auto;
-    margin-right: auto;
-    padding-bottom: var(--space-2xl);
+    padding-top: clamp(7.5rem, 11vw, 10rem);
+    padding-bottom: clamp(4.5rem, 7vw, 6.5rem);
+  }
+
+  .blog-shell {
+    max-width: 960px;
+    margin: 0 auto;
   }
 
   .post-header {
     margin-bottom: var(--space-2xl);
-    text-align: center;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
+    text-align: left;
   }
 
   .back-link {
-    align-self: center;
-    margin-bottom: var(--space-xl);
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    font-size: var(--text-sm);
+    gap: 0.45rem;
+    margin-bottom: var(--space-lg);
+    font-size: var(--text-xs);
     text-transform: uppercase;
     letter-spacing: 0.1em;
-    transition: all 0.3s ease;
-    padding: 8px 16px;
+    color: var(--color-text);
+    text-decoration: none;
+    padding: 0.48rem 1rem;
     border: 1px solid var(--color-border);
     border-radius: 100px;
-    background: rgba(255, 255, 255, 0.03);
+    background: transparent;
+    transition:
+      background-color 0.25s ease,
+      color 0.25s ease,
+      border-color 0.25s ease,
+      transform 0.2s ease;
   }
 
   .back-link:hover {
     background: var(--color-text);
     color: var(--color-bg);
     border-color: var(--color-text);
+    transform: translateY(-2px);
   }
 
-  .meta {
+  .back-link:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+
+  .back-link:active {
+    transform: scale(0.96);
+  }
+
+  .back-link .arrow {
+    transition: transform 0.3s var(--ease-out-expo);
+  }
+
+  .back-link:hover .arrow {
+    transform: translateX(-3px);
+  }
+
+  .post-kicker {
     display: flex;
-    gap: var(--space-sm);
-    justify-content: center;
-    margin-bottom: var(--space-lg);
-    font-size: var(--text-sm);
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    align-items: center;
+    margin-bottom: var(--space-md);
+    font-size: var(--text-xs);
     text-transform: uppercase;
-    letter-spacing: 0.15em;
-    opacity: 0.7;
+    letter-spacing: 0.14em;
+  }
+
+  .post-kicker .index,
+  .post-kicker .draft-state {
+    color: var(--color-accent);
   }
 
   .title {
-    font-size: clamp(3rem, 8vw, 6rem);
-    line-height: 0.95;
+    font-size: clamp(2.5rem, 6vw, 4.75rem);
+    line-height: 0.98;
     letter-spacing: -0.03em;
-    margin-bottom: var(--space-lg);
+    margin: 0 0 var(--space-md);
     text-wrap: balance;
+  }
+
+  .post-subtitle {
+    font-size: clamp(1.1rem, 1.8vw, 1.35rem);
+    color: var(--color-text-muted);
+    line-height: 1.5;
+    margin: 0 0 var(--space-lg);
+    max-width: 64ch;
+  }
+
+  .meta {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-md);
+    margin: 0;
+    padding: 0.9rem 0;
+    border-top: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .meta-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .meta-label {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    letter-spacing: 0.14em;
+  }
+
+  .meta-cell dd {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text);
+    font-weight: 500;
   }
 
   .hero-image-wrapper {
     margin-bottom: var(--space-2xl);
-    border-radius: var(--radius-md);
+    border-radius: 2px;
+    border: 1px solid var(--color-border);
     overflow: hidden;
-    aspect-ratio: 21/9;
+    aspect-ratio: 16/10;
     position: relative;
     width: 100%;
-    max-width: 900px;
+    background: var(--color-surface);
   }
 
   .hero-image {
     width: 100%;
-    height: 130%;
+    height: 100%;
     object-fit: cover;
-    position: relative;
-    top: -10%;
+    display: block;
   }
 
   .content-wrapper {
-    max-width: 720px;
-    margin: 0 auto;
+    max-width: 72ch;
   }
 
   .content {
-    font-size: 1.25rem;
-    line-height: 1.7;
+    font-size: 1.15rem;
+    line-height: 1.72;
     color: var(--color-text-muted);
   }
 
   .content :global(h2) {
-    font-family: var(--font-display);
-    font-size: var(--text-3xl);
+    font-family: var(--font-sans);
+    font-size: clamp(1.65rem, 3vw, 2.35rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
     margin-top: var(--space-2xl);
     margin-bottom: var(--space-md);
+    padding-top: var(--space-lg);
+    border-top: 1px solid var(--color-border);
     color: var(--color-text);
-    letter-spacing: -0.02em;
-    line-height: 1.1;
+  }
+
+  .content :global(h2:first-child) {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
   }
 
   .content :global(h3) {
-    font-family: var(--font-display);
-    font-size: var(--text-xl);
+    font-family: var(--font-sans);
+    font-size: clamp(1.2rem, 1.9vw, 1.45rem);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.28;
     margin-top: var(--space-xl);
     margin-bottom: var(--space-sm);
+    color: var(--color-text);
+  }
+
+  .content :global(h4) {
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    font-weight: 600;
+    margin-top: var(--space-lg);
+    margin-bottom: var(--space-xs);
     color: var(--color-text);
   }
 
@@ -296,20 +443,28 @@ const { Content } = await render(post);
     margin-bottom: var(--space-lg);
   }
 
-  /* Ink underline: draws in from the left on hover, exits to the right —
-     background-image based so it wraps across multi-line links. */
+  .content :global(strong) {
+    color: var(--color-text);
+  }
+
   .content :global(a) {
-    color: var(--color-brand-gold);
+    color: var(--color-accent);
     text-decoration: none;
     background-image: linear-gradient(currentColor, currentColor);
     background-size: 0% 1px;
     background-position: left 100%;
     background-repeat: no-repeat;
-    transition: background-size 0.4s var(--ease-out-expo);
+    transition: background-size var(--duration-fast) var(--ease-out-expo);
   }
 
   .content :global(a:hover) {
     background-size: 100% 1px;
+  }
+
+  .content :global(a:focus-visible) {
+    background-size: 100% 1px;
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
   }
 
   .content :global(a:not(:hover)) {
@@ -317,19 +472,29 @@ const { Content } = await render(post);
   }
 
   .content :global(blockquote) {
-    border-left: 4px solid var(--color-brand-gold);
-    padding-left: var(--space-lg);
+    border-left: 2px solid var(--color-accent);
+    padding: 0.25rem 0 0.25rem var(--space-md);
     margin: var(--space-xl) 0;
-    font-size: 1.5rem;
-    font-style: italic;
+    font-size: clamp(1.1rem, 1.7vw, 1.3rem);
+    font-style: normal;
+    font-weight: 500;
+    line-height: 1.55;
     color: var(--color-text);
-    font-family: var(--font-display);
+    font-family: var(--font-sans);
   }
 
   .content :global(ul),
   .content :global(ol) {
     margin-bottom: var(--space-lg);
-    padding-left: var(--space-xl);
+    padding-left: 1.35rem;
+  }
+
+  .content :global(ul) {
+    list-style: disc;
+  }
+
+  .content :global(ol) {
+    list-style: decimal;
   }
 
   .content :global(li) {
@@ -338,10 +503,11 @@ const { Content } = await render(post);
 
   .content :global(pre) {
     padding: var(--space-lg);
-    border-radius: var(--radius-sm);
+    border-radius: 2px;
     margin: var(--space-xl) 0;
     overflow-x: auto;
-    background: #0a0a0a !important;
+    background: var(--color-surface) !important;
+    color: var(--color-text) !important;
     border: 1px solid var(--color-border);
     font-size: 0.9rem;
   }
@@ -350,17 +516,18 @@ const { Content } = await render(post);
     font-family: var(--font-mono);
   }
 
-  .content :global(p > code) {
-    background: rgba(255, 255, 255, 0.1);
-    padding: 0.2em 0.4em;
-    border-radius: 4px;
+  .content :global(:not(pre) > code) {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    padding: 0.15em 0.38em;
+    border-radius: 2px;
     font-size: 0.85em;
-    color: var(--color-brand-gold);
+    color: var(--color-accent);
   }
 
   .content :global(img) {
     width: 100%;
-    border-radius: var(--radius-sm);
+    border-radius: 2px;
     margin: var(--space-xl) 0;
   }
 
@@ -371,26 +538,86 @@ const { Content } = await render(post);
     margin: var(--space-2xl) 0;
   }
 
-  /* Mobile: tighten the fixed 8rem (--space-2xl) block spacing, size body
-     text and blockquotes for phones, give the 21/9 hero a taller ratio so it
-     isn't a thin sliver, and break long words/URLs to avoid overflow. */
+  .post-navigation {
+    margin-top: var(--space-3xl);
+    padding-top: var(--space-xl);
+    border-top: 2px solid transparent;
+    position: relative;
+  }
+
+  .next-writing {
+    display: inline-flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    text-decoration: none;
+    color: var(--color-text);
+  }
+
+  .nav-label {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+  }
+
+  .nav-title {
+    font-size: clamp(1.5rem, 2.8vw, 2.25rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    transition: color var(--duration-hover) ease;
+  }
+
+  .next-writing:hover .nav-title,
+  .next-writing:focus-visible .nav-title {
+    color: var(--color-accent);
+  }
+
+  .next-writing:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 6px;
+  }
+
+  .next-writing .arrow {
+    transition: transform 0.3s var(--ease-out-expo);
+  }
+
+  .next-writing:hover .arrow {
+    transform: translateX(-6px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .back-link,
+    .back-link .arrow,
+    .content :global(a),
+    .next-writing .nav-title,
+    .next-writing .arrow {
+      transition: none;
+    }
+
+    .back-link:hover,
+    .back-link:active,
+    .back-link:hover .arrow,
+    .next-writing:hover .arrow {
+      transform: none;
+    }
+  }
+
   @media (max-width: 768px) {
-    .blog-post {
-      padding-top: var(--space-xl);
-      padding-bottom: var(--space-xl);
-    }
-
-    .post-header {
-      margin-bottom: var(--space-xl);
-    }
-
+    .post-header,
     .hero-image-wrapper {
       margin-bottom: var(--space-xl);
-      aspect-ratio: 16/10;
+    }
+
+    .meta {
+      grid-template-columns: 1fr;
+      gap: var(--space-sm);
     }
 
     .content {
-      font-size: 1.0625rem;
+      font-size: 1.05rem;
       overflow-wrap: break-word;
     }
 
@@ -402,9 +629,9 @@ const { Content } = await render(post);
       margin-top: var(--space-lg);
     }
 
-    .content :global(blockquote) {
-      font-size: 1.25rem;
-      padding-left: var(--space-md);
+    .nav-title {
+      font-size: clamp(1.35rem, 5vw, 1.75rem);
+      gap: var(--space-xs);
     }
   }
 </style>

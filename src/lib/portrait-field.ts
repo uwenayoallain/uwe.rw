@@ -1,31 +1,64 @@
-// The hero's figure: the face as a 3D wireframe, from MediaPipe's face mesh
-// fitted to the portrait photo (scripts/face-mesh.py → src/data/face-mesh.ts):
-// 478 landmarks with depth and the 1,322 edges of the face tesselation,
-// drawn as lines and points in the pixel palette with a light perspective.
-// It holds still. The points and edges under the pointer light up in gold
-// and fade back; a click or tap lights a wider burst; on the first visit the
-// mesh assembles from scattered points.
+// The hero's figure: a fine-grain 8×8 Bayer ordered-dither portrait with a
+// stepped square dither trail under the pointer.
+//
+// 1. Portrait (`src/data/portrait.ts`, 216×201 cells):
+//    - In dark mode, `PORTRAIT_ROWS_HEX` drives spatial dot density from
+//      sparse navy shadows to dense blush/gold/ink highlights over #030303.
+//    - In light mode, `PORTRAIT_LIGHT_ROWS_HEX` drives an engraved duotone
+//      (ink #1A1A1A + navy #1B487B) Bayer dither over #F9F9F9 paper so dark
+//      features (hair, brows, eyes, nostrils, lips) stay crisp and bold while
+//      highlights open cleanly to the paper ground.
+// 2. Hover (`Square Dither Trail`):
+//    - Snaps pointer movement to a grid of discrete square tiles (6×6 dither
+//      cells per square). Each trailed square steps down in quantised ticks
+//      (16 → 12 → 8 → 4 → 0) through a 4×4 Bayer matrix with zero smooth
+//      alpha blending or circular gradients.
 
-import { FACE_BOUNDS, FACE_EDGES, FACE_EYE_Y, FACE_IMAGE, FACE_POINTS } from "../data/face-mesh";
-import { readPixelPalette, rgba, type PixelPalette, type RGB } from "./pixel-palette";
+import {
+  PORTRAIT_COLS,
+  PORTRAIT_EYE_ROW,
+  PORTRAIT_LIGHT_ROWS_HEX,
+  PORTRAIT_ROWS,
+  PORTRAIT_ROWS_HEX,
+  PORTRAIT_SOURCE_COLS,
+  PORTRAIT_SOURCE_ROWS,
+  PORTRAIT_TRIM,
+} from "../data/portrait";
+import { readPixelPalette, rgba, tintFor, type PixelPalette, type RGB } from "./pixel-palette";
 
-const HOVER_PX = 84;
-const BURST_PX = 200;
-const LIT_DECAY = 0.03; // per frame at 60fps
-const MORPH_MS = 1100;
-const MORPH_SPREAD_MS = 500;
+const TILE_CELLS = 4; // 4×4 dither dots per square tile (~12px square)
+const STEP_INTERVAL_MS = 42; // quantised ~24fps tick so the trail steps rather than fades
+const MORPH_MS = 340;
+const MORPH_SPREAD_MS = 140;
 
-interface Vertex {
-  // Photo px, centred on the face box
-  x: number;
-  y: number;
-  z: number;
-  lit: number;
-  // Screen px, this layout
+const BAYER4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+
+const BAYER8 = [
+  [0, 32, 8, 40, 2, 34, 10, 42],
+  [48, 16, 56, 24, 50, 18, 58, 26],
+  [12, 44, 4, 36, 14, 46, 6, 38],
+  [60, 28, 52, 20, 62, 30, 54, 22],
+  [3, 35, 11, 43, 1, 33, 9, 41],
+  [51, 19, 59, 27, 49, 17, 57, 25],
+  [15, 47, 7, 39, 13, 45, 5, 37],
+  [63, 31, 55, 23, 61, 29, 53, 21],
+];
+
+interface DitherCell {
+  c: number;
+  r: number;
+  darkTone: number; // 1..15 illumination for dark mode
+  lightInk: number; // 1..15 ink darkness for light mode
+  bayer8: number; // 0..1 primary spatial threshold
+  bayer8Alt: number; // 0..1 secondary ink-pair threshold
+  inFace: boolean;
   px: number;
   py: number;
-  depth: number; // 0 far … 1 near
-  // Morph start (screen px) and settle delay
   sx: number;
   sy: number;
   delay: number;
@@ -34,6 +67,14 @@ interface Vertex {
 export interface PortraitFieldOptions {
   /** Where the eyes should sit, as a y in canvas px, read at every layout. */
   eyeLine?: () => number | null;
+  /** Bottom edge of the hero header bar in canvas px, used to reserve crown headroom. */
+  headerBottom?: () => number | null;
+  /** Top edge of the hero footer in canvas px, used to keep footer copy legible. */
+  footerTop?: () => number | null;
+  /** Bottom edge of the hero title in canvas px, used to place the mobile bust below it. */
+  nameBottom?: () => number | null;
+  /** Right edge of the footer intro copy in canvas px, used on desktop widths. */
+  introRight?: () => number | null;
 }
 
 export interface PortraitField {
@@ -52,6 +93,15 @@ function isLightTheme() {
   );
 }
 
+function mixRgb(a: RGB, b: RGB, t: number): RGB {
+  const k = Math.max(0, Math.min(1, t));
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * k),
+    Math.round(a[1] + (b[1] - a[1]) * k),
+    Math.round(a[2] + (b[2] - a[2]) * k),
+  ];
+}
+
 export function mountPortraitField(
   canvas: HTMLCanvasElement,
   host: HTMLElement,
@@ -59,221 +109,393 @@ export function mountPortraitField(
 ): PortraitField {
   const ctx = canvas.getContext("2d", { alpha: true });
   if (!ctx) return { morph: () => {}, relayout: () => {}, dispose: () => {} };
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // --- Mesh, in photo px centred on the face box ----------------------------
-  const W = FACE_IMAGE.width;
-  const H = FACE_IMAGE.height;
-  const faceCx = ((FACE_BOUNDS.minX + FACE_BOUNDS.maxX) / 2) * W;
-  const faceW = (FACE_BOUNDS.maxX - FACE_BOUNDS.minX) * W;
-  const faceH = (FACE_BOUNDS.maxY - FACE_BOUNDS.minY) * H;
-  const eyeY = FACE_EYE_Y * H;
-  const vertices: Vertex[] = FACE_POINTS.map(([x, y, z]) => ({
-    x: x * W - faceCx,
-    y: y * H - eyeY,
-    z: z * W, // smaller is nearer
-    lit: 0,
-    px: 0,
-    py: 0,
-    depth: 1,
-    sx: 0,
-    sy: 0,
-    delay: 0,
-  }));
-  const edges: [Vertex, Vertex][] = FACE_EDGES.map(([a, b]) => [vertices[a], vertices[b]]);
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-  for (const v of vertices) {
-    minZ = Math.min(minZ, v.z);
-    maxZ = Math.max(maxZ, v.z);
+  // --- 1. Parse portrait grid into 8×8 Bayer dither cells -------------------
+  const faceCenterC = 0.49433 * PORTRAIT_SOURCE_COLS - PORTRAIT_TRIM.left;
+  const faceCenterR = 0.545 * PORTRAIT_SOURCE_ROWS - PORTRAIT_TRIM.top;
+  const faceRadiusC = 0.19 * PORTRAIT_SOURCE_COLS;
+  const faceRadiusR = 0.21 * PORTRAIT_SOURCE_ROWS;
+
+  const cells: DitherCell[] = [];
+  for (let r = 0; r < PORTRAIT_ROWS; r++) {
+    const darkRow = PORTRAIT_ROWS_HEX[r] ?? "";
+    const lightRow = PORTRAIT_LIGHT_ROWS_HEX[r] ?? darkRow;
+    for (let c = 0; c < PORTRAIT_COLS; c++) {
+      const ch = darkRow.charCodeAt(c);
+      if (!ch || ch === 48) continue; // '0'
+      const darkTone = parseInt(darkRow[c], 16);
+      const lightInk = parseInt(lightRow[c] ?? darkRow[c], 16);
+      if (!darkTone || Number.isNaN(darkTone)) continue;
+      const dx = (c + 0.5 - faceCenterC) / faceRadiusC;
+      const dy = (r + 0.5 - faceCenterR) / faceRadiusR;
+      const inFace = dx * dx + dy * dy <= 1.25;
+      const bayer8 = (BAYER8[r & 7][c & 7] + 0.5) / 64;
+      const bayer8Alt = (BAYER8[(r + 3) & 7][(c + 5) & 7] + 0.5) / 64;
+      cells.push({
+        c,
+        r,
+        darkTone,
+        lightInk: Number.isNaN(lightInk) ? darkTone : lightInk,
+        bayer8,
+        bayer8Alt,
+        inFace,
+        px: 0,
+        py: 0,
+        sx: 0,
+        sy: 0,
+        delay: 0,
+      });
+    }
   }
 
-  // --- Layout -------------------------------------------------------------------
+  // Active square trail tiles keyed by `tc,tr` in portrait-aligned tile coords.
+  // Each tile holds a discrete Bayer level in 1..16 that steps down on a
+  // quantised beat, plus a deterministic colour index.
+  const activeTiles = new Map<number, number>();
+  const packTile = (tc: number, tr: number) => ((tr + 512) << 12) | ((tc + 512) & 0xfff);
+  const unpackTile = (key: number): [number, number] => [
+    (key & 0xfff) - 512,
+    (key >> 12) - 512,
+  ];
+
+  // --- 2. Layout ------------------------------------------------------------
   let palette: PixelPalette = readPixelPalette();
   let light = isLightTheme();
   let width = 0;
   let height = 0;
-  let scale = 1; // screen px per photo px
-  let originX = 0; // where the face centre lands
-  let originY = 0; // where the eye line lands
+  let cellPitch = 3;
+  let dotSide = 2;
+  let leftX = 0;
+  let topY = 0;
 
   function layout() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = canvas.getBoundingClientRect();
     width = Math.round(rect.width);
     height = Math.round(rect.height);
+    if (width === 0 || height === 0) return;
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
     ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const narrow = width < 768;
-    // The face takes about half the hero's height on wide screens and sits
-    // against the right edge; on narrow screens it sits low and centred
-    const byHeight = (height * (narrow ? 0.36 : 0.6)) / faceH;
-    const byWidth = (width * (narrow ? 0.72 : 0.4)) / faceW;
-    scale = Math.min(byHeight, byWidth);
-    const eyeLine = narrow ? null : options.eyeLine?.() ?? null;
-    originX = narrow ? width / 2 : width - (faceW * scale) / 2 - width * 0.1;
-    originY = narrow
-      ? height - faceH * scale * 0.55
-      : eyeLine != null
-        ? eyeLine
-        : height * 0.3;
-    project();
-  }
 
-  function project() {
-    // A light perspective so the relief reads as depth, nothing more
-    const focal = faceH * 2.2;
-    for (const v of vertices) {
-      const k = focal / (focal + (v.z - minZ));
-      v.px = originX + v.x * scale * k;
-      v.py = originY + v.y * scale * k;
-      v.depth = 1 - (v.z - minZ) / Math.max(1, maxZ - minZ);
+    const narrow = width <= 768;
+    const headerBottom = options.headerBottom?.() ?? null;
+    const footerTop = options.footerTop?.() ?? null;
+    const nameBottom = options.nameBottom?.() ?? null;
+    const introRight = options.introRight?.() ?? null;
+    const eyeLine = narrow ? null : options.eyeLine?.() ?? null;
+
+    if (narrow) {
+      const topAnchor = nameBottom ?? headerBottom ?? height * 0.3;
+      const minTop = topAnchor + 14;
+      const maxBottom = footerTop != null ? footerTop - 14 : height - 16;
+      const slotH = Math.max(120, maxBottom - minTop);
+      const byHeight = slotH / PORTRAIT_ROWS;
+      const byWidth = (width * 0.84) / PORTRAIT_COLS;
+      cellPitch = Math.max(1.15, Math.min(byHeight, byWidth));
+      dotSide = Math.max(1.15, Math.min(2.3, Math.round(cellPitch * 0.64 * 2) / 2));
+
+      const bustW = PORTRAIT_COLS * cellPitch;
+      const bustH = PORTRAIT_ROWS * cellPitch;
+      leftX = (width - bustW) * 0.5;
+      topY = minTop + Math.max(0, (slotH - bustH) * 0.5);
+    } else {
+      const minTop = Math.max(24, height * 0.08, headerBottom != null ? headerBottom + 20 : 0);
+      const rightPad = Math.max(16, width * 0.035);
+      const byWidth = (width * 0.48) / PORTRAIT_COLS;
+      const rawByHeight = (height * 0.72) / PORTRAIT_ROWS;
+      const candPitch = Math.max(1.4, Math.min(rawByHeight, byWidth));
+      const candLeftX = width - PORTRAIT_COLS * candPitch - rightPad;
+      const needsFooterClearance =
+        footerTop != null &&
+        (width <= 1024 || (introRight != null && candLeftX < introRight + 16));
+      const maxBottom = needsFooterClearance
+        ? Math.max(minTop + 120, footerTop! - 16)
+        : height - 16;
+      const maxPitchBySpan = (maxBottom - minTop) / PORTRAIT_ROWS;
+      const byHeight = needsFooterClearance
+        ? maxPitchBySpan
+        : Math.min(rawByHeight, maxPitchBySpan);
+
+      cellPitch = Math.max(1.25, Math.min(byHeight, byWidth));
+      dotSide = Math.max(1.2, Math.min(2.3, Math.round(cellPitch * 0.64 * 2) / 2));
+
+      const bustW = PORTRAIT_COLS * cellPitch;
+      const bustH = PORTRAIT_ROWS * cellPitch;
+      leftX = width - bustW - rightPad;
+
+      const targetEyeY = eyeLine != null ? eyeLine : height * 0.36;
+      const rawTop = targetEyeY - PORTRAIT_EYE_ROW * cellPitch;
+      const maxTop = Math.max(minTop, maxBottom - bustH);
+      topY = Math.max(minTop, Math.min(maxTop, rawTop));
+    }
+
+    for (const cell of cells) {
+      cell.px = leftX + (cell.c + 0.5) * cellPitch;
+      cell.py = topY + (cell.r + 0.5) * cellPitch;
     }
   }
 
-  // --- Drawing ----------------------------------------------------------------------
+  // --- 3. Drawing -----------------------------------------------------------
   let morphT = 1;
-  const pos = (v: Vertex): [number, number, number] => {
-    if (morphT >= 1) return [v.px, v.py, 1];
-    const t = Math.min(1, Math.max(0, (morphT * (MORPH_MS + MORPH_SPREAD_MS) - v.delay) / MORPH_MS));
+
+  const cellPos = (cell: DitherCell): [number, number, number] => {
+    if (morphT >= 1) return [cell.px, cell.py, 1];
+    const t = Math.min(1, Math.max(0, (morphT * (MORPH_MS + MORPH_SPREAD_MS) - cell.delay) / MORPH_MS));
     const k = 1 - Math.pow(1 - t, 3);
-    return [v.sx + (v.px - v.sx) * k, v.sy + (v.py - v.sy) * k, t];
+    return [cell.sx + (cell.px - cell.sx) * k, cell.sy + (cell.py - cell.sy) * k, t];
   };
 
   function draw() {
     const c2 = ctx!;
     c2.clearRect(0, 0, width, height);
-    const line: RGB = palette.navy;
-    const gold: RGB = palette.gold;
-    const lineAlpha = light ? 0.42 : 0.5;
-    const pointAlpha = light ? 0.7 : 0.8;
 
-    // Edges in depth bands, far faint to near full
-    c2.lineWidth = 1;
-    const bands = 5;
-    for (let b = 0; b < bands; b++) {
-      c2.strokeStyle = rgba(line, lineAlpha * (0.3 + (0.7 * (b + 1)) / bands));
-      c2.beginPath();
-      for (const [a, z] of edges) {
-        if (a.lit > 0.08 || z.lit > 0.08) continue;
-        const band = Math.min(bands - 1, Math.floor(((a.depth + z.depth) / 2) * bands));
-        if (band !== b) continue;
-        const [ax, ay, ap] = pos(a);
-        const [zx, zy, zp] = pos(z);
-        if (ap <= 0 || zp <= 0) continue;
-        c2.moveTo(ax, ay);
-        c2.lineTo(zx, zy);
+    const { ink, gold, navy, blush } = palette;
+    const slateBlush = mixRgb(navy, blush, 0.45);
+    const half = dotSide * 0.5;
+
+    // Pass 1: Resting 8×8 Bayer Ordered-Dither Portrait
+    for (const cell of cells) {
+      const [x, y, appear] = cellPos(cell);
+      if (appear <= 0) continue;
+
+      // If this cell's square tile is currently overridden by the active
+      // square dither trail at this cell's 4×4 Bayer threshold, Pass 2 draws it
+      if (activeTiles.size > 0 && morphT >= 1) {
+        const tc = Math.floor(cell.c / TILE_CELLS);
+        const tr = Math.floor(cell.r / TILE_CELLS);
+        const level = activeTiles.get(packTile(tc, tr)) ?? 0;
+        if (level > 0 && BAYER4[cell.r & 3][cell.c & 3] < level) {
+          continue;
+        }
       }
-      c2.stroke();
-    }
-    // Lit edges on top, in gold
-    c2.beginPath();
-    let anyLit = false;
-    for (const [a, z] of edges) {
-      const l = Math.max(a.lit, z.lit);
-      if (l <= 0.08) continue;
-      const [ax, ay, ap] = pos(a);
-      const [zx, zy, zp] = pos(z);
-      if (ap <= 0 || zp <= 0) continue;
-      anyLit = true;
-      c2.moveTo(ax, ay);
-      c2.lineTo(zx, zy);
-    }
-    if (anyLit) {
-      c2.strokeStyle = rgba(gold, 0.9);
-      c2.lineWidth = 1.25;
-      c2.stroke();
-      c2.lineWidth = 1;
+
+      let baseOn = false;
+      let rgb: RGB = navy;
+      let alpha = 0.7;
+
+      if (!light) {
+        // Dark mode (#030303 ground): light dots on dark ground
+        const t = (cell.darkTone - 1) / 14;
+        const density = 0.14 + Math.pow(t, 0.78) * 0.83;
+        baseOn = cell.bayer8 < density;
+        if (!baseOn) continue;
+
+        if (cell.darkTone <= 4) {
+          rgb = navy;
+          alpha = 0.44 + t * 0.38;
+        } else if (cell.darkTone <= 9) {
+          const pairT = (cell.darkTone - 4) / 5;
+          if (cell.inFace) {
+            rgb = cell.bayer8Alt < pairT ? blush : navy;
+            alpha = 0.68 + pairT * 0.14;
+          } else {
+            rgb = cell.bayer8Alt < pairT * 0.65 ? slateBlush : navy;
+            alpha = 0.48 + pairT * 0.16;
+          }
+        } else if (cell.darkTone <= 13) {
+          const pairT = (cell.darkTone - 9) / 4;
+          rgb = cell.bayer8Alt < pairT * 0.7 ? gold : blush;
+          alpha = 0.82 + pairT * 0.08;
+        } else {
+          const pairT = (cell.darkTone - 13) / 2;
+          rgb = cell.bayer8Alt < pairT * 0.45 ? ink : gold;
+          alpha = 0.92;
+        }
+      } else {
+        // Light mode (#F9F9F9 ground): crisp engraved ink + navy Bayer dither.
+        // Dark features (hair, brows, eyes, nostrils, lips) get high ink dot
+        // density; lit facial planes and the light shirt open up to paper.
+        const k = (cell.lightInk - 1) / 14;
+        const density = 0.08 + Math.pow(k, 0.95) * 0.88;
+        baseOn = cell.bayer8 < density;
+        if (!baseOn) continue;
+
+        if (cell.lightInk >= 11) {
+          const deepT = (cell.lightInk - 10) / 5;
+          rgb = cell.bayer8Alt < 0.45 + deepT * 0.45 ? ink : navy;
+          alpha = 0.82 + deepT * 0.12;
+        } else if (cell.lightInk >= 6) {
+          const midT = (cell.lightInk - 6) / 5;
+          rgb = cell.bayer8Alt < midT * 0.45 ? ink : navy;
+          alpha = 0.66 + midT * 0.14;
+        } else {
+          rgb = navy;
+          alpha = 0.46 + k * 0.35;
+        }
+      }
+
+      c2.fillStyle = rgba(rgb, alpha * appear);
+      c2.fillRect(x - half, y - half, dotSide, dotSide);
     }
 
-    // Landmarks as squares, gold with a glow where lit
-    for (const v of vertices) {
-      const [x, y, p] = pos(v);
-      if (p <= 0) continue;
-      if (v.lit > 0.08) {
-        c2.fillStyle = rgba(gold, 0.25 * v.lit);
-        c2.fillRect(x - 4, y - 4, 8, 8);
-        c2.fillStyle = rgba(gold, 0.6 + 0.4 * v.lit);
-        c2.fillRect(x - 1.5, y - 1.5, 3, 3);
-      } else {
-        c2.fillStyle = rgba(line, pointAlpha * (0.35 + 0.65 * v.depth) * p);
-        c2.fillRect(x - 1, y - 1, 2, 2);
+    // Pass 2: Stepped Square Dither Trail
+    // Each active tile is a discrete TILE_CELLS × TILE_CELLS square block on
+    // the same dither grid. Cells inside the square turn on strictly when
+    // BAYER4[r & 3][c & 3] < level (no smooth gradients or circular masks).
+    if (activeTiles.size > 0) {
+      for (const [key, level] of activeTiles) {
+        if (level <= 0) continue;
+        const [tc, tr] = unpackTile(key);
+        const baseC = tc * TILE_CELLS;
+        const baseR = tr * TILE_CELLS;
+        const tileInk = tintFor(palette, Math.abs(tc * 31 + tr * 17));
+        const stepAlpha = light
+          ? Math.ceil(level / 4) * 0.2
+          : Math.ceil(level / 4) * 0.22;
+        c2.fillStyle = rgba(tileInk, stepAlpha);
+
+        for (let dr = 0; dr < TILE_CELLS; dr++) {
+          const r = baseR + dr;
+          const py = topY + (r + 0.5) * cellPitch;
+          if (py < 0 || py > height) continue;
+          const bRow = BAYER4[r & 3];
+          for (let dc = 0; dc < TILE_CELLS; dc++) {
+            const c = baseC + dc;
+            if (bRow[c & 3] >= level) continue;
+            const px = leftX + (c + 0.5) * cellPitch;
+            if (px < 0 || px > width) continue;
+            c2.fillRect(px - half, py - half, dotSide, dotSide);
+          }
+        }
       }
     }
   }
 
-  // --- Loop: runs only while something is lit or assembling -----------------
+  // --- 4. Loop: quantised step tick for the square dither trail -------------
   let raf = 0;
   let visible = true;
   let morphing = false;
   let morphStart = 0;
-  let lastFrame = 0;
+  let lastStepAt = 0;
+
   const tick = (now: number) => {
-    const dt = lastFrame ? Math.min(3, (now - lastFrame) / 16.67) : 1;
-    lastFrame = now;
     let busy = false;
-    for (const v of vertices) {
-      if (v.lit > 0) {
-        v.lit = Math.max(0, v.lit - LIT_DECAY * dt);
-        busy = true;
+
+    if (activeTiles.size > 0) {
+      if (!lastStepAt) lastStepAt = now;
+      if (now - lastStepAt >= STEP_INTERVAL_MS) {
+        const steps = Math.max(1, Math.floor((now - lastStepAt) / STEP_INTERVAL_MS));
+        lastStepAt = now;
+        for (const [key, level] of activeTiles) {
+          const next = level - steps * 2;
+          if (next <= 0) activeTiles.delete(key);
+          else activeTiles.set(key, next);
+        }
       }
+      if (activeTiles.size > 0) busy = true;
+    } else {
+      lastStepAt = 0;
     }
+
     if (morphing) {
       morphT = Math.min(1, (now - morphStart) / (MORPH_MS + MORPH_SPREAD_MS));
       if (morphT >= 1) morphing = false;
       else busy = true;
     }
+
     draw();
     raf = busy && visible ? requestAnimationFrame(tick) : 0;
-    if (!raf) lastFrame = 0;
-  };
-  const wake = () => {
-    if (!raf && visible) raf = requestAnimationFrame(tick);
   };
 
-  function lightNear(px: number, py: number, radius: number, full: boolean) {
-    for (const v of vertices) {
-      const dx = v.px - px;
-      const dy = v.py - py;
-      const d = Math.sqrt(dx * dx + dy * dy);
-      if (d > radius) continue;
-      const strength = full ? 1 : 1 - d / radius;
-      if (strength > v.lit) v.lit = strength;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const isReducedMotion = () => reducedMotion.matches;
+
+  const wake = () => {
+    if (!raf && visible && !isReducedMotion()) raf = requestAnimationFrame(tick);
+  };
+
+  // --- 5. Pointer: Snapped Square Tile Trail --------------------------------
+  let lastTc: number | null = null;
+  let lastTr: number | null = null;
+  let lastMoveAt = 0;
+
+  function stampSquareTile(tc: number, tr: number, radiusTiles: number, peakLevel: number) {
+    for (let dr = -radiusTiles; dr <= radiusTiles; dr++) {
+      for (let dc = -radiusTiles; dc <= radiusTiles; dc++) {
+        // Chebyshev (square) distance in tiles: never a circle
+        const cheb = Math.max(Math.abs(dc), Math.abs(dr));
+        const b = BAYER4[(tr + dr) & 3][(tc + dc) & 3];
+        let level = 0;
+        if (cheb === 0) {
+          level = peakLevel;
+        } else if (cheb === 1) {
+          level = b < 6 ? peakLevel - 6 : 0;
+        }
+        if (level <= 0) continue;
+        const key = packTile(tc + dc, tr + dr);
+        const prev = activeTiles.get(key) ?? 0;
+        if (level > prev) activeTiles.set(key, level);
+      }
     }
+  }
+
+  function paintTileSegment(px: number, py: number) {
+    const tc = Math.floor((px - leftX) / (cellPitch * TILE_CELLS));
+    const tr = Math.floor((py - topY) / (cellPitch * TILE_CELLS));
+    const now = performance.now();
+
+    if (lastTc != null && lastTr != null && now - lastMoveAt < 160) {
+      const dx = tc - lastTc;
+      const dy = tr - lastTr;
+      const steps = Math.min(20, Math.max(1, Math.max(Math.abs(dx), Math.abs(dy))));
+      for (let i = 1; i <= steps; i++) {
+        const sc = Math.round(lastTc + (dx * i) / steps);
+        const sr = Math.round(lastTr + (dy * i) / steps);
+        stampSquareTile(sc, sr, 0, 14);
+      }
+    } else {
+      stampSquareTile(tc, tr, 0, 14);
+    }
+
+    lastTc = tc;
+    lastTr = tr;
+    lastMoveAt = now;
     wake();
   }
 
-  // --- Pointer --------------------------------------------------------------------
   const local = (e: MouseEvent) => {
     const rect = canvas.getBoundingClientRect();
     return [e.clientX - rect.left, e.clientY - rect.top];
   };
   const onMove = (e: MouseEvent) => {
+    if (isReducedMotion()) return;
     const [px, py] = local(e);
-    lightNear(px, py, HOVER_PX, false);
+    paintTileSegment(px, py);
+  };
+  const onLeave = () => {
+    lastTc = null;
+    lastTr = null;
   };
   const onClick = (e: MouseEvent) => {
+    if (isReducedMotion()) return;
     const [px, py] = local(e);
-    lightNear(px, py, BURST_PX, true);
+    const tc = Math.floor((px - leftX) / (cellPitch * TILE_CELLS));
+    const tr = Math.floor((py - topY) / (cellPitch * TILE_CELLS));
+    stampSquareTile(tc, tr, 1, 16);
+    wake();
   };
   host.addEventListener("mousemove", onMove);
+  host.addEventListener("mouseleave", onLeave);
   host.addEventListener("click", onClick);
 
-  // --- Lifecycle ----------------------------------------------------------------
+  // --- 6. Lifecycle ---------------------------------------------------------
   layout();
   draw();
 
   const startMorph = () => {
-    // Each point starts in a loose cloud around its own place, so the face
-    // condenses rather than flying in from the corners
-    const cloudX = faceW * scale * 0.9;
-    const cloudY = faceH * scale * 0.6;
-    for (const v of vertices) {
-      v.sx = v.px + (Math.random() - 0.5) * cloudX;
-      v.sy = v.py + (Math.random() - 0.5) * cloudY;
-      v.delay = ((v.y + faceH * 0.5) / faceH) * MORPH_SPREAD_MS + Math.random() * 160;
-      v.lit = 0.5;
+    if (isReducedMotion()) {
+      morphT = 1;
+      morphing = false;
+      draw();
+      return;
+    }
+    const spreadX = PORTRAIT_COLS * cellPitch * 0.45;
+    const spreadY = PORTRAIT_ROWS * cellPitch * 0.38;
+    for (const cell of cells) {
+      cell.sx = cell.px + (Math.random() - 0.5) * spreadX;
+      cell.sy = cell.py + (Math.random() - 0.5) * spreadY;
+      cell.delay = (cell.r / PORTRAIT_ROWS) * MORPH_SPREAD_MS + Math.random() * 45;
     }
     morphT = 0;
     morphing = true;
@@ -291,6 +513,16 @@ export function mountPortraitField(
   };
   window.addEventListener("resize", onResize);
 
+  const contentTarget = host.querySelector(".hero-content") ?? host;
+  const contentObserver =
+    typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          layout();
+          draw();
+        })
+      : null;
+  contentObserver?.observe(contentTarget);
+
   const recolour = () => {
     palette = readPixelPalette();
     light = isLightTheme();
@@ -301,12 +533,26 @@ export function mountPortraitField(
   const scheme = window.matchMedia("(prefers-color-scheme: dark)");
   scheme.addEventListener("change", recolour);
 
+  const onReducedMotion = () => {
+    if (isReducedMotion()) {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      activeTiles.clear();
+      morphing = false;
+      morphT = 1;
+      lastTc = null;
+      lastTr = null;
+      draw();
+    }
+  };
+  reducedMotion.addEventListener("change", onReducedMotion);
+
   const visibility = new IntersectionObserver((entries) => {
     visible = entries[0].isIntersecting;
     if (!visible) {
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
-      lastFrame = 0;
+      lastStepAt = 0;
     } else wake();
   });
   visibility.observe(canvas);
@@ -315,17 +561,19 @@ export function mountPortraitField(
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     host.removeEventListener("mousemove", onMove);
+    host.removeEventListener("mouseleave", onLeave);
     host.removeEventListener("click", onClick);
     window.removeEventListener("resize", onResize);
     window.clearTimeout(resizeTimer);
+    contentObserver?.disconnect();
     themeObserver.disconnect();
     scheme.removeEventListener("change", recolour);
+    reducedMotion.removeEventListener("change", onReducedMotion);
     visibility.disconnect();
   };
 
   return {
     morph: () => {
-      if (reduced) return;
       startMorph();
     },
     relayout: () => {

@@ -1,12 +1,10 @@
 ---
 title: "Hello World: How I Actually Built This Site"
-description: "A build log for uwe.rw — the stack, the Conway's Game of Life background, the terminal on the about page, and an honest account of which AI models did what."
+description: "A build log for uwe.rw: the stack, the ordered-dither portrait and Game of Life canvases, inline themed SVG plates, the terminal on /about, and an honest account of which AI models did what."
 pubDate: "2026-07-20"
 tags: ["Dev Log", "AI"]
 draft: true
 ---
-
-# Hello World: How I Actually Built This Site
 
 I bought this domain long before there was anything to put on it. Every few months I would scaffold a new project, spend three hours on fonts, and abandon it. The version that finally shipped started on **30 October 2025**, and this post is the build log.
 
@@ -16,43 +14,43 @@ I want to be specific about one part in particular: I built this with AI, heavil
 
 Nothing exotic:
 
-- **Astro 7** — static output, MDX for posts, `@astrojs/sitemap`, `sharp` for image optimisation
-- **Tailwind CSS 4** — wired in through the Vite plugin rather than the Astro integration
+- **Astro 7**: static output, MDX for posts, `@astrojs/sitemap`, `sharp` for image optimisation
+- **Tailwind CSS 4**: wired in through the Vite plugin rather than the Astro integration
 - **GSAP + ScrollTrigger** for animation, **Lenis** for smooth scrolling, **split-type** for per-character text reveals
 - **Playwright** for end-to-end tests
 - **pnpm**, TypeScript in strict mode
 
-Astro was the right call for a portfolio. Almost everything here is static, so the default is zero JavaScript on the page, and I only pay for interactivity where I actually add it — the theme toggle, the cursor, the background, the terminal.
+Astro was the right call for a portfolio. Almost everything here is static, so the default is zero JavaScript on the page, and I only pay for interactivity where I actually add it: the theme toggle, the cursor, the background, the terminal.
 
 ## The parts I care about
 
-### The background is Conway's Game of Life
+### Ordered-dither portrait and Conway's Game of Life
 
-The grid behind every page is not a static texture. It runs [Conway's Game of Life](https://en.wikipedia.org/wiki/Conway%27s_Game_of_Life) on a canvas, and your cursor seeds live cells as it moves. Move across the page and you leave gliders behind that keep evolving after you've gone.
+The landing hero (`src/lib/portrait-field.ts`) is anchored by an 8x8 Bayer ordered-dither portrait generated from `scripts/portrait-grid.mjs` into `src/data/portrait.ts`, with eyes aligned to the first line of the pixel-handwriting title and a stepped 4x4 Bayer square dither trail under the pointer.
 
-This was the single most over-engineered decision on the site and I would make it again. It costs one canvas and a `requestAnimationFrame` loop, it respects `prefers-reduced-motion`, and it makes an otherwise flat page feel like it's running rather than just sitting there.
+Behind the bio section on `/about`, a separate canvas (`src/lib/game-of-life.ts`) runs [Conway's Game of Life](https://en.wikipedia.org/wiki/Conway%27s_Game_of_Life) seeded with `U W E`. It renders each cell in the same 4x4 Bayer dither tile language, seeds live cells along your pointer, spawns bursts on click, pauses off-screen via `IntersectionObserver`, and settles to a static frame when `prefers-reduced-motion` is enabled.
 
 ### There's a terminal on the about page
 
-Press the backtick key anywhere on the site and a shell opens fullscreen. It's called `uwe.sh` and the commands are real — `projects`, `skills`, `neofetch`, `open works` to navigate, `theme light` to change the site theme, plus tab-completion, command history, and pager keys.
+It lives as a quiet Easter egg on `/about`: press the backtick key or click the subtle `>_` mark below the bio and `uwe.sh` opens fullscreen. The commands work against the portfolio's real data and virtual filesystem: `projects`, `compare`, `skills`, `neofetch`, `ls`, `cat`, `open works` to navigate, `theme light` to change the site theme, plus inline ghost suggestions, tab-completion, command history, and pager keys.
 
-The visual language is lifted from [opencode](https://opencode.ai)'s TUI: no faux window chrome, no traffic lights, no drop shadow pretending to be macOS. A flat surface, dim-to-bright monospace for hierarchy, one accent rail marking the live input, a status bar along the bottom. A launcher splash centres the wordmark until you run something, then the log takes over.
+The interface follows the same hairline-framed, flat typography as the rest of the site: no faux window chrome, no traffic lights, no drop shadow pretending to be macOS, and no splash screen or bottom status bar. It opens straight onto a minimal top bar, an inline prompt with a blinking block cursor, and a scrollback log.
 
-Getting it to survive Astro's View Transitions was the fiddly part. The overlay is `position: fixed`, but any transformed ancestor becomes its containing block — and the scroll-reveal wrappers all carry transforms. It rendered inside the page markup and got trapped there. The fix is to reparent it to `<body>` on init and remove it by hand on `astro:before-swap`, since by then it no longer lives in the markup being swapped.
+Getting it to survive Astro's View Transitions was the fiddly part. The overlay is `position: fixed`, but any transformed ancestor becomes its containing block, and the scroll-reveal wrappers all carry transforms. It rendered inside the page markup and got trapped there. The fix is to reparent it to `<body>` on init and remove it by hand on `astro:before-swap`, since by then it no longer lives in the markup being swapped.
 
 ### Theming is three-state
 
-Light, dark, and system. Dark is the `:root` default; light comes from either `:root.light` or `prefers-color-scheme` when no explicit choice is stored. Every project screenshot exists in two versions, swapped by CSS class. The preference is applied by an inline script in `<head>` so there's no flash of the wrong theme before hydration.
+Light, dark, and system. Dark is the `:root` default; light comes from either `:root.light` or `prefers-color-scheme` when no explicit choice is stored. Project and article covers are inline architectural SVG specimen plates (`src/components/covers/`) styled through `--cv-*` CSS custom properties, so light and dark themes share a single drawing without duplicate project screenshots. Only the bio portrait on `/about` pairs two raster assets via `.light-mode-image` and `.dark-mode-image`. The preference is applied by an inline script in `<head>` so there's no flash of the wrong theme before hydration.
 
 ## The AI part, honestly
 
 I used four tools and they were genuinely good at different things.
 
-**Gemini 3 Pro was the best at design.** This surprised me. I started the whole project with it, and it had the strongest instincts for layout, spacing, and type scale — the things that are hardest to specify in a prompt because you don't know what you want until you see it wrong. Most of the visual direction here traces back to that first stretch.
+**Gemini 3 Pro was the best at design.** This surprised me. I started the whole project with it, and it had the strongest instincts for layout, spacing, and type scale, the things that are hardest to specify in a prompt because you don't know what you want until you see it wrong. Most of the visual direction here traces back to that first stretch.
 
-**Claude — Opus 4.8 and Fable 5 — did the heavy engineering.** The animation lifecycle, the ScrollTrigger cleanup, the terminal, View Transitions bugs like the one above. These are problems where the failure mode is subtle and stateful: things work on first load and break on the second navigation. That's the class of bug where a model that actually reasons about lifecycle order earns its keep.
+**Claude (Opus 4.8 and Fable 5) did the heavy engineering.** The animation lifecycle, the ScrollTrigger cleanup, the terminal, View Transitions bugs like the one above. These are problems where the failure mode is subtle and stateful: things work on first load and break on the second navigation. That's the class of bug where a model that actually reasons about lifecycle order earns its keep.
 
-**ChatGPT's CLI (Codex) handled dependency work.** Upgrading Astro across a major version, moving Tailwind to 4, keeping the toolchain current. Unglamorous, mechanical, mostly about reading changelogs correctly — and fine to hand off.
+**ChatGPT's CLI (Codex) handled dependency work.** Upgrading Astro across a major version, moving Tailwind to 4, keeping the toolchain current. Unglamorous, mechanical, mostly about reading changelogs correctly, and fine to hand off.
 
 One detail worth calling out: this repo has a `CLAUDE.md`, a `GEMINI.md` and an `AGENTS.md`. They're instruction files describing the architecture, the conventions, the 2-space indentation, how the animation system coordinates with View Transitions. Writing them was the highest-leverage thing I did on this project. Every model that opens this repo starts with the context I'd otherwise re-explain in every single conversation, and the difference in output quality is not subtle.
 
@@ -60,14 +58,14 @@ One detail worth calling out: this repo has a `CLAUDE.md`, a `GEMINI.md` and an 
 
 Two things, consistently.
 
-**It fabricates.** An earlier version of the terminal on this site confidently printed a job timeline I never had, complete with a "reduced client page load times by 40%" bullet. Nobody asked for that. The model filled a plausible-looking gap with plausible-looking content, and it would have gone live if I hadn't read it. Same story with the first blog posts here — well written, structurally sound, about experiences that were not mine. I deleted them. This post replaced them.
+**It fabricates.** An earlier version of the terminal on this site confidently printed a job timeline I never had, complete with a "reduced client page load times by 40%" bullet. Nobody asked for that. The model filled a plausible-looking gap with plausible-looking content, and it would have gone live if I hadn't read it. Same story with the first blog posts here: well written, structurally sound, about experiences that were not mine. I deleted them. This post replaced them.
 
 **It doesn't know when to stop.** Ask for a fix and you get the fix, plus a refactor, plus two abstractions you didn't need. Left unchecked, that's how a portfolio site ends up carrying a four-tier test suite. (I did end up with a four-tier test suite.)
 
-The pattern that works for me: let the model write the code, but never let it decide what's true. Anything that makes a claim about me — the bio, the timeline, the project descriptions, this post — I write or verify myself. Anything that's a pure engineering problem with a checkable answer, I delegate and then review.
+The pattern that works for me: let the model write the code, but never let it decide what's true. Anything that makes a claim about me (the bio, the timeline, the project descriptions, this post), I write or verify myself. Anything that's a pure engineering problem with a checkable answer, I delegate and then review.
 
 ## What's next
 
-More of these, mostly build logs for things I'm working on — [The Records App](/projects/the-records-app), [TheEasyApp](/projects/theeasyapp), [ChessGod](/projects/chessgod). No schedule. Just when something is worth writing down.
+More of these, mostly build logs for things I'm working on: [The Records App](/projects/the-records-app), [TheEasyApp](/projects/theeasyapp), [ChessGod](/projects/chessgod). No schedule. Just when something is worth writing down.
 
 The site is live, the code is on [GitHub](https://github.com/uwenayoallain), and I am not allowed to redesign anything for at least six months.

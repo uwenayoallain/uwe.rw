@@ -12,8 +12,15 @@ const posts = (await getCollection("posts"))
 <section id='writing' class='blogs section'>
   <div class='container'>
     <div class='section-header fade-up'>
-      <span class='section-eyebrow font-mono'>04 — Writing</span>
-      <h2 class='section-title'>Writing</h2>
+      <span class='pixel-rule' aria-hidden='true'></span>
+      <div class='section-heading'>
+        <span class='section-eyebrow font-mono'>04 / Writing</span>
+        <h2 class='section-title'>Writing</h2>
+      </div>
+      <a href='/blog' class='view-all-link font-mono'>
+        <span>All articles</span>
+        <span class='arrow' aria-hidden='true'>&rarr;</span>
+      </a>
     </div>
 
     <div class='blog-list' id='blog-list'>
@@ -34,17 +41,21 @@ const posts = (await getCollection("posts"))
               <span class='index font-mono text-muted'>
                 {(index + 1).toString().padStart(2, "0")}
               </span>
-              <h3 class='title'>{post.data.title}</h3>
-              <span class='category font-mono text-muted'>
-                {post.data.tags[0] || "General"}
-              </span>
-              <span class='date font-mono text-muted'>
+              <div class='blog-title-group'>
+                <h3 class='title'>{post.data.title}</h3>
+                {post.data.description && (
+                  <p class='excerpt text-muted'>{post.data.description}</p>
+                )}
+              </div>
+              <span class='blog-meta font-mono text-muted'>
+                {post.data.tags[0] || "General"} ·{" "}
                 {post.data.pubDate.toLocaleDateString("en-US", {
                   year: "numeric",
                   month: "short",
-                  day: "numeric",
+                  day: "2-digit",
                 })}
               </span>
+              <span class='blog-arrow font-mono' aria-hidden='true'>&rarr;</span>
             </a>
           </article>
         ))
@@ -52,9 +63,8 @@ const posts = (await getCollection("posts"))
     </div>
   </div>
 
-  <div class='blog-preview-image cv-live'>
+  <div class='blog-preview-image cv-live' aria-hidden='true'>
     <div class='preview-inner'>
-      <img src='' alt='Blog Preview' id='preview-img' />
       {posts.map((post) => {
         const Cover = postCovers[post.id];
         return Cover ? (
@@ -72,6 +82,7 @@ const posts = (await getCollection("posts"))
   import gsap from "gsap";
 
   let blogCleanupFns: (() => void)[] = [];
+  let lastBody: HTMLElement | null = null;
 
   function cleanupBlogs() {
     blogCleanupFns.forEach((fn) => fn());
@@ -84,44 +95,48 @@ const posts = (await getCollection("posts"))
     const blogList = document.getElementById("blog-list");
     const previewContainer = document.querySelector(
       ".blog-preview-image",
-    ) as HTMLElement;
-    const previewImg = document.getElementById(
-      "preview-img",
-    ) as HTMLImageElement;
+    ) as HTMLElement | null;
+    const previewInner = previewContainer?.querySelector(".preview-inner") as HTMLElement | null;
     const blogLinks = document.querySelectorAll(".blog-link");
+    const isTouchOnly =
+      !window.matchMedia("(any-pointer: fine)").matches &&
+      window.matchMedia("(pointer: coarse)").matches;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (blogList && previewContainer && previewImg) {
+    if (blogList && previewContainer && previewInner && !isTouchOnly) {
       let positionReady = false;
+      let fallbackImg: HTMLImageElement | null = null;
 
-      // Set initial GSAP state — manage all transforms via GSAP to avoid CSS conflicts
       gsap.set(previewContainer, {
-        xPercent: -50,
-        yPercent: -50,
-        scale: 0,
+        xPercent: 0,
+        yPercent: 0,
+        scale: 0.96,
         opacity: 0,
       });
 
       const getClampedCoords = (clientX: number, clientY: number) => {
         const margin = 20;
-        const halfWidth = previewContainer.offsetWidth / 2;
-        const halfHeight = previewContainer.offsetHeight / 2;
+        const offset = 22;
+        const width = previewContainer.offsetWidth;
+        const height = previewContainer.offsetHeight;
 
-        const x = Math.max(
-          halfWidth + margin,
-          Math.min(clientX, window.innerWidth - halfWidth - margin)
-        );
-        const y = Math.max(
-          halfHeight + margin,
-          Math.min(clientY, window.innerHeight - halfHeight - margin)
-        );
+        const fitsRight = clientX + offset + width <= window.innerWidth - margin;
+        const rawX = fitsRight ? clientX + offset : clientX - offset - width;
+        const x = Math.max(margin, Math.min(rawX, window.innerWidth - width - margin));
+
+        const aboveY = clientY - offset - height;
+        const belowY = clientY + offset;
+        const rawY = aboveY >= 96 ? aboveY : belowY;
+        const y = Math.max(margin, Math.min(rawY, window.innerHeight - height - margin));
         return { x, y };
       };
 
       const mousemoveHandler = (e: MouseEvent) => {
         const { x, y } = getClampedCoords(e.clientX, e.clientY);
-        if (!positionReady) {
+        if (!positionReady || reducedMotion) {
           gsap.set(previewContainer, { x, y });
           positionReady = true;
+          return;
         }
         gsap.to(previewContainer, {
           x,
@@ -133,20 +148,18 @@ const posts = (await getCollection("posts"))
       };
 
       blogList.addEventListener("mousemove", mousemoveHandler);
-      blogCleanupFns.push(() =>
-        blogList.removeEventListener("mousemove", mousemoveHandler),
-      );
+      blogCleanupFns.push(() => {
+        blogList.removeEventListener("mousemove", mousemoveHandler);
+        gsap.killTweensOf(previewContainer);
+      });
 
       blogLinks.forEach((link) => {
         const enterHandler = (e: MouseEvent) => {
-          // Set position immediately if mousemove hasn't fired yet
           if (!positionReady) {
             const { x, y } = getClampedCoords(e.clientX, e.clientY);
             gsap.set(previewContainer, { x, y });
             positionReady = true;
           }
-          // Dark is the default theme (no class on :root) — only treat as
-          // light when .light is set or the system prefers it un-overridden
           const root = document.documentElement;
           const isLight =
             root.classList.contains("light") ||
@@ -156,7 +169,6 @@ const posts = (await getCollection("posts"))
           const lightImage = link.getAttribute("data-image");
           const darkImage = link.getAttribute("data-image-dark");
           const imageUrl = isDark ? darkImage || lightImage : lightImage;
-          // A drawn cover wins over the frontmatter image
           const slug = link.getAttribute("data-post");
           let hasCover = false;
           previewContainer.querySelectorAll<HTMLElement>(".preview-cover").forEach((el) => {
@@ -164,24 +176,44 @@ const posts = (await getCollection("posts"))
             el.classList.toggle("is-active", active);
             if (active) hasCover = true;
           });
-          previewImg.style.display = hasCover ? "none" : "";
-          if (!hasCover && imageUrl) previewImg.src = imageUrl;
+          if (!hasCover && imageUrl) {
+            if (!fallbackImg) {
+              fallbackImg = document.createElement("img");
+              fallbackImg.alt = "";
+              fallbackImg.className = "preview-fallback-img";
+              previewInner.appendChild(fallbackImg);
+            }
+            fallbackImg.src = imageUrl;
+            fallbackImg.style.display = "block";
+          } else if (fallbackImg) {
+            fallbackImg.style.display = "none";
+          }
           if (hasCover || imageUrl) {
-            gsap.to(previewContainer, {
-              scale: 1,
-              opacity: 1,
-              duration: 0.4,
-              ease: "power2.out",
-            });
+            if (reducedMotion) {
+              gsap.set(previewContainer, { scale: 1, opacity: 1 });
+            } else {
+              gsap.to(previewContainer, {
+                scale: 1,
+                opacity: 1,
+                duration: 0.25,
+                ease: "power2.out",
+                overwrite: "auto",
+              });
+            }
           }
         };
 
         const leaveHandler = () => {
+          if (reducedMotion) {
+            gsap.set(previewContainer, { scale: 0.96, opacity: 0 });
+            return;
+          }
           gsap.to(previewContainer, {
-            scale: 0,
+            scale: 0.96,
             opacity: 0,
-            duration: 0.4,
+            duration: 0.25,
             ease: "power2.out",
+            overwrite: "auto",
           });
         };
 
@@ -195,7 +227,6 @@ const posts = (await getCollection("posts"))
     }
   }
 
-  let lastBody: HTMLElement | null = null;
   function initBlogsOnce() {
     if (document.body === lastBody) return;
     lastBody = document.body;
@@ -203,21 +234,35 @@ const posts = (await getCollection("posts"))
   }
 
   document.addEventListener("astro:page-load", initBlogsOnce);
-  document.addEventListener("astro:before-swap", cleanupBlogs);
+  document.addEventListener("astro:before-swap", () => {
+    cleanupBlogs();
+    lastBody = null;
+  });
   if (document.readyState !== "loading") {
     initBlogsOnce();
   }
 </script>
 
 <style>
+  .blogs {
+    padding: clamp(4rem, 7vw, 6.5rem) 0 clamp(5rem, 8.5vw, 7.5rem);
+  }
+
   .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: var(--space-md);
+    margin-bottom: clamp(2.25rem, 4.5vw, 3.75rem);
+    border-bottom: 2px solid transparent;
+    position: relative;
+    padding-bottom: var(--space-md);
+  }
+
+  .section-heading {
     display: flex;
     flex-direction: column;
     gap: var(--space-xs);
-    margin-bottom: var(--space-lg);
-    border-bottom: 2px solid transparent;
-    border-image: var(--pixel-rule) 2;
-    padding-bottom: var(--space-md);
   }
 
   .section-eyebrow {
@@ -228,10 +273,48 @@ const posts = (await getCollection("posts"))
   }
 
   .section-title {
-    font-size: var(--text-3xl);
+    font-size: clamp(2.35rem, 5.5vw, 4.75rem);
     font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1;
+    letter-spacing: -0.025em;
+    line-height: 1.02;
+  }
+
+  .view-all-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 0.6rem 1.2rem;
+    border: 1px solid var(--color-border);
+    border-radius: 100px;
+    background: transparent;
+    color: var(--color-text);
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition:
+      background-color var(--duration-hover) ease,
+      color var(--duration-hover) ease,
+      border-color var(--duration-hover) ease,
+      transform var(--duration-fast) var(--ease-out-expo);
+  }
+
+  .view-all-link .arrow {
+    transition: transform var(--duration-fast) var(--ease-out-expo);
+  }
+
+  .view-all-link:hover {
+    background: var(--color-text);
+    color: var(--color-bg);
+    border-color: var(--color-text);
+    transform: translateY(-2px);
+  }
+
+  .view-all-link:hover .arrow {
+    transform: translateX(4px);
   }
 
   .blog-list {
@@ -242,63 +325,121 @@ const posts = (await getCollection("posts"))
   }
 
   .blog-item {
-    border-bottom: 2px solid transparent;
-    border-image: var(--pixel-rule) 2;
+    border-top: 1px solid var(--color-border);
+    transition: border-color 0.3s ease;
+  }
+
+  .blog-item:last-child {
+    border-bottom: 1px solid var(--color-border);
   }
 
   .blog-link {
     display: grid;
-    grid-template-columns: auto 1fr auto auto;
-    gap: var(--space-md);
-    align-items: baseline;
-    padding: var(--space-lg) var(--space-sm);
+    grid-template-columns: 3.5rem minmax(0, 1fr) auto auto;
+    gap: var(--space-lg);
+    align-items: center;
+    margin-inline: -16px;
+    padding: clamp(1.5rem, 3vw, 2.25rem) 16px;
     text-decoration: none;
     color: inherit;
-    transition: background-color 0.4s var(--ease-out-expo),
-                padding 0.4s var(--ease-out-expo),
-                opacity 0.4s var(--ease-out-expo),
-                filter 0.4s var(--ease-out-expo);
-    border-radius: var(--radius-sm);
+    border-radius: 2px;
+    transition: background-color 0.3s ease;
   }
 
-  .blog-list:hover .blog-link:not(:hover) {
-    opacity: 0.3;
-    filter: blur(2px);
+  .blog-link:hover,
+  .blog-link:focus-visible {
+    background: var(--color-surface);
   }
 
-  .blog-link:hover {
-    background: var(--color-surface-hover);
-    padding-left: var(--space-md);
-    padding-right: var(--space-md);
+  .blog-link:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
   }
 
   .index {
     font-size: var(--text-sm);
+    letter-spacing: 0.1em;
+    transition: color 0.25s ease;
+  }
+
+  .blog-link:hover .index,
+  .blog-link:focus-visible .index {
+    color: var(--color-accent);
+  }
+
+  .blog-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
   }
 
   .title {
-    font-size: var(--text-xl);
-    font-weight: 400;
+    font-size: clamp(1.35rem, 2.2vw, 2rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin: 0;
+    line-height: 1.15;
+    transition: color 0.25s ease;
   }
 
-  .category,
-  .date {
+  .blog-link:hover .title,
+  .blog-link:focus-visible .title {
+    color: var(--color-accent);
+  }
+
+  .excerpt {
     font-size: var(--text-sm);
-    display: none;
+    margin: 0;
+    line-height: 1.5;
+    max-width: 60ch;
+  }
+
+  .blog-meta {
+    font-size: var(--text-xs);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .blog-arrow {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    transition: transform 0.3s var(--ease-out-expo), color 0.25s ease;
+  }
+
+  .blog-link:hover .blog-arrow,
+  .blog-link:focus-visible .blog-arrow {
+    color: var(--color-accent);
+    transform: translateX(4px);
   }
 
   .blog-preview-image {
     position: fixed;
     top: 0;
     left: 0;
-    width: 400px;
-    height: 250px;
+    width: 320px;
+    height: 200px;
     pointer-events: none;
     z-index: 50;
     opacity: 0;
     overflow: hidden;
-    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    border: 1px solid var(--color-accent);
+    border-radius: 2px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
     will-change: transform;
+  }
+
+  :global(html.light) .blog-preview-image {
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.14);
+  }
+
+  @media (prefers-color-scheme: light) {
+    :global(html:not(.dark)) .blog-preview-image {
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.14);
+    }
   }
 
   @media (max-width: 440px) {
@@ -313,10 +454,10 @@ const posts = (await getCollection("posts"))
     width: 100%;
     height: 100%;
     overflow: hidden;
-    border-radius: var(--radius-sm);
+    border-radius: 2px;
   }
 
-  #preview-img {
+  .preview-inner :global(.preview-fallback-img) {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -333,14 +474,65 @@ const posts = (await getCollection("posts"))
     display: block;
   }
 
-  @media (min-width: 768px) {
-    .category,
-    .date {
-      display: block;
+  @media (max-width: 960px) {
+    .blog-link {
+      grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+      gap: var(--space-xs) var(--space-sm);
+      padding: var(--space-md) 16px;
     }
 
+    .blog-meta {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .blog-arrow {
+      grid-column: 3;
+      grid-row: 1;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .section-header {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-md);
+    }
+
+    .blog-link {
+      margin-inline: 0;
+      padding: var(--space-md) 0;
+    }
+  }
+
+  @media (min-width: 769px) and (max-width: 1024px) {
     .title {
-      font-size: var(--text-2xl);
+      font-size: clamp(1.3rem, 2.4vw, 1.75rem);
+    }
+  }
+
+  @media (min-width: 1025px) {
+    .title {
+      font-size: clamp(1.35rem, 2.2vw, 2rem);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .view-all-link,
+    .view-all-link .arrow,
+    .blog-item,
+    .blog-link,
+    .index,
+    .title,
+    .blog-arrow {
+      transition: none;
+    }
+
+    .view-all-link:hover,
+    .view-all-link:hover .arrow,
+    .blog-link:hover .blog-arrow,
+    .blog-link:focus-visible .blog-arrow {
+      transform: none;
     }
   }
 </style>

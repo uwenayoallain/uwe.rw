@@ -1,47 +1,32 @@
 ---
-// The shared stage every cover is drawn on: the cover ground, a faint grid,
-// a glow in the project's accent, pixel crosshairs in the corners and a
-// mono index strip along the bottom, so the series reads as one. Colours
-// come from the --cv-* variables in global.css and follow the theme, so
-// light and dark are always the same drawing. The scene scales up a touch
-// when its host is hovered; the per-cover animations hang off the
-// cv-anim-* classes in global.css.
 interface Props {
   label: string;
-  /** Index strip, e.g. "01" and "TheEasyApp". */
   index: string;
   name: string;
-  /** Which pixel ink the glow takes. */
   accent?: "gold" | "navy" | "blush" | "violet";
+  figure?: string;
+  caption?: string;
   class?: string;
 }
 
-const { label, index, name, accent = "gold", class: className = "" } = Astro.props;
-const uid = `cv-${index}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+const {
+  label,
+  index,
+  name,
+  accent = "gold",
+  figure,
+  caption,
+  class: className = "",
+} = Astro.props;
 
-// Corner marks: a 5-cell cross at each corner, 8px cells
-const CELL = 8;
-const cross = (cx: number, cy: number) =>
-  [
-    [cx, cy - 2 * CELL],
-    [cx, cy - CELL],
-    [cx - 2 * CELL, cy],
-    [cx - CELL, cy],
-    [cx, cy],
-    [cx + CELL, cy],
-    [cx + 2 * CELL, cy],
-    [cx, cy + CELL],
-    [cx, cy + 2 * CELL],
-  ]
-    .map(([x, y]) => `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" fill="var(--cv-muted)" shape-rendering="crispEdges"/>`)
-    .join("");
-const corners = [cross(64, 64), cross(1216, 64), cross(64, 736), cross(1216, 736)].join("");
+const uid = `cv-${index.toLowerCase()}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${crypto.randomUUID().slice(0, 8)}`;
+const accentVar = `var(--cv-${accent})`;
 ---
 
 <svg
   class={`project-cover cv-accent-${accent} ${className}`}
   viewBox='0 0 1280 800'
-  preserveAspectRatio='xMidYMid slice'
+  preserveAspectRatio='xMidYMid meet'
   role='img'
   aria-label={label}
   xmlns='http://www.w3.org/2000/svg'>
@@ -49,20 +34,78 @@ const corners = [cross(64, 64), cross(1216, 64), cross(64, 736), cross(1216, 736
     <pattern id={`${uid}-grid`} width='32' height='32' patternUnits='userSpaceOnUse'>
       <path d='M32 0H0V32' fill='none' stroke='var(--cv-grid)' stroke-width='1' shape-rendering='crispEdges' />
     </pattern>
-    <radialGradient id={`${uid}-glow`} cx='0.72' cy='0.42' r='0.55'>
-      <stop offset='0' stop-color={`var(--cv-${accent})`} stop-opacity='0.22' />
-      <stop offset='0.55' stop-color={`var(--cv-${accent})`} stop-opacity='0.06' />
-      <stop offset='1' stop-color={`var(--cv-${accent})`} stop-opacity='0' />
+    <radialGradient id={`${uid}-glow`} cx='0.72' cy='0.48' r='0.5'>
+      <stop offset='0' stop-color={accentVar} stop-opacity='0.12' />
+      <stop offset='0.55' stop-color={accentVar} stop-opacity='0.03' />
+      <stop offset='1' stop-color={accentVar} stop-opacity='0' />
     </radialGradient>
   </defs>
+
   <rect width='1280' height='800' fill='var(--cv-bg)' />
   <rect width='1280' height='800' fill={`url(#${uid}-grid)`} />
   <rect class='cv-glow' width='1280' height='800' fill={`url(#${uid}-glow)`} />
-  <g set:html={corners} />
+
+  <g fill='none' stroke='var(--cv-muted)' stroke-width='1.5' shape-rendering='crispEdges'>
+    <path d='M 44 56 V 44 H 56' />
+    <path d='M 1224 44 H 1236 V 56' />
+    <path d='M 44 744 V 756 H 56' />
+    <path d='M 1224 756 H 1236 V 744' />
+  </g>
+  <g fill='var(--cv-muted)' shape-rendering='crispEdges'>
+    <rect x='50' y='50' width='4' height='4' />
+    <rect x='1226' y='50' width='4' height='4' />
+    <rect x='50' y='746' width='4' height='4' />
+    <rect x='1226' y='746' width='4' height='4' />
+  </g>
+
+  {figure && (
+    <g class='cv-anchor'>
+      <text
+        x='94'
+        y='286'
+        font-size='168'
+        font-weight='400'
+        letter-spacing='-2'
+        fill='var(--cv-ink)'
+        style='font-family: var(--font-family-display)'>
+        {figure}
+      </text>
+      {caption && (
+        <text
+          x='96'
+          y='344'
+          font-size='20'
+          font-weight='400'
+          letter-spacing='3'
+          fill='var(--cv-text-muted)'
+          style='font-family: var(--font-mono)'>
+          {caption}
+        </text>
+      )}
+      <line
+        x1='96'
+        y1='416'
+        x2='424'
+        y2='416'
+        stroke='var(--cv-muted)'
+        stroke-width='1'
+        shape-rendering='crispEdges'
+      />
+    </g>
+  )}
+
   <g class='cv-scene'>
     <slot />
   </g>
-  <!-- Index strip -->
-  <rect x='112' y='728' width='16' height='16' fill={`var(--cv-${accent})`} shape-rendering='crispEdges' />
-  <text x='144' y='742' font-size='17' letter-spacing='3' fill='var(--cv-text-muted)' style='font-family: var(--font-mono)'>{index} / {name.toUpperCase()}</text>
+
+  <rect x='96' y='717' width='4' height='4' fill={accentVar} shape-rendering='crispEdges' />
+  <text
+    x='112'
+    y='725'
+    font-size='18'
+    letter-spacing='3'
+    fill='var(--cv-text-muted)'
+    style='font-family: var(--font-mono)'>
+    {index} / {name.toUpperCase()}
+  </text>
 </svg>

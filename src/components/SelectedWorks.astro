@@ -5,37 +5,36 @@ import { featuredProjects as projects, projects as allProjects } from "../data/p
 <section id='works' class='section selected-works'>
   <div class='container'>
     <div class='section-header fade-up'>
+      <span class='pixel-rule' aria-hidden='true'></span>
       <div class='section-heading'>
-        <span class='section-eyebrow font-mono'>01 — Work</span>
+        <span class='section-eyebrow font-mono'>01 / Work</span>
         <h2 class='section-title'>Selected work</h2>
       </div>
-      <a href='/works' class='view-all-link group'>
+      <a href='/works' class='view-all-link font-mono'>
         <span>All {allProjects.length} projects</span>
-        <svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='arrow-icon'><line x1='5' y1='12' x2='19' y2='12'></line><polyline points='12 5 19 12 12 19'></polyline></svg>
+        <span class='arrow' aria-hidden='true'>&rarr;</span>
       </a>
     </div>
 
     <div class='projects-grid'>
       {
-        projects.map((project) => (
+        projects.map((project, index) => (
           <a href={`/projects/${project.slug}`} class='project-card cv-hover'>
             <div class='project-image-container'>
               <div class='project-image-parallax'>
                 <project.cover class='project-image' />
               </div>
-              <div class='project-overlay'>
-                <span class='view-project'>
-                  View project
-                  <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='arrow-icon' aria-hidden='true'><line x1='5' y1='12' x2='19' y2='12'></line><polyline points='12 5 19 12 12 19'></polyline></svg>
-                </span>
-              </div>
             </div>
+
             <div class='project-info'>
               <div class='project-header'>
-                <h3 class='project-title'>{project.title}</h3>
-                <span class='project-year'>{project.year}</span>
+                <div class='project-title-group'>
+                  <span class='project-index font-mono'>{String(index + 1).padStart(2, "0")}</span>
+                  <h3 class='project-title'>{project.title}</h3>
+                </div>
+                <span class='project-category font-mono'>{project.category} · {project.year}</span>
               </div>
-              <p class='project-category'>{project.category}</p>
+
               <p class='project-description'>{project.tagline}</p>
             </div>
           </a>
@@ -47,17 +46,18 @@ import { featuredProjects as projects, projects as allProjects } from "../data/p
 
 <style>
   .selected-works {
-    padding: var(--space-3xl) 0;
+    padding: clamp(4rem, 7vw, 6.5rem) 0;
   }
 
   .section-header {
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
-    margin-bottom: var(--space-2xl);
+    gap: var(--space-md);
+    margin-bottom: clamp(2.25rem, 4.5vw, 3.75rem);
     padding-bottom: var(--space-md);
     border-bottom: 2px solid transparent;
-    border-image: var(--pixel-rule) 2;
+    position: relative;
   }
 
   .section-heading {
@@ -74,231 +74,108 @@ import { featuredProjects as projects, projects as allProjects } from "../data/p
   }
 
   .section-title {
-    font-size: var(--text-3xl);
+    font-size: clamp(2.35rem, 5.5vw, 4.75rem);
     font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1;
+    letter-spacing: -0.025em;
+    line-height: 1.02;
   }
 
   .view-all-link {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    font-size: var(--text-base);
-    color: var(--color-text);
-    text-decoration: none;
-    transition: background-color 0.4s var(--ease-out-expo),
-                color 0.4s var(--ease-out-expo),
-                border-color 0.4s var(--ease-out-expo),
-                transform 0.4s var(--ease-out-expo);
-    padding: var(--space-sm) var(--space-md);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 0.6rem 1.2rem;
     border: 1px solid var(--color-border);
     border-radius: 100px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-family: var(--font-mono);
+    background: transparent;
+    color: var(--color-text);
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition:
+      background-color var(--duration-hover) ease,
+      color var(--duration-hover) ease,
+      border-color var(--duration-hover) ease,
+      transform var(--duration-fast) var(--ease-out-expo);
+  }
+
+  .view-all-link .arrow {
+    transition: transform var(--duration-fast) var(--ease-out-expo);
   }
 
   .view-all-link:hover {
     background: var(--color-text);
     color: var(--color-bg);
+    border-color: var(--color-text);
     transform: translateY(-2px);
   }
 
-  .arrow-icon {
-    transition: transform 0.4s var(--ease-out-expo);
-  }
-
-  .view-all-link:hover .arrow-icon {
+  .view-all-link:hover .arrow {
     transform: translateX(4px);
   }
 
   .projects-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: var(--space-3xl) var(--space-2xl);
-    padding-top: var(--space-xl);
+    gap: clamp(2.5rem, 4.5vw, 4rem) clamp(2rem, 4vw, 3.5rem);
   }
 
   .project-card:nth-child(even) {
-    margin-top: 15vh;
+    margin-top: clamp(3rem, 6vh, 5rem);
   }
 
   .project-card {
     display: block;
     text-decoration: none;
     color: var(--color-text);
-    transition: opacity 0.6s var(--ease-out-expo),
-                transform 0.2s cubic-bezier(0.25, 1, 0.5, 1),
-                border-color 0.4s ease,
-                background-color 0.4s ease;
-    border-radius: var(--radius-md);
     position: relative;
-    border: 1px solid var(--color-border);
-    padding: var(--space-sm);
-    background: var(--color-surface);
-    --card-spotlight: rgba(244, 214, 25, 0.06);
-    --card-hover-border: rgba(244, 214, 25, 0.25);
-    will-change: transform;
-  }
-
-  .project-card:active {
-    transform: scale(0.97);
-  }
-
-  :global(html.light) .project-card {
-    --card-spotlight: rgba(27, 72, 123, 0.06);
-    --card-hover-border: rgba(27, 72, 123, 0.15);
-  }
-
-  .project-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: radial-gradient(350px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), var(--card-spotlight), transparent 80%);
-    opacity: 0;
-    transition: opacity 0.4s ease;
-    pointer-events: none;
-    z-index: 5;
-    border-radius: var(--radius-md);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .project-card:hover::before {
-      opacity: 1;
-    }
-
-    .project-card:hover {
-      border-color: var(--card-hover-border);
-    }
-
-    .projects-grid:hover .project-card:not(:hover) {
-      opacity: 0.5;
-    }
   }
 
   .project-card:focus-visible {
-    outline: 3px solid var(--color-accent);
-    outline-offset: 8px;
-  }
-
-  .project-card:focus-visible .project-image-container {
-    clip-path: inset(2% 2% 2% 2%);
-  }
-
-  .project-card:focus-visible .project-image {
-    transform: scale(1.08);
-    filter: brightness(1) contrast(1);
-  }
-
-  .project-card:focus-visible .project-overlay {
-    opacity: 1;
-  }
-
-  .project-card:focus-visible .view-project {
-    transform: translateY(0) scale(1);
+    outline: 2px solid var(--color-accent);
+    outline-offset: 6px;
+    border-radius: 2px;
   }
 
   .project-image-container {
     width: 100%;
     aspect-ratio: 16/10;
     overflow: hidden;
-    margin-bottom: var(--space-md);
+    margin-bottom: 1.15rem;
     background: var(--color-surface);
+    border-radius: 2px;
+    border: 1px solid var(--color-border);
     position: relative;
-    clip-path: inset(0 0 0 0);
-    transition: clip-path 0.7s var(--ease-out-expo);
-    will-change: clip-path;
+    transition:
+      border-color var(--duration-hover) ease,
+      transform var(--duration-fast) var(--ease-out-expo);
   }
 
-  .project-card:hover .project-image-container {
-    clip-path: inset(2% 2% 2% 2%);
+  .project-card:hover .project-image-container,
+  .project-card:focus-visible .project-image-container {
+    border-color: var(--color-accent);
+    transform: translateY(-3px);
   }
 
-  /* Oversized wrapper translated by GSAP for scroll parallax — kept separate
-     from .project-image so the CSS hover zoom owns its own transform. */
+  /* Pressed: the plate settles back down under the pointer */
+  .project-card:active .project-image-container {
+    transform: scale(0.99);
+    transition-duration: var(--duration-press);
+  }
+
   .project-image-parallax {
     position: absolute;
-    /* Overscan hangs off the bottom only, so the drift never eats the top of
-       the screenshot where the interface headings are */
-    top: 0;
-    bottom: -8%;
-    left: 0;
-    right: 0;
-    will-change: transform;
+    inset: 0;
   }
 
   .project-image {
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    /* Zoom grows downward from the top edge for the same reason as the drift */
-    transform-origin: top center;
-    transition: transform 1.2s var(--ease-out-expo), filter 0.7s ease;
-    filter: brightness(0.8) contrast(1.1);
-    will-change: transform;
-  }
-
-  .project-card:hover .project-image {
-    transform: scale(1.08);
-    filter: brightness(1) contrast(1);
-  }
-
-  .project-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.2);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    transition: opacity 0.5s ease;
-  }
-
-  /* The same outlined mono pill as "All projects", the back links and the
-     cursor toggle, on glass so it reads over the image */
-  .view-project {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--color-text);
-    background: var(--nav-bg);
-    border: 1px solid var(--nav-border);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    font-size: var(--text-sm);
-    font-family: var(--font-mono);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-weight: 600;
-    padding: var(--space-sm) var(--space-md);
-    border-radius: 100px;
-    transform: translateY(20px);
-    transition: transform 0.5s var(--ease-out-expo),
-                background-color 0.4s var(--ease-out-expo),
-                color 0.4s var(--ease-out-expo);
-  }
-
-  .view-project .arrow-icon {
-    transition: transform 0.4s var(--ease-out-expo);
-  }
-
-  .project-card:hover .view-project .arrow-icon {
-    transform: translateX(4px);
-  }
-
-  .project-card:hover .project-overlay {
-    opacity: 1;
-  }
-
-  .project-card:hover .view-project {
-    transform: translateY(0) scale(1);
+    display: block;
   }
 
   .project-info {
@@ -311,39 +188,61 @@ import { featuredProjects as projects, projects as allProjects } from "../data/p
     display: flex;
     justify-content: space-between;
     align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.25rem var(--space-sm);
+  }
+
+  .project-title-group {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.65rem;
+    min-width: 0;
+  }
+
+  .project-index {
+    font-size: var(--text-xs);
+    color: var(--color-accent);
+    letter-spacing: 0.14em;
+    flex-shrink: 0;
   }
 
   .project-title {
-    font-size: var(--text-2xl);
-    font-weight: 500;
+    font-size: clamp(1.35rem, 1.9vw, 1.75rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
     margin: 0;
+    line-height: 1.2;
+    transition: color var(--duration-hover) ease;
   }
 
-  .project-year {
-    font-family: var(--font-mono);
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
+  .project-card:hover .project-title,
+  .project-card:focus-visible .project-title {
+    color: var(--color-accent);
   }
 
   .project-category {
-    font-size: var(--text-lg);
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
     color: var(--color-text-muted);
-    margin: 0;
+    /* One line beside the title, or on a line of its own; it only breaks
+       when it is longer than the card itself */
+    max-width: 100%;
+    flex-shrink: 0;
   }
 
   .project-description {
-    font-size: var(--text-sm);
+    font-size: var(--text-base);
     color: var(--color-text-muted);
-    margin-top: var(--space-xs);
-    line-height: 1.5;
-    opacity: 0.8;
+    margin: 0;
+    line-height: 1.55;
+    max-width: 52ch;
   }
 
   @media (max-width: 768px) {
     .projects-grid {
       grid-template-columns: 1fr;
       gap: var(--space-xl);
-      padding-top: var(--space-md);
     }
 
     .project-card:nth-child(even) {
@@ -356,14 +255,12 @@ import { featuredProjects as projects, projects as allProjects } from "../data/p
       gap: var(--space-md);
     }
 
-    .section-title {
-      font-size: var(--text-2xl);
+    .project-header {
+      flex-direction: column;
+      gap: 0.25rem;
     }
   }
 
-  /* Tablet (769–1024px): keep the 2-column grid but the desktop 192px/128px
-     gaps and the 15vh even-card stagger leave huge dead space at this width.
-     Tighten the gaps and drop the stagger. Gated ≤1024px — desktop unchanged. */
   @media (min-width: 769px) and (max-width: 1024px) {
     .projects-grid {
       gap: var(--space-xl) var(--space-lg);
@@ -372,53 +269,26 @@ import { featuredProjects as projects, projects as allProjects } from "../data/p
     .project-card:nth-child(even) {
       margin-top: 0;
     }
+
+    .project-header {
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .project-image-container,
+    .project-title,
+    .view-all-link,
+    .view-all-link .arrow {
+      transition: none;
+    }
+
+    .project-card:hover .project-image-container,
+    .project-card:focus-visible .project-image-container,
+    .view-all-link:hover,
+    .view-all-link:hover .arrow {
+      transform: none;
+    }
   }
 </style>
-
-<script>
-  let cleanupFns: (() => void)[] = [];
-
-  function cleanupSpotlights() {
-    cleanupFns.forEach((fn) => fn());
-    cleanupFns = [];
-  }
-
-  function initSpotlights() {
-    cleanupSpotlights();
-
-    const hasFinePointer = window.matchMedia("(pointer: fine)").matches;
-    if (!hasFinePointer) return;
-
-    const cards = document.querySelectorAll(".project-card");
-    cards.forEach((card) => {
-      const cardEl = card as HTMLElement;
-
-      const handleMouseMove = (e: MouseEvent) => {
-        const rect = card.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        cardEl.style.setProperty("--mouse-x", `${x}px`);
-        cardEl.style.setProperty("--mouse-y", `${y}px`);
-      };
-
-      card.addEventListener("mousemove", handleMouseMove as EventListener, { passive: true });
-
-      cleanupFns.push(() => {
-        card.removeEventListener("mousemove", handleMouseMove as EventListener);
-      });
-    });
-  }
-
-  let lastBody: HTMLElement | null = null;
-  function initOnce() {
-    if (document.body === lastBody) return;
-    lastBody = document.body;
-    initSpotlights();
-  }
-
-  document.addEventListener("astro:page-load", initOnce);
-  document.addEventListener("astro:before-swap", cleanupSpotlights);
-  if (document.readyState !== "loading") {
-    initOnce();
-  }
-</script>

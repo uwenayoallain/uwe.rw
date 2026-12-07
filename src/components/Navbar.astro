@@ -8,38 +8,59 @@ import { shouldShowPost } from "../config/site";
 const hasWriting = (await getCollection("posts")).some((post) =>
   shouldShowPost(post.data.draft),
 );
+
+const navItems = [
+  { label: "Work", href: "/works", matchPrefix: ["/works", "/projects"] },
+  { label: "Services", href: "/services", matchPrefix: ["/services"] },
+  { label: "About", href: "/about", matchPrefix: ["/about"] },
+  ...(hasWriting
+    ? [{ label: "Writing", href: "/blog", matchPrefix: ["/blog"] }]
+    : []),
+];
+
+const currentPath = Astro.url.pathname;
+const isRouteActive = (prefixes: string[]) =>
+  prefixes.some(
+    (prefix) => currentPath === prefix || currentPath.startsWith(`${prefix}/`),
+  );
 ---
 
-<svg class='nav-filter-defs' style='position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;' aria-hidden='true' focusable='false'>
-  <defs>
-    <filter id='nav-pixelate' x='0%' y='0%' width='100%' height='100%'>
-      <feFlood x='3' y='3' height='2' width='2'></feFlood>
-      <feComposite width='8' height='8'></feComposite>
-      <feTile result='tiles'></feTile>
-      <feComposite in='SourceGraphic' in2='tiles' operator='in'></feComposite>
-      <feMorphology operator='dilate' radius='3'></feMorphology>
-    </filter>
-  </defs>
-</svg>
-
-<nav class='navbar'>
+<nav class='navbar' aria-label='Primary'>
   <div class='container'>
     <div class='nav-content'>
-      <a href='/' class='logo magnetic-link'>UWE.RW</a>
+      <a href='/' class='logo'>UWE.RW</a>
 
-      <div class='nav-links'>
-        <a href='/works' class='nav-link magnetic-link'>Work</a>
-        <a href='/services' class='nav-link magnetic-link'>Services</a>
-        <a href='/about' class='nav-link magnetic-link'>About</a>
-        {hasWriting && <a href='/blog' class='nav-link magnetic-link'>Writing</a>}
-        <div class="desktop-theme-toggle">
+      <div class='nav-links' id='nav-drawer'>
+        {
+          navItems.map((item, idx) => {
+            const active = isRouteActive(item.matchPrefix);
+            return (
+              <a
+                href={item.href}
+                class='nav-link'
+                data-nav-prefixes={item.matchPrefix.join(",")}
+                aria-current={active ? "page" : undefined}>
+                <span class='nav-index' aria-hidden='true'>{String(idx + 1).padStart(2, "0")}</span>
+                <span class='nav-label'>{item.label}</span>
+                <span class='nav-arrow' aria-hidden='true'>&rarr;</span>
+              </a>
+            );
+          })
+        }
+
+        <div class='desktop-theme-toggle'>
           <ThemeToggle />
         </div>
       </div>
 
       <div class='nav-right-mobile'>
         <ThemeToggle />
-        <button class='menu-toggle' aria-label='Toggle Menu'>
+        <button
+          class='menu-toggle'
+          type='button'
+          aria-label='Toggle Menu'
+          aria-expanded='false'
+          aria-controls='nav-drawer'>
           <span></span>
           <span></span>
         </button>
@@ -50,18 +71,51 @@ const hasWriting = (await getCollection("posts")).some((post) =>
 
 <script>
   let scrollHandler: (() => void) | null = null;
+  let keydownHandler: ((e: KeyboardEvent) => void) | null = null;
+  let outsidePointerHandler: ((e: Event) => void) | null = null;
 
   function cleanupNavbar() {
     if (scrollHandler) {
       window.removeEventListener("scroll", scrollHandler);
       scrollHandler = null;
     }
+    if (keydownHandler) {
+      document.removeEventListener("keydown", keydownHandler);
+      keydownHandler = null;
+    }
+    if (outsidePointerHandler) {
+      document.removeEventListener("pointerdown", outsidePointerHandler);
+      document.removeEventListener("click", outsidePointerHandler);
+      outsidePointerHandler = null;
+    }
+  }
+
+  function updateActiveNavLinks() {
+    const currentPath = window.location.pathname;
+    document.querySelectorAll<HTMLElement>(".nav-link").forEach((link) => {
+      const rawPrefixes = link.getAttribute("data-nav-prefixes");
+      const prefixes = rawPrefixes
+        ? rawPrefixes.split(",").filter(Boolean)
+        : [link.getAttribute("href") || ""].filter(Boolean);
+
+      const isActive = prefixes.some(
+        (prefix) =>
+          prefix !== "/" &&
+          (currentPath === prefix || currentPath.startsWith(`${prefix}/`)),
+      );
+
+      if (isActive) {
+        link.setAttribute("aria-current", "page");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    });
   }
 
   function initNavbar() {
     cleanupNavbar();
 
-    const navbar = document.querySelector(".navbar") as HTMLElement;
+    const navbar = document.querySelector(".navbar") as HTMLElement | null;
     if (!navbar) return;
 
     let lastScroll = window.scrollY;
@@ -79,12 +133,19 @@ const hasWriting = (await getCollection("posts")).some((post) =>
         navbar.classList.remove("scrolled");
       }
 
-      if ((scrollDelta > 0 && cumulativeScroll < 0) || (scrollDelta < 0 && cumulativeScroll > 0)) {
+      if (
+        (scrollDelta > 0 && cumulativeScroll < 0) ||
+        (scrollDelta < 0 && cumulativeScroll > 0)
+      ) {
         cumulativeScroll = 0;
       }
       cumulativeScroll += scrollDelta;
 
-      if (isScrolled && cumulativeScroll > scrollThreshold) {
+      const drawerOpen = navbar
+        .querySelector(".nav-links")
+        ?.classList.contains("active");
+
+      if (!drawerOpen && isScrolled && cumulativeScroll > scrollThreshold) {
         navbar.classList.add("nav-hidden");
       } else if (cumulativeScroll < -scrollThreshold || currentScroll < 50) {
         navbar.classList.remove("nav-hidden");
@@ -96,42 +157,102 @@ const hasWriting = (await getCollection("posts")).some((post) =>
     scrollHandler();
     window.addEventListener("scroll", scrollHandler, { passive: true });
 
-    const menuToggle = document.querySelector(".menu-toggle");
-    const navLinks = document.querySelector(".nav-links");
+    const navContent = navbar.querySelector(".nav-content") as HTMLElement | null;
+    const menuToggle = navbar.querySelector(".menu-toggle");
+    const navLinks = navbar.querySelector(".nav-links") as HTMLElement | null;
+
+    const closeDrawer = (restoreFocus = false) => {
+      navLinks?.classList.remove("active");
+      const btn = navbar.querySelector(".menu-toggle") as HTMLButtonElement | null;
+      if (btn) {
+        btn.classList.remove("active");
+        btn.setAttribute("aria-expanded", "false");
+        if (restoreFocus) {
+          btn.focus();
+        }
+      }
+    };
 
     if (menuToggle && navLinks) {
-      const newMenuToggle = menuToggle.cloneNode(true);
+      const newMenuToggle = menuToggle.cloneNode(true) as HTMLButtonElement;
       menuToggle.parentNode?.replaceChild(newMenuToggle, menuToggle);
 
       newMenuToggle.addEventListener("click", () => {
-        navLinks.classList.toggle("active");
-        (newMenuToggle as HTMLElement).classList.toggle("active");
+        const isOpen = navLinks.classList.toggle("active");
+        newMenuToggle.classList.toggle("active", isOpen);
+        newMenuToggle.setAttribute("aria-expanded", String(isOpen));
       });
 
-      // Close the mobile menu when a link is chosen
       navLinks.querySelectorAll("a").forEach((link) => {
         link.addEventListener("click", () => {
-          navLinks.classList.remove("active");
-          (newMenuToggle as HTMLElement).classList.remove("active");
+          closeDrawer();
         });
       });
     }
 
-    // Mark the current page in the nav
-    const currentPath = window.location.pathname;
-    document.querySelectorAll(".nav-link").forEach((link) => {
-      const href = link.getAttribute("href");
-      if (href && href !== "/" && currentPath.startsWith(href)) {
-        link.setAttribute("aria-current", "page");
-      } else {
-        link.removeAttribute("aria-current");
+    const getMobileFocusables = (): HTMLElement[] => {
+      if (!navContent) return [];
+      return Array.from(
+        navContent.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"),
+      ).filter(
+        (el) =>
+          el.getClientRects().length > 0 &&
+          window.getComputedStyle(el).visibility !== "hidden",
+      );
+    };
+
+    outsidePointerHandler = (e: Event) => {
+      if (!navLinks?.classList.contains("active")) return;
+      const target = e.target as Node | null;
+      if (target && navContent && !navContent.contains(target)) {
+        closeDrawer(false);
       }
-    });
+    };
+    document.addEventListener("pointerdown", outsidePointerHandler);
+    document.addEventListener("click", outsidePointerHandler);
+
+    keydownHandler = (e: KeyboardEvent) => {
+      if (!navLinks?.classList.contains("active")) return;
+
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeDrawer(true);
+        return;
+      }
+
+      if (e.key === "Tab") {
+        const toggleBtn = navbar.querySelector(".menu-toggle") as HTMLElement | null;
+        if (!toggleBtn || toggleBtn.getClientRects().length === 0) return;
+
+        const focusables = getMobileFocusables();
+        if (focusables.length === 0) return;
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (e.shiftKey) {
+          if (!active || !navContent?.contains(active) || active === first) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || !navContent?.contains(active) || active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", keydownHandler);
+
+    updateActiveNavLinks();
   }
 
   let lastBody: HTMLElement | null = null;
   function initNavbarOnce() {
-    if (document.body === lastBody) return;
+    if (document.body === lastBody) {
+      updateActiveNavLinks();
+      return;
+    }
     lastBody = document.body;
     initNavbar();
   }
@@ -151,12 +272,17 @@ const hasWriting = (await getCollection("posts")).some((post) =>
     width: 100%;
     z-index: 100;
     padding: var(--space-md) 0;
-    transition: transform 0.5s var(--ease-out-expo),
-                padding 0.5s var(--ease-out-expo);
+    /* Hides and returns on every change of scroll direction: quick */
+    transition: transform var(--duration-fast) var(--ease-out-expo),
+                padding var(--duration-fast) var(--ease-out-expo);
   }
 
   .navbar.nav-hidden {
     transform: translateY(-150%);
+  }
+
+  .navbar.nav-hidden:focus-within {
+    transform: translateY(0);
   }
 
   .navbar.scrolled {
@@ -172,14 +298,16 @@ const hasWriting = (await getCollection("posts")).some((post) =>
     border-radius: 100px;
     background: transparent;
     position: relative;
-    transition: background 0.5s var(--ease-out-expo),
-                border-radius 0.5s var(--ease-out-expo),
-                border-color 0.5s var(--ease-out-expo),
-                box-shadow 0.5s var(--ease-out-expo),
-                padding 0.5s var(--ease-out-expo);
+    isolation: isolate;
+    transition: background var(--duration-fast) var(--ease-out-expo),
+                border-radius var(--duration-fast) var(--ease-out-expo),
+                border-color var(--duration-fast) var(--ease-out-expo),
+                box-shadow var(--duration-fast) var(--ease-out-expo),
+                padding var(--duration-fast) var(--ease-out-expo);
   }
 
-  .nav-content > * {
+  .logo,
+  .nav-right-mobile {
     position: relative;
     z-index: 1;
   }
@@ -189,28 +317,23 @@ const hasWriting = (await getCollection("posts")).some((post) =>
     margin: 0 auto;
     padding: var(--space-xs) var(--space-md);
     background: var(--nav-bg);
-    /* Pixelated backdrop where SVG filters are supported in backdrop-filter;
-       engines that reject the url() form drop that declaration and keep the
-       blur above it. Keep the order. */
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: url("#nav-pixelate");
-    -webkit-backdrop-filter: url("#nav-pixelate");
     border: 1px solid var(--nav-border);
     box-shadow: var(--nav-shadow);
     border-radius: 100px;
     overflow: hidden;
   }
 
-  .nav-filter-defs {
+  /* The bar's blur sits on a layer of its own. On the bar itself it would
+     make the bar the backdrop root of everything inside it, and the mobile
+     drawer hanging under it would lose its own blur. */
+  .navbar.scrolled .nav-content::before {
+    content: "";
     position: absolute;
-    width: 0;
-    height: 0;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    backdrop-filter: blur(16px);
     pointer-events: none;
-  }
-
-  .navbar:not(.scrolled) {
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
   }
 
   .logo {
@@ -221,6 +344,19 @@ const hasWriting = (await getCollection("posts")).some((post) =>
     text-decoration: none;
     letter-spacing: -0.02em;
     text-transform: uppercase;
+    transition: color var(--duration-hover) ease;
+  }
+
+  .logo:hover,
+  .logo:focus-visible {
+    color: var(--color-accent);
+  }
+
+  .logo:focus-visible,
+  .nav-link:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+    border-radius: 2px;
   }
 
   .nav-links {
@@ -233,24 +369,24 @@ const hasWriting = (await getCollection("posts")).some((post) =>
   .desktop-theme-toggle {
     display: flex;
     align-items: center;
-    margin-left: var(--space-sm);
   }
 
   .nav-link {
-    color: var(--color-text);
+    color: var(--color-text-muted);
     text-decoration: none;
     font-size: 0.8rem;
     font-family: var(--font-mono);
     text-transform: uppercase;
     letter-spacing: 0.1em;
     position: relative;
-    padding: 0.5rem 0;
-    opacity: 0.8;
-    transition: opacity 0.3s ease;
+    padding: 0.45rem 0;
+    opacity: 1;
+    transition: color var(--duration-hover) ease;
   }
 
-  .nav-link:hover {
-    opacity: 1;
+  .nav-link:hover,
+  .nav-link:focus-visible {
+    color: var(--color-text);
   }
 
   .nav-link::after {
@@ -259,75 +395,195 @@ const hasWriting = (await getCollection("posts")).some((post) =>
     bottom: 0;
     left: 0;
     width: 100%;
-    height: 2px;
-    /* Pixel-dot underline, revealed in dither steps */
-    background-image: var(--pixel-rule);
+    height: 1.5px;
+    background: currentColor;
     transform: scaleX(0);
-    transform-origin: right;
-    transition: transform 0.35s steps(6, end);
+    transform-origin: left;
+    transition: transform 0.25s var(--ease-out-expo),
+                background-color var(--duration-hover) ease;
   }
 
-  .nav-link:hover::after {
+  .nav-link:hover::after,
+  .nav-link:focus-visible::after {
     transform: scaleX(1);
-    transform-origin: left;
   }
 
   .nav-link[aria-current="page"] {
-    opacity: 1;
+    color: var(--color-text);
   }
 
   .nav-link[aria-current="page"]::after {
     transform: scaleX(1);
-    background-color: var(--color-accent);
+    background: var(--color-accent);
+  }
+
+  .nav-index,
+  .nav-arrow {
+    display: none;
   }
 
   .nav-right-mobile {
     display: none;
     align-items: center;
-    gap: var(--space-sm);
+    gap: 0.5rem;
     margin-left: auto;
   }
 
   .menu-toggle {
     display: none;
     flex-direction: column;
-    gap: 6px;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    width: 38px;
+    height: 38px;
     cursor: pointer;
-    background: none;
-    border: none;
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: 100px;
     padding: 0;
+    position: relative;
+    transition: border-color var(--duration-hover) ease,
+                background-color var(--duration-hover) ease,
+                transform var(--duration-hover) var(--ease-out-expo);
+  }
+
+  /* 38px to look at, 46px to hit */
+  @media (pointer: coarse) {
+    .menu-toggle::before {
+      content: "";
+      position: absolute;
+      inset: -4px;
+    }
+  }
+
+  .menu-toggle:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+    border-color: var(--color-accent);
   }
 
   .menu-toggle span {
-    width: 24px;
+    width: 16px;
     height: 2px;
     background-color: var(--color-text);
+    transition: transform 0.25s var(--ease-out-expo);
+  }
+
+  .menu-toggle.active {
+    border-color: var(--color-accent);
+  }
+
+  .menu-toggle.active span:first-child {
+    transform: translateY(3.5px) rotate(45deg);
+  }
+
+  .menu-toggle.active span:last-child {
+    transform: translateY(-3.5px) rotate(-45deg);
   }
 
   @media (max-width: 768px) {
     .navbar.scrolled .nav-content {
       max-width: 100%;
       width: 100%;
+      padding: var(--space-xs) var(--space-sm);
+      overflow: visible;
     }
 
+    /* The drawer stays laid out and is shown with visibility, so opening
+       and closing are one transition that retargets when the button is
+       pressed again mid-way. It drops out of the bar it hangs from and
+       leaves the same way, a little faster than it arrived. */
     .nav-links {
-      display: none;
+      visibility: hidden;
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.15s ease,
+                  transform 0.15s var(--ease-out-expo),
+                  visibility 0s linear 0.15s;
       position: absolute;
       top: calc(100% + 10px);
-      left: var(--space-md);
-      right: var(--space-md);
-      width: auto;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      width: 100%;
       margin-left: 0;
-      background: var(--color-bg);
+      background: var(--nav-bg);
+      backdrop-filter: blur(16px);
       flex-direction: column;
-      padding: var(--space-md);
-      border-radius: var(--radius-md);
-      border: 1px solid var(--color-border);
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+      align-items: stretch;
+      gap: 0;
+      padding: var(--space-xs) var(--space-md);
+      border-radius: 2px;
+      border: 1px solid var(--nav-border);
+      box-shadow: var(--nav-shadow);
+      text-shadow: none;
     }
 
     .nav-links.active {
+      visibility: visible;
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.2s ease,
+                  transform 0.2s var(--ease-out-expo),
+                  visibility 0s;
+    }
+
+    .nav-index {
+      display: inline-block;
+      width: 1.8rem;
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+      letter-spacing: 0.1em;
+    }
+
+    .nav-arrow {
+      display: inline-block;
+      margin-left: auto;
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+      transition: transform var(--duration-hover) var(--ease-out-expo),
+                  color var(--duration-hover) ease;
+    }
+
+    .nav-link {
       display: flex;
+      align-items: center;
+      width: 100%;
+      min-height: 46px;
+      padding: 0.75rem 0.25rem;
+      font-size: 0.9rem;
+      letter-spacing: 0.12em;
+      border-bottom: 1px solid var(--nav-border);
+      color: var(--color-text-muted);
+    }
+
+    .nav-link:hover,
+    .nav-link:focus-visible {
+      color: var(--color-text);
+    }
+
+    .nav-link:hover .nav-arrow,
+    .nav-link:focus-visible .nav-arrow {
+      color: var(--color-accent);
+      transform: translateX(4px);
+    }
+
+    .nav-link:last-of-type {
+      border-bottom: none;
+    }
+
+    .nav-link::after {
+      display: none;
+    }
+
+    .nav-link[aria-current="page"] {
+      color: var(--color-accent);
+    }
+
+    .nav-link[aria-current="page"] .nav-index,
+    .nav-link[aria-current="page"] .nav-arrow {
+      color: var(--color-accent);
     }
 
     .desktop-theme-toggle {
@@ -340,6 +596,46 @@ const hasWriting = (await getCollection("posts")).some((post) =>
 
     .menu-toggle {
       display: flex;
+    }
+  }
+
+  /* Safari before 18 only knows the prefixed property. The minifier keeps
+     one of the two when they sit in the same rule (it used to keep the
+     prefixed one, which left Chrome and Firefox without the blur), so the
+     prefixed copy lives behind @supports. */
+  @supports not (backdrop-filter: blur(1px)) {
+    .navbar.scrolled .nav-content::before {
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    @media (max-width: 768px) {
+      .nav-links {
+        -webkit-backdrop-filter: blur(16px);
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .navbar,
+    .nav-content,
+    .logo,
+    .nav-link,
+    .nav-link::after,
+    .nav-arrow,
+    .menu-toggle,
+    .menu-toggle span {
+      transition: none;
+    }
+
+    /* The drawer still fades, it just does not travel */
+    .nav-links,
+    .nav-links.active {
+      transform: none;
+    }
+
+    .nav-link:hover .nav-arrow,
+    .nav-link:focus-visible .nav-arrow {
+      transform: none;
     }
   }
 </style>

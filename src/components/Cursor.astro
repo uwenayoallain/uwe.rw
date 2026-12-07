@@ -24,18 +24,28 @@
   let lastMouseX = -1;
   let lastMouseY = -1;
 
+  function isLightTheme() {
+    const root = document.documentElement;
+    return (
+      root.classList.contains("light") ||
+      (!root.classList.contains("dark") &&
+        window.matchMedia("(prefers-color-scheme: light)").matches)
+    );
+  }
+
   function cleanupCursor() {
     cursorCleanupFns.forEach((fn) => fn());
     cursorCleanupFns = [];
+    gsap.killTweensOf(".cursor-dot, .cursor-follower");
   }
 
   function initCursor() {
     cleanupCursor();
 
-    const cursorDot = document.querySelector(".cursor-dot") as HTMLElement;
+    const cursorDot = document.querySelector(".cursor-dot") as HTMLElement | null;
     const cursorFollower = document.querySelector(
       ".cursor-follower",
-    ) as HTMLElement;
+    ) as HTMLElement | null;
     const body = document.body;
 
     const storedPref = localStorage.getItem("cursorEnabled");
@@ -55,58 +65,80 @@
       const newToggle = toggleBtn.cloneNode(true) as HTMLElement;
       toggleBtn.parentNode?.replaceChild(newToggle, toggleBtn);
 
-      const label = newToggle.querySelector(".cursor-label");
-
-      const updateLabel = (disabled: boolean) => {
-        if (label) {
-          label.textContent = disabled ? "Enable Cursor" : "Disable Cursor";
-        }
+      // The visible label follows aria-pressed in CSS (Hero.astro)
+      const updateToggleState = (disabled: boolean) => {
+        newToggle.setAttribute("aria-pressed", String(!disabled));
       };
 
-      updateLabel(!isCursorEnabled);
+      updateToggleState(!isCursorEnabled);
 
-      newToggle.addEventListener("click", () => {
+      const onToggleClick = () => {
         const isCurrentlyEnabled = !body.classList.contains("custom-cursor-disabled");
 
         if (isCurrentlyEnabled) {
           body.classList.add("custom-cursor-disabled");
           localStorage.setItem("cursorEnabled", "false");
-          updateLabel(true);
+          updateToggleState(true);
         } else {
           body.classList.remove("custom-cursor-disabled");
           localStorage.setItem("cursorEnabled", "true");
-          updateLabel(false);
+          updateToggleState(false);
           // Reset so next mousemove re-initializes position + opacity
           isVisible = false;
           gsap.set([cursorDot, cursorFollower], { opacity: 0 });
         }
-      });
+      };
+
+      newToggle.addEventListener("click", onToggleClick);
+      cursorCleanupFns.push(() => newToggle.removeEventListener("click", onToggleClick));
     }
 
     let isLocked = false;
     let lockedElement: HTMLElement | null = null;
 
     if (
-      window.matchMedia("(pointer: fine)").matches &&
+      window.matchMedia("(any-pointer: fine)").matches &&
       cursorDot &&
       cursorFollower
     ) {
-      // Reusable setters/tweens — mousemove is the hottest event on the page,
+      const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const isReduced = () => reducedMotionQuery.matches;
+
+      // Reusable setters/tweens: mousemove is the hottest event on the page,
       // so retarget one tween per axis instead of allocating tweens per event.
       const dotSetX = gsap.quickSetter(cursorDot, "x", "px");
       const dotSetY = gsap.quickSetter(cursorDot, "y", "px");
+      const followerSetX = gsap.quickSetter(cursorFollower, "x", "px");
+      const followerSetY = gsap.quickSetter(cursorFollower, "y", "px");
       const followerXTo = gsap.quickTo(cursorFollower, "x", { duration: 0.15, ease: "power3.out" });
       const followerYTo = gsap.quickTo(cursorFollower, "y", { duration: 0.15, ease: "power3.out" });
+
+      const moveFollower = (x: number, y: number) => {
+        if (isReduced()) {
+          followerSetX(x);
+          followerSetY(y);
+        } else {
+          followerXTo(x);
+          followerYTo(y);
+        }
+      };
 
       // Restore position from before the page swap so there's no dead
       // window where the cursor sits at (0, 0)
       if (lastMouseX >= 0) {
-        gsap.set([cursorDot, cursorFollower], {
+        gsap.set(cursorDot, {
           x: lastMouseX,
           y: lastMouseY,
           xPercent: -50,
           yPercent: -50,
           opacity: 1,
+        });
+        gsap.set(cursorFollower, {
+          x: lastMouseX,
+          y: lastMouseY,
+          xPercent: -50,
+          yPercent: -50,
+          opacity: 0.5,
         });
         isVisible = true;
       }
@@ -115,12 +147,19 @@
         lastMouseX = e.clientX;
         lastMouseY = e.clientY;
         if (!isVisible) {
-          gsap.set([cursorDot, cursorFollower], {
+          gsap.set(cursorDot, {
             x: e.clientX,
             y: e.clientY,
             xPercent: -50,
             yPercent: -50,
             opacity: 1,
+          });
+          gsap.set(cursorFollower, {
+            x: e.clientX,
+            y: e.clientY,
+            xPercent: -50,
+            yPercent: -50,
+            opacity: 0.5,
           });
           isVisible = true;
           return;
@@ -133,22 +172,20 @@
           const rect = lockedElement.getBoundingClientRect();
           const centerX = rect.left + rect.width / 2;
           const centerY = rect.top + rect.height / 2;
-          // Pull slightly toward mouse position
-          followerXTo(centerX + (e.clientX - centerX) * 0.12);
-          followerYTo(centerY + (e.clientY - centerY) * 0.12);
+          moveFollower(
+            centerX + (e.clientX - centerX) * 0.12,
+            centerY + (e.clientY - centerY) * 0.12,
+          );
         } else {
-          followerXTo(e.clientX);
-          followerYTo(e.clientY);
+          moveFollower(e.clientX, e.clientY);
         }
       };
 
-      window.addEventListener("mousemove", mousemoveHandler);
+      window.addEventListener("mousemove", mousemoveHandler, { passive: true });
       cursorCleanupFns.push(() =>
         window.removeEventListener("mousemove", mousemoveHandler),
       );
 
-      // Hover listeners get rebound on every astro:page-load, so track them
-      // separately and unbind first — otherwise the initial page double-binds.
       let hoverCleanupFns: (() => void)[] = [];
       cursorCleanupFns.push(() => {
         hoverCleanupFns.forEach((fn) => fn());
@@ -165,19 +202,25 @@
         interactiveElements.forEach((el) => {
           const htmlEl = el as HTMLElement;
           const enterHandler = () => {
-            // Never reveal the cursor before its position is known —
+            // Never reveal the cursor before its position is known:
             // mouseenter can fire on a stationary pointer right after a
             // page swap, while the elements still sit at the origin
             if (!isVisible) return;
             const rect = htmlEl.getBoundingClientRect();
-            const isBadgeOrBtn = (htmlEl.tagName === "BUTTON" ||
-                                 htmlEl.classList.contains("view-all-link") ||
-                                 htmlEl.classList.contains("logo")) &&
-                                 !htmlEl.classList.contains("footer-link") &&
-                                 !htmlEl.classList.contains("about-link");
+            const isBadgeOrBtn =
+              (htmlEl.tagName === "BUTTON" ||
+                htmlEl.classList.contains("view-all-link") ||
+                htmlEl.classList.contains("back-link") ||
+                htmlEl.classList.contains("services-cta-button") ||
+                htmlEl.classList.contains("back-home") ||
+                htmlEl.classList.contains("logo")) &&
+              !htmlEl.classList.contains("footer-link") &&
+              !htmlEl.classList.contains("about-link");
 
-            const isLight = document.documentElement.classList.contains("light");
-            const hoverBg = isLight ? "rgba(27, 72, 123, 0.08)" : "rgba(244, 214, 25, 0.08)";
+            const hoverBg = isLightTheme()
+              ? "rgba(27, 72, 123, 0.08)"
+              : "rgba(244, 214, 25, 0.08)";
+            const dur = isReduced() ? 0 : 0.2;
 
             if (isBadgeOrBtn) {
               isLocked = true;
@@ -185,13 +228,15 @@
               const radius = window.getComputedStyle(htmlEl).borderRadius;
 
               // Snap to the element centre now rather than waiting for the next
-              // mousemove — entering an element without moving further (or
+              // mousemove: entering an element without moving further (or
               // arriving at its edge) otherwise leaves the box resized but
               // still parked at the pointer, so it frames only part of the target.
               const centerX = rect.left + rect.width / 2;
               const centerY = rect.top + rect.height / 2;
-              followerXTo(centerX + (lastMouseX - centerX) * 0.12);
-              followerYTo(centerY + (lastMouseY - centerY) * 0.12);
+              moveFollower(
+                centerX + (lastMouseX - centerX) * 0.12,
+                centerY + (lastMouseY - centerY) * 0.12,
+              );
 
               gsap.to(cursorFollower, {
                 width: rect.width + 12,
@@ -202,26 +247,26 @@
                 backgroundColor: hoverBg,
                 border: "1.5px solid var(--color-accent)",
                 opacity: 1,
-                duration: 0.2,
+                duration: dur,
                 ease: "power2.out",
                 overwrite: "auto",
               });
-              gsap.to(cursorDot, { scale: 0.5, opacity: 0, duration: 0.2 });
+              gsap.to(cursorDot, { scale: isReduced() ? 1 : 0.5, opacity: 0, duration: dur });
             } else {
               gsap.to(cursorFollower, {
                 width: 40,
                 height: 40,
-                scaleX: 1.4,
-                scaleY: 1.4,
+                scaleX: isReduced() ? 1 : 1.4,
+                scaleY: isReduced() ? 1 : 1.4,
                 borderRadius: "50%",
                 backgroundColor: hoverBg,
                 border: "1.5px solid var(--color-accent)",
                 opacity: 1,
-                duration: 0.2,
+                duration: dur,
                 ease: "power2.out",
                 overwrite: "auto",
               });
-              gsap.to(cursorDot, { scale: 0.5, opacity: 0, duration: 0.2 });
+              gsap.to(cursorDot, { scale: isReduced() ? 1 : 0.5, opacity: 0, duration: dur });
             }
           };
 
@@ -229,6 +274,7 @@
             isLocked = false;
             lockedElement = null;
             if (!isVisible) return;
+            const dur = isReduced() ? 0 : 0.25;
 
             gsap.to(cursorFollower, {
               width: 40,
@@ -239,11 +285,11 @@
               backgroundColor: "transparent",
               border: "1px solid var(--color-text)",
               opacity: 0.5,
-              duration: 0.25,
+              duration: dur,
               ease: "power2.out",
               overwrite: "auto",
             });
-            gsap.to(cursorDot, { scale: 1, opacity: 1, duration: 0.25 });
+            gsap.to(cursorDot, { scale: 1, opacity: 1, duration: dur });
           };
 
           htmlEl.addEventListener("mouseenter", enterHandler as EventListener);
@@ -256,12 +302,6 @@
       };
 
       updateInteractiveElements();
-
-      // Re-initialize for dynamic route content (in case new elements load)
-      document.addEventListener("astro:page-load", updateInteractiveElements);
-      cursorCleanupFns.push(() => {
-        document.removeEventListener("astro:page-load", updateInteractiveElements);
-      });
     }
   }
 
@@ -273,7 +313,10 @@
   }
 
   document.addEventListener("astro:page-load", initCursorOnce);
-  document.addEventListener("astro:before-swap", cleanupCursor);
+  document.addEventListener("astro:before-swap", () => {
+    cleanupCursor();
+    lastBody = null;
+  });
   if (document.readyState !== "loading") {
     initCursorOnce();
   }
@@ -325,9 +368,9 @@
     width: 8px;
     height: 8px;
     background-color: var(--color-text);
-    /* A square pixel, not a dot — the site's dither language */
+    /* A square pixel, not a dot: the site's dither language */
     border-radius: 1px;
-    mix-blend-mode: normal; /* "difference" can be unpredictable on complex light backgrounds */
+    mix-blend-mode: normal;
     z-index: 10002;
   }
 
@@ -335,6 +378,7 @@
     width: 40px;
     height: 40px;
     border: 1px solid var(--color-text);
+    border-radius: 50%;
     mix-blend-mode: normal;
     opacity: 0.5;
     background: transparent;

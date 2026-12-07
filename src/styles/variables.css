@@ -1,171 +1,103 @@
-/* The pixel rule's drift offset. Registered so it interpolates; engines
-   without @property leave the rule still. */
-@property --rule-shift {
-    syntax: '<length>';
-    inherits: true;
-    initial-value: 0px;
-}
-
 :root {
-    /* Colors - Premium Cinematic Theme */
-    --color-bg: #030303;
-    --color-surface: #0a0a0a;
-    --color-surface-hover: #141414;
-    --color-text: #F3F3F3;
-    --color-text-muted: #7E7E7E;
-    --color-accent: #E5C100;
-    --color-border: #1B1B1B;
-    --color-glass: rgba(255, 255, 255, 0.02);
-    --color-glass-border: rgba(255, 255, 255, 0.04);
-    --color-grid: rgba(255, 255, 255, 0.04);
+  /* Colors - Premium Cinematic Theme */
+  --color-bg: #030303;
+  --color-surface: #0a0a0a;
+  --color-text: #F3F3F3;
+  --color-text-muted: #7E7E7E;
+  --color-accent: #E5C100;
+  --color-border: #1B1B1B;
+  --color-glass: rgba(255, 255, 255, 0.02);
+  --color-grid: rgba(255, 255, 255, 0.04);
 
-    /* Pixel palette — the five inks every pixel element draws from
-       (see src/lib/pixel-palette.ts). Navy and violet are lifted for the
-       dark ground; gold and blush are the brand values as-is. */
-    --pixel-ink: #F3F3F3;
-    --pixel-gold: #F4D619;
-    --pixel-navy: #4C82C0;
-    --pixel-blush: #EACAAF;
-    --pixel-violet: #A78BFA;
-    /* Gold at three quarters over the dark ground, for the rule's tick */
-    --pixel-rule-tick: #B7A113;
-    --pixel-rule-dot: rgba(255, 255, 255, 0.22);
+  /* Pixel palette: the five inks every pixel element draws from
+     (see src/lib/pixel-palette.ts). Navy and violet are lifted for the
+     dark ground; gold and blush are the brand values as-is. */
+  --pixel-ink: #F3F3F3;
+  --pixel-gold: #F4D619;
+  --pixel-navy: #4C82C0;
+  --pixel-blush: #EACAAF;
+  --pixel-violet: #A78BFA;
+  /* Gold at three quarters over the dark ground, for the rule's tick */
+  --pixel-rule-tick: #B7A113;
+  --pixel-rule-dot: rgba(255, 255, 255, 0.22);
 
-    --nav-bg: rgba(10, 10, 14, 0.82);
-    --nav-border: rgba(255, 255, 255, 0.12);
-    --nav-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 1px 1px rgba(255, 255, 255, 0.05);
+  --nav-bg: rgba(10, 10, 14, 0.82);
+  --nav-border: rgba(255, 255, 255, 0.12);
+  --nav-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 1px 1px rgba(255, 255, 255, 0.05);
 
-    /* Same ink as the page, not a blue-tinted panel: the card reads as glass
-       over the grid rather than a slab laid on top of it */
-    --form-bg: rgba(8, 8, 8, 0.72);
-    --form-border: rgba(255, 255, 255, 0.12);
-    --form-shadow: 0 24px 50px rgba(0, 0, 0, 0.45), 0 0 1px 1px rgba(255, 255, 255, 0.05);
-    --form-input-bg: rgba(255, 255, 255, 0.04);
-    --form-input-border: rgba(255, 255, 255, 0.14);
-    --color-submit-btn-bg: #ffffff;
-    --color-submit-btn-text: #0c1a30;
-    --color-submit-btn-border: #ffffff;
+  /* Same ink as the page, not a blue-tinted panel: the card reads as glass
+     over the grid rather than a slab laid on top of it */
+  --form-bg: rgba(8, 8, 8, 0.72);
+  --form-border: rgba(255, 255, 255, 0.12);
+  --form-input-bg: rgba(255, 255, 255, 0.04);
+  --form-input-border: rgba(255, 255, 255, 0.14);
 
-    /* Typography */
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --font-mono: 'Space Grotesk', monospace;
-    /* The hand: the hero name, against the pixel face it decodes into */
-    --font-hand: 'Caveat Variable', 'Segoe Script', 'Bradley Hand', cursive;
+  /* Typography */
+  --font-sans: 'Inter', 'Inter Fallback', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'Space Grotesk', 'Space Grotesk Fallback', monospace;
+  /* The hand: the hero name, against the pixel face it decodes into */
+  --font-hand: 'Caveat Variable', 'Caveat Fallback', 'Segoe Script', 'Bradley Hand', cursive;
 
-    /* Font Sizes - Immersive Fluid Scale */
-    --text-xs: clamp(0.7rem, 0.5vw + 0.5rem, 0.8rem);
-    --text-sm: clamp(0.8rem, 0.5vw + 0.6rem, 0.9rem);
-    --text-base: clamp(1rem, 1vw + 0.5rem, 1.125rem);
-    --text-lg: clamp(1.125rem, 1.5vw + 0.5rem, 1.5rem);
-    --text-xl: clamp(1.5rem, 3vw, 2.5rem);
-    --text-2xl: clamp(2.5rem, 5vw, 4rem);
-    --text-3xl: clamp(3.5rem, 8vw, 6rem);
-    --text-4xl: clamp(4rem, 10vw, 8rem);
-    --text-display: clamp(4rem, 14vw, 11rem);
-    --text-giant: clamp(6rem, 18vw, 16rem);
+  /* Font Sizes - Immersive Fluid Scale */
+  --text-xs: clamp(0.7rem, 0.5vw + 0.5rem, 0.8rem);
+  --text-sm: clamp(0.8rem, 0.5vw + 0.6rem, 0.9rem);
+  --text-base: clamp(1rem, 1vw + 0.5rem, 1.125rem);
+  --text-lg: clamp(1.125rem, 1.5vw + 0.5rem, 1.5rem);
+  --text-xl: clamp(1.5rem, 3vw, 2.5rem);
+  --text-2xl: clamp(2.5rem, 5vw, 4rem);
+  --text-3xl: clamp(3.5rem, 8vw, 6rem);
+  --text-display: clamp(4rem, 14vw, 11rem);
+  --text-giant: clamp(6rem, 18vw, 16rem);
 
-    /* Spacing */
-    --space-xs: 0.5rem;
-    --space-sm: 1rem;
-    --space-md: 2rem;
-    --space-lg: 3rem;
-    --space-xl: 5rem;
-    --space-2xl: 8rem;
-    --space-3xl: 12rem;
+  /* Spacing */
+  --space-xs: 0.5rem;
+  --space-sm: 1rem;
+  --space-md: 2rem;
+  --space-lg: 3rem;
+  --space-xl: 5rem;
+  --space-2xl: 8rem;
+  --space-3xl: 12rem;
 
-    /* Pixel rule — hairline dividers as rows of 2px squares (dither language)
-       with a gold tick every eighth square. The ticks drift slowly along the
-       line (--rule-shift, animated on :root below), so the rules read as
-       data moving rather than a dotted border. --pixel-rule-static is the
-       plain, still form for the marquee. */
-    --pixel-rule-static: repeating-linear-gradient(90deg, var(--color-border) 0 3px, transparent 3px 6px);
-    --pixel-rule: repeating-linear-gradient(
-        90deg,
-        var(--pixel-rule-tick) calc(0px + var(--rule-shift)) calc(2px + var(--rule-shift)),
-        transparent calc(2px + var(--rule-shift)) calc(6px + var(--rule-shift)),
-        var(--pixel-rule-dot) calc(6px + var(--rule-shift)) calc(8px + var(--rule-shift)),
-        transparent calc(8px + var(--rule-shift)) calc(12px + var(--rule-shift)),
-        var(--pixel-rule-dot) calc(12px + var(--rule-shift)) calc(14px + var(--rule-shift)),
-        transparent calc(14px + var(--rule-shift)) calc(18px + var(--rule-shift)),
-        var(--pixel-rule-dot) calc(18px + var(--rule-shift)) calc(20px + var(--rule-shift)),
-        transparent calc(20px + var(--rule-shift)) calc(24px + var(--rule-shift)),
-        var(--pixel-rule-dot) calc(24px + var(--rule-shift)) calc(26px + var(--rule-shift)),
-        transparent calc(26px + var(--rule-shift)) calc(30px + var(--rule-shift)),
-        var(--pixel-rule-dot) calc(30px + var(--rule-shift)) calc(32px + var(--rule-shift)),
-        transparent calc(32px + var(--rule-shift)) calc(36px + var(--rule-shift)),
-        var(--pixel-rule-dot) calc(36px + var(--rule-shift)) calc(38px + var(--rule-shift)),
-        transparent calc(38px + var(--rule-shift)) calc(42px + var(--rule-shift)),
-        var(--pixel-rule-dot) calc(42px + var(--rule-shift)) calc(44px + var(--rule-shift)),
-        transparent calc(44px + var(--rule-shift)) calc(48px + var(--rule-shift))
-    );
+  /* Pixel rule: hairline dividers as rows of 2px squares (dither language)
+     with a gold tick every eighth square, drawn by .pixel-rule in
+     global.css from --pixel-rule-tick and --pixel-rule-dot. The ticks drift
+     slowly along the line, so the rules read as data moving rather than a
+     dotted border. --pixel-rule-static is the plain, still form for the
+     marquee. */
+  --pixel-rule-static: repeating-linear-gradient(90deg, var(--color-border) 0 3px, transparent 3px 6px);
 
-    /* Layout */
-    --container-width: 1440px;
-    /* Gutter outside the page frame's rails (hatched) */
-    --frame-gutter: clamp(12px, 4vw, 64px);
-    --frame-hatch: rgba(255, 255, 255, 0.05);
-    --radius-sm: 8px;
-    --radius-md: 16px;
-    --radius-lg: 24px;
+  /* Layout */
+  --container-width: 1440px;
+  /* Gutter outside the page frame's rails (hatched) */
+  --frame-gutter: clamp(12px, 4vw, 64px);
+  --frame-hatch: rgba(255, 255, 255, 0.05);
 
-    /* Animation — unified motion system */
-    --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
-    --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
-    --duration-fast: 0.3s;
-    --duration-base: 0.5s;
-    --duration-slow: 0.8s;
+  /* Animation: unified motion system. Interface feedback (press, hover,
+     the nav drawer) stays inside --duration-fast; --duration-base is for
+     one-off entrances only. */
+  --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --duration-press: 0.12s;
+  --duration-hover: 0.2s;
+  --duration-fast: 0.3s;
+  --duration-base: 0.5s;
+
+  /* Native controls and scrollbars follow the theme */
+  color-scheme: dark;
 }
 
 @media (prefers-color-scheme: light) {
-    :root:not(.dark) {
-        /* Colors - Premium Light Theme */
-        --color-bg: #F9F9F9;
-        --color-surface: #FFFFFF;
-        --color-surface-hover: #F0F0F0;
-        --color-text: #1A1A1A;
-        --color-text-muted: #666666;
-        --color-accent: #1B487B;
-        --color-border: #E5E5E5;
-        --color-glass: rgba(255, 255, 255, 0.7);
-        --color-glass-border: rgba(0, 0, 0, 0.05);
-        --color-grid: rgba(0, 0, 0, 0.03);
+  :root:not(.dark) {
+    color-scheme: light;
 
-        /* Pixel palette, deepened to hold on the pale ground */
-        --pixel-ink: #1A1A1A;
-        --pixel-gold: #C9A80C;
-        --pixel-navy: #1B487B;
-        --pixel-blush: #D49A6A;
-        --pixel-violet: #6D28D9;
-        --pixel-rule-tick: #D6BE49;
-        --pixel-rule-dot: rgba(0, 0, 0, 0.18);
-        --frame-hatch: rgba(27, 72, 123, 0.08);
-
-        --nav-bg: rgba(255, 255, 255, 0.88);
-        --nav-border: rgba(0, 0, 0, 0.08);
-        --nav-shadow: 0 10px 30px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
-
-        --form-bg: rgba(255, 255, 255, 0.9);
-        --form-border: rgba(0, 0, 0, 0.1);
-        --form-shadow: 0 20px 45px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
-        --form-input-bg: rgba(0, 0, 0, 0.03);
-        --form-input-border: rgba(0, 0, 0, 0.12);
-        --color-submit-btn-bg: var(--color-accent);
-        --color-submit-btn-text: #ffffff;
-        --color-submit-btn-border: var(--color-accent);
-    }
-}
-
-:root.light {
-    /* Colors - Premium Light Theme (forced) */
+    /* Colors - Premium Light Theme */
     --color-bg: #F9F9F9;
     --color-surface: #FFFFFF;
-    --color-surface-hover: #F0F0F0;
     --color-text: #1A1A1A;
     --color-text-muted: #666666;
     --color-accent: #1B487B;
     --color-border: #E5E5E5;
     --color-glass: rgba(255, 255, 255, 0.7);
-    --color-glass-border: rgba(0, 0, 0, 0.05);
     --color-grid: rgba(0, 0, 0, 0.03);
 
     /* Pixel palette, deepened to hold on the pale ground */
@@ -184,25 +116,40 @@
 
     --form-bg: rgba(255, 255, 255, 0.9);
     --form-border: rgba(0, 0, 0, 0.1);
-    --form-shadow: 0 20px 45px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
     --form-input-bg: rgba(0, 0, 0, 0.03);
     --form-input-border: rgba(0, 0, 0, 0.12);
-    --color-submit-btn-bg: var(--color-accent);
-    --color-submit-btn-text: #ffffff;
-    --color-submit-btn-border: var(--color-accent);
-}
-/* One period of the pixel rule per cycle, so the loop is seamless */
-@keyframes pixel-rule-drift {
-    from { --rule-shift: 0px; }
-    to { --rule-shift: 48px; }
+  }
 }
 
-:root {
-    animation: pixel-rule-drift 6s linear infinite;
-}
+:root.light {
+  color-scheme: light;
 
-@media (prefers-reduced-motion: reduce) {
-    :root {
-        animation: none;
-    }
+  /* Colors - Premium Light Theme (forced) */
+  --color-bg: #F9F9F9;
+  --color-surface: #FFFFFF;
+  --color-text: #1A1A1A;
+  --color-text-muted: #666666;
+  --color-accent: #1B487B;
+  --color-border: #E5E5E5;
+  --color-glass: rgba(255, 255, 255, 0.7);
+  --color-grid: rgba(0, 0, 0, 0.03);
+
+  /* Pixel palette, deepened to hold on the pale ground */
+  --pixel-ink: #1A1A1A;
+  --pixel-gold: #C9A80C;
+  --pixel-navy: #1B487B;
+  --pixel-blush: #D49A6A;
+  --pixel-violet: #6D28D9;
+  --pixel-rule-tick: #D6BE49;
+  --pixel-rule-dot: rgba(0, 0, 0, 0.18);
+  --frame-hatch: rgba(27, 72, 123, 0.08);
+
+  --nav-bg: rgba(255, 255, 255, 0.88);
+  --nav-border: rgba(0, 0, 0, 0.08);
+  --nav-shadow: 0 10px 30px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+
+  --form-bg: rgba(255, 255, 255, 0.9);
+  --form-border: rgba(0, 0, 0, 0.1);
+  --form-input-bg: rgba(0, 0, 0, 0.03);
+  --form-input-border: rgba(0, 0, 0, 0.12);
 }

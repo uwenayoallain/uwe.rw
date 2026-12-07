@@ -1,0 +1,256 @@
+---
+import CoverFrame from "./CoverFrame.astro";
+
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+
+const ditherId = `cms-bayer-${crypto.randomUUID().slice(0, 8)}`;
+
+const SX = 504;
+const SY = 136;
+const SW = 264;
+const SH = 524;
+
+const PX = 876;
+const PY = 136;
+const PW = 264;
+const PH = 524;
+const HEAD = 44;
+
+const schemaRegions: { name: string; y: number; h: number; ink: string }[] = [
+  { name: "HERO", y: SY + 76, h: 120, ink: "var(--cv-violet)" },
+  { name: "BLOCKS", y: SY + 220, h: 136, ink: "var(--cv-gold)" },
+  { name: "DEFAULTS", y: SY + 380, h: 112, ink: "var(--cv-navy)" },
+];
+
+const commits: [number, number, string][] = [
+  [112, 486, "var(--cv-navy)"],
+  [186, 486, "var(--cv-navy)"],
+  [264, 538, "var(--cv-violet)"],
+  [372, 486, "var(--cv-gold)"],
+];
+---
+
+<CoverFrame
+  label='TheGreatCMS: schema fields compiling across atomic Git bridges into static HTML slices'
+  index='04'
+  name='TheGreatCMS'
+  accent='violet'
+  figure='0KB'
+  caption='GIT STANDARD'
+  class={className}>
+  <defs>
+    <pattern id={ditherId} width='8' height='8' patternUnits='userSpaceOnUse'>
+      <rect x='0' y='0' width='4' height='4' fill='var(--cv-violet)' opacity='0.14' shape-rendering='crispEdges' />
+      <rect x='4' y='4' width='4' height='4' fill='var(--cv-violet)' opacity='0.14' shape-rendering='crispEdges' />
+    </pattern>
+  </defs>
+
+  <g>
+    <path
+      d='M 96 492 H 424 M 192 492 V 544 H 378 V 492'
+      fill='none'
+      stroke='var(--cv-muted)'
+      stroke-width='1.5'
+      shape-rendering='crispEdges'
+    />
+    <rect x='96' y='490' width='4' height='4' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+    <rect x='420' y='490' width='4' height='4' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+    {commits.map(([cx, cy, ink], i) => (
+      <g>
+        <rect x={cx} y={cy} width='12' height='12' fill={ink} shape-rendering='crispEdges' />
+        <rect
+          class='cv-chess-node-led'
+          style={`--n: ${i}`}
+          x={cx - 4}
+          y={cy - 4}
+          width='20'
+          height='20'
+          fill='none'
+          stroke='var(--cv-gold)'
+          stroke-width='1.5'
+          opacity='0'
+          shape-rendering='crispEdges'
+        />
+      </g>
+    ))}
+  </g>
+
+  <rect
+    x={SX}
+    y={SY}
+    width={SW}
+    height={SH}
+    fill='var(--cv-panel)'
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
+  <line
+    x1={SX}
+    y1={SY + HEAD}
+    x2={SX + SW}
+    y2={SY + HEAD}
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
+  <rect x={SX + 20} y={SY + 20} width='4' height='4' fill='var(--cv-violet)' shape-rendering='crispEdges' />
+  <text
+    x={SX + 34}
+    y={SY + 28}
+    font-size='18'
+    letter-spacing='2'
+    fill='var(--cv-ink)'
+    style='font-family: var(--font-mono)'>
+    SCHEMA
+  </text>
+
+  {schemaRegions.map((reg, i) => (
+    <g class='cv-cms-block' style={`--m: ${i}`}>
+      <rect
+        x={SX + 20}
+        y={reg.y}
+        width={SW - 40}
+        height={reg.h}
+        fill='var(--cv-bg)'
+        stroke='var(--cv-muted)'
+        stroke-width='1'
+        shape-rendering='crispEdges'
+      />
+      <rect x={SX + 20} y={reg.y} width='4' height={reg.h} fill={reg.ink} shape-rendering='crispEdges' />
+      <text
+        x={SX + 38}
+        y={reg.y + 34}
+        font-size='18'
+        letter-spacing='2'
+        fill='var(--cv-ink)'
+        style='font-family: var(--font-mono)'>
+        {reg.name}
+      </text>
+      <rect x={SX + 38} y={reg.y + 58} width='144' height='4' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+      <rect x={SX + 38} y={reg.y + 76} width='96' height='4' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+    </g>
+  ))}
+
+  {[272, 424, 572].map((by, i) => (
+    <g>
+      <line
+        x1={SX + SW}
+        y1={by}
+        x2={PX}
+        y2={by}
+        stroke='var(--cv-muted)'
+        stroke-width='1'
+        shape-rendering='crispEdges'
+      />
+      <rect x={SX + SW} y={by - 2} width='4' height='4' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+      <rect x={PX - 4} y={by - 2} width='4' height='4' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+      <rect
+        class='cv-cms-pulse'
+        style={`--m: ${i}; --cms-travel: ${PX - (SX + SW) - 20}px`}
+        x={SX + SW + 6}
+        y={by - 4}
+        width='8'
+        height='8'
+        fill={i === 0 ? "var(--cv-violet)" : i === 1 ? "var(--cv-gold)" : "var(--cv-navy)"}
+        shape-rendering='crispEdges'
+      />
+    </g>
+  ))}
+
+  <rect
+    x={PX}
+    y={PY}
+    width={PW}
+    height={PH}
+    fill='var(--cv-panel)'
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
+  <line
+    x1={PX}
+    y1={PY + HEAD}
+    x2={PX + PW}
+    y2={PY + HEAD}
+    stroke='var(--cv-muted)'
+    stroke-width='1'
+    shape-rendering='crispEdges'
+  />
+  <rect x={PX + 20} y={PY + 20} width='4' height='4' fill='var(--cv-gold)' shape-rendering='crispEdges' />
+  <text
+    x={PX + 34}
+    y={PY + 28}
+    font-size='18'
+    letter-spacing='2'
+    fill='var(--cv-ink)'
+    style='font-family: var(--font-mono)'>
+    STATIC HTML
+  </text>
+
+  <g class='cv-cms-target' style='--m: 0'>
+    <rect
+      x={PX + 20}
+      y={PY + 76}
+      width={PW - 40}
+      height='120'
+      fill={`url(#${ditherId})`}
+      stroke='var(--cv-violet)'
+      stroke-width='1'
+      shape-rendering='crispEdges'
+    />
+    <rect x={PX + 36} y={PY + 104} width='156' height='12' fill='var(--cv-ink)' shape-rendering='crispEdges' />
+    <rect x={PX + 36} y={PY + 134} width='112' height='4' fill='var(--cv-violet)' shape-rendering='crispEdges' />
+    <rect x={PX + 36} y={PY + 152} width='88' height='4' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+  </g>
+
+  <g class='cv-cms-target' style='--m: 1'>
+    <rect
+      x={PX + 20}
+      y={PY + 220}
+      width='104'
+      height='136'
+      fill='var(--cv-bg)'
+      stroke='var(--cv-gold)'
+      stroke-width='1'
+      shape-rendering='crispEdges'
+    />
+    <rect x={PX + 34} y={PY + 240} width='76' height='44' fill='var(--cv-gold)' opacity='0.24' shape-rendering='crispEdges' />
+    <rect x={PX + 34} y={PY + 304} width='64' height='6' fill='var(--cv-ink)' shape-rendering='crispEdges' />
+    <rect x={PX + 34} y={PY + 322} width='48' height='4' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+
+    <rect
+      x={PX + 140}
+      y={PY + 220}
+      width='104'
+      height='136'
+      fill='var(--cv-bg)'
+      stroke='var(--cv-gold)'
+      stroke-width='1'
+      shape-rendering='crispEdges'
+    />
+    <rect x={PX + 154} y={PY + 240} width='76' height='44' fill='var(--cv-navy)' opacity='0.24' shape-rendering='crispEdges' />
+    <rect x={PX + 154} y={PY + 304} width='64' height='6' fill='var(--cv-ink)' shape-rendering='crispEdges' />
+    <rect x={PX + 154} y={PY + 322} width='48' height='4' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+  </g>
+
+  <g class='cv-cms-target' style='--m: 2'>
+    <rect
+      x={PX + 20}
+      y={PY + 380}
+      width={PW - 40}
+      height='112'
+      fill='var(--cv-bg)'
+      stroke='var(--cv-navy)'
+      stroke-width='1'
+      stroke-dasharray='4 4'
+      shape-rendering='crispEdges'
+    />
+    <rect x={PX + 36} y={PY + 408} width='140' height='6' fill='var(--cv-navy)' shape-rendering='crispEdges' />
+    <rect x={PX + 36} y={PY + 432} width='168' height='4' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+    <rect x={PX + 36} y={PY + 450} width='112' height='4' fill='var(--cv-muted)' shape-rendering='crispEdges' />
+  </g>
+</CoverFrame>

@@ -33,9 +33,8 @@ export const addToRaf = (callback: RAFCallback) => {
 };
 
 export const prefersReducedMotion = () =>
-  typeof window !== 'undefined'
-    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    : false;
+  typeof window !== 'undefined' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const createLenis = (options?: LenisOptions) => {
   const lenis = new Lenis({
@@ -64,8 +63,11 @@ export const createTimeline = (vars?: gsap.TimelineVars) =>
     ...vars
   });
 
-export const animateIn = (element: Element, delay = 0, y = 40) =>
-  gsap.fromTo(
+export const animateIn = (element: Element, delay = 0, y = 40) => {
+  if (prefersReducedMotion()) {
+    return gsap.set(element, { autoAlpha: 1, y: 0 });
+  }
+  return gsap.fromTo(
     element,
     { autoAlpha: 0, y },
     {
@@ -76,6 +78,7 @@ export const animateIn = (element: Element, delay = 0, y = 40) =>
       delay
     }
   );
+};
 
 export const scrubValue = ({
   progress,

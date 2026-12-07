@@ -2,17 +2,11 @@
 
 ---
 
-<button class='theme-toggle' aria-label='Toggle theme' title='Toggle theme'>
-  <svg
-    class='icon icon-system'
-    viewBox='0 0 24 24'
-    fill='none'
-    stroke='currentColor'
-    stroke-width='2'>
-    <rect x='2' y='3' width='20' height='14' rx='2' ry='2'></rect>
-    <line x1='8' y1='21' x2='16' y2='21'></line>
-    <line x1='12' y1='17' x2='12' y2='21'></line>
-  </svg>
+<button
+  class='theme-toggle'
+  type='button'
+  aria-label='Switch theme'
+  title='Switch theme'>
   <svg
     class='icon icon-light'
     viewBox='0 0 24 24'
@@ -42,8 +36,11 @@
 <script>
   type Theme = "system" | "light" | "dark";
 
+  let cleanupFns: (() => void)[] = [];
+
   function getStoredTheme(): Theme {
-    return (localStorage.getItem("theme") as Theme) || "system";
+    const raw = localStorage.getItem("theme");
+    return raw === "light" || raw === "dark" ? raw : "system";
   }
 
   function getSystemTheme(): "light" | "dark" {
@@ -52,10 +49,23 @@
       : "light";
   }
 
-  function setTheme(theme: Theme) {
-    localStorage.setItem("theme", theme);
-    applyTheme(theme);
-    updateToggleState(theme);
+  function getEffectiveTheme(): "light" | "dark" {
+    const root = document.documentElement;
+    if (root.classList.contains("light")) return "light";
+    if (root.classList.contains("dark")) return "dark";
+    return getSystemTheme();
+  }
+
+  // The browser chrome (status bar, address bar) follows the page ground
+  const CHROME = { light: "#F9F9F9", dark: "#030303" };
+
+  function syncThemeColor(theme: Theme) {
+    document
+      .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+      .forEach((meta) => {
+        const own = meta.media.includes("light") ? "light" : "dark";
+        meta.content = CHROME[theme === "system" ? own : theme];
+      });
   }
 
   function applyTheme(theme: Theme) {
@@ -67,36 +77,77 @@
     } else if (theme === "dark") {
       root.classList.add("dark");
     }
+    syncThemeColor(theme);
   }
 
-  function updateToggleState(theme: Theme) {
-    const displayTheme = theme === "system" ? getSystemTheme() : theme;
-    const toggles = document.querySelectorAll(".theme-toggle");
-    toggles.forEach((toggle) => {
+  function updateToggleState() {
+    const displayTheme = getEffectiveTheme();
+    const label =
+      displayTheme === "dark"
+        ? "Switch to light theme"
+        : "Switch to dark theme";
+    document.querySelectorAll(".theme-toggle").forEach((toggle) => {
       toggle.setAttribute("data-theme", displayTheme);
+      toggle.setAttribute("aria-label", label);
+      toggle.setAttribute("title", label);
     });
   }
 
-  function cycleTheme(): Theme {
-    const current = getStoredTheme();
-    if (current === "system") {
-      const systemTheme = getSystemTheme();
-      return systemTheme === "dark" ? "light" : "dark";
-    }
-    return current === "dark" ? "light" : "dark";
+  function setTheme(theme: "light" | "dark") {
+    localStorage.setItem("theme", theme);
+    // Hold every transition while the colours change, so the whole page
+    // flips in one frame (see [data-theme-switching] in global.css). An
+    // attribute, not a class: the canvases repaint on root class changes.
+    const root = document.documentElement;
+    root.setAttribute("data-theme-switching", "");
+    applyTheme(theme);
+    updateToggleState();
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => root.removeAttribute("data-theme-switching"));
+    });
+  }
+
+  function cycleTheme(): "light" | "dark" {
+    return getEffectiveTheme() === "dark" ? "light" : "dark";
+  }
+
+  function cleanupThemeToggle() {
+    cleanupFns.forEach((fn) => fn());
+    cleanupFns = [];
   }
 
   function initThemeToggle() {
+    cleanupThemeToggle();
+
     const theme = getStoredTheme();
     applyTheme(theme);
-    updateToggleState(theme);
+    updateToggleState();
 
     document.querySelectorAll(".theme-toggle").forEach((toggle) => {
-      toggle.addEventListener("click", () => {
-        const newTheme = cycleTheme();
-        setTheme(newTheme);
-      });
+      const onClick = () => {
+        setTheme(cycleTheme());
+      };
+      toggle.addEventListener("click", onClick);
+      cleanupFns.push(() => toggle.removeEventListener("click", onClick));
     });
+
+    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSchemeChange = () => {
+      if (getStoredTheme() === "system") {
+        updateToggleState();
+      }
+    };
+    scheme.addEventListener("change", onSchemeChange);
+    cleanupFns.push(() => scheme.removeEventListener("change", onSchemeChange));
+
+    const classObserver = new MutationObserver(() => {
+      updateToggleState();
+    });
+    classObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    cleanupFns.push(() => classObserver.disconnect());
   }
 
   let lastBody: HTMLElement | null = null;
@@ -107,6 +158,10 @@
   }
 
   document.addEventListener("astro:page-load", initThemeToggleOnce);
+  document.addEventListener("astro:before-swap", () => {
+    cleanupThemeToggle();
+    lastBody = null;
+  });
   if (document.readyState !== "loading") {
     initThemeToggleOnce();
   }
@@ -117,23 +172,39 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
+    width: 38px;
+    height: 38px;
     padding: 0;
     background: transparent;
     border: 1px solid var(--color-border);
     border-radius: 50%;
     cursor: pointer;
     color: var(--color-text);
-    transition: background-color 0.3s var(--ease-out-expo),
-                border-color 0.3s var(--ease-out-expo),
-                transform 0.3s var(--ease-out-expo);
+    position: relative;
+    transition: background-color var(--duration-hover) ease,
+                border-color var(--duration-hover) ease,
+                color var(--duration-hover) ease,
+                transform var(--duration-hover) var(--ease-out-expo);
+  }
+
+  /* 38px to look at, 46px to hit */
+  @media (pointer: coarse) {
+    .theme-toggle::before {
+      content: "";
+      position: absolute;
+      inset: -4px;
+    }
   }
 
   .theme-toggle:hover {
     background: var(--color-surface);
-    border-color: var(--color-text-muted);
-    transform: scale(1.05);
+    border-color: var(--color-accent);
+  }
+
+  .theme-toggle:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+    border-color: var(--color-accent);
   }
 
   .icon {
@@ -156,16 +227,37 @@
     }
   }
 
-  .theme-toggle[data-theme="system"] .icon-system,
-  .theme-toggle:not([data-theme]) .icon-system {
-    display: block;
-  }
-
-  .theme-toggle[data-theme="light"] .icon-light {
-    display: block;
-  }
-
+  .theme-toggle:not([data-theme]) .icon-dark,
   .theme-toggle[data-theme="dark"] .icon-dark {
     display: block;
+  }
+
+  .theme-toggle[data-theme="light"] .icon-light,
+  :global(html.light) .theme-toggle:not([data-theme]) .icon-light {
+    display: block;
+  }
+
+  :global(html.light) .theme-toggle:not([data-theme]) .icon-dark {
+    display: none;
+  }
+
+  @media (prefers-color-scheme: light) {
+    :global(html:not(.dark)) .theme-toggle:not([data-theme]) .icon-light {
+      display: block;
+    }
+
+    :global(html:not(.dark)) .theme-toggle:not([data-theme]) .icon-dark {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .theme-toggle {
+      transition: none;
+    }
+
+    .icon {
+      animation: none;
+    }
   }
 </style>

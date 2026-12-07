@@ -1,7 +1,7 @@
 import TheEasyAppCover from "../components/covers/TheEasyAppCover.astro";
 import ChessGodCover from "../components/covers/ChessGodCover.astro";
 import TheRecordsAppCover from "../components/covers/TheRecordsAppCover.astro";
-import SimpleCalculatorCover from "../components/covers/SimpleCalculatorCover.astro";
+import TheGreatCMSCover from "../components/covers/TheGreatCMSCover.astro";
 
 /** A cover is an inline SVG component that follows the theme (see covers/). */
 export type ProjectCover = typeof TheEasyAppCover;
@@ -80,7 +80,7 @@ export const projects: Project[] = [
     ],
     facts: [
       { label: "Scale", value: "40k lines, 59 API routes" },
-      { label: "Tests", value: "510 across 77 files" },
+      { label: "Tests", value: "660 across 90 files" },
     ],
     technologies: ["Bun", "React 19", "TypeScript", "DuckDB", "SQLite", "TanStack Router", "TanStack Virtual", "Web Workers", "Tailwind"],
     role: "Creator, full-stack",
@@ -173,30 +173,45 @@ export const projects: Project[] = [
     repoUrl: "https://github.com/uwenayoallain/therecordsapp",
   },
   {
-    title: "Simple Calculator",
-    category: "Utility",
-    cover: SimpleCalculatorCover,
-    year: "2025",
-    slug: "simple-calculator",
+    title: "TheGreatCMS",
+    category: "Git-backed CMS",
+    cover: TheGreatCMSCover,
+    year: "2026",
+    slug: "thegreatcms",
     tagline:
-      "A keyboard-first calculator with a hand-written expression parser, live results and shareable links.",
+      "A Git-backed CMS for sites that shouldn't need one at runtime, built around a cross-language file standard.",
     summary:
-      "One input, a live answer. Type an expression and the result updates as you go; Enter saves it to a history of twelve, Escape clears, and the expression lives in the URL so a calculation can be sent as a link. It installs as a PWA and works offline. Small on purpose, and the parser is the point.",
+      "TheGreatCMS manages only the parts of a page you point it at (a hero, a reorderable section stack, or a Markdown collection) while the rest stays hand-written code. The product is the file standard in SPEC.md (.cms/schema.yaml, .cms/config.yaml, and JSON or Markdown in the repository). A server-rendered Hono studio edits local repositories with a live preview framed from your own dev server, commits changes atomically, and collects multi-site form submissions into one SQLite inbox.",
     highlights: [
       {
-        title: "No eval",
-        body: "A tokenizer feeds a shunting-yard parser and an RPN evaluator. It handles unary minus, postfix %, right-associative ^, implicit multiplication such as 2(3) and 2pi, 'of' as a multiplier, comma-grouped numbers and scientific notation.",
+        title: "A file standard proven in two languages",
+        body: "SPEC.md defines schema parsing, defaults, path resolution and validation. A conformance suite of edge cases (missing content files, schema fields added after content, defaulted block fields, decorative empty alt text) is verified against both the TypeScript reader and a standalone Python reference reader.",
       },
       {
-        title: "Twenty-one functions, four constants",
-        body: "Trig, logs, roots and rounding, plus pi, tau, e and phi, with a Math domain error for anything non-finite.",
+        title: "Zero JavaScript shipped to the site",
+        body: "The reader runs at build time over synchronous filesystem reads, and missing content files resolve cleanly to schema defaults before the studio has ever been opened. Built example sites and the documentation site ship zero script tags, enforced by automated weight budgets.",
+      },
+      {
+        title: "Your own dev server is the preview",
+        body: "While editing, unsaved changes are written to .cms/draft/, which the Vite watcher prefers in development and ignores in production builds. Clicking a heading or card in the framed preview jumps to its field; focusing a field scrolls the preview to match.",
+      },
+      {
+        title: "Plain HTML forms first, ProseMirror second",
+        body: "Every studio mutation (including adding, moving and removing blocks) works as a plain HTML form POST. Rich text mounts a ProseMirror editor only on screens that have a richtext field, and degrades to a working textarea if scripts are disabled.",
+      },
+      {
+        title: "One commit or none, and never your code",
+        body: "Publishing writes every touched file and media asset before staging a single Git commit, returning 409 if the working copy moved underneath you. The studio never executes code or Git hooks from a managed repository.",
       },
     ],
-    facts: [{ label: "Parser", value: "279 lines, tested" }],
-    technologies: ["React 19", "TypeScript", "Vite", "PWA"],
-    role: "Creator",
-    liveUrl: "https://calc.uwe.rw",
-    repoUrl: "https://github.com/uwenayoallain/simple-calculator",
+    facts: [
+      { label: "Scale", value: "31k lines, 9 workspace packages" },
+      { label: "Tests", value: "654 across 40 files (TS + Python)" },
+    ],
+    technologies: ["TypeScript", "Hono", "SQLite", "ProseMirror", "Astro", "Vite (Rolldown)", "Python", "Turborepo", "Vitest"],
+    role: "Creator, full-stack",
+    featured: true,
+    repoUrl: "https://github.com/uwenayoallain/thegreatcms",
   },
 ];
 

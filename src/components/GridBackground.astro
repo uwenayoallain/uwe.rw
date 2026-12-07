@@ -1,480 +1,506 @@
 <div class='grid-background'>
-    <div class='ambient ambient-navy'></div>
-    <div class='grid-lines vertical'></div>
-    <div class='grid-lines horizontal'></div>
-    <!-- Pixel dust: sparse grid cells that blink in and out, replacing the
-         old film-grain overlay with the site's own block language -->
-    <canvas class='pixel-dust' aria-hidden='true'></canvas>
-    <div class='grid-spotlight'></div>
+  <div class='ambient ambient-navy'></div>
+  <div class='grid-lines vertical'></div>
+  <div class='grid-lines horizontal'></div>
+  <!-- Pixel dust: sparse grid cells that blink in and out, replacing the
+       old film-grain overlay with the site's own block language -->
+  <canvas class='pixel-dust' aria-hidden='true'></canvas>
+  <div class='grid-spotlight'></div>
 </div>
 
 <script>
-    import { readPixelPalette, randomTint, rgba, type PixelPalette, type RGB } from "../lib/pixel-palette";
+  import { readPixelPalette, randomTint, rgba, type PixelPalette, type RGB } from "../lib/pixel-palette";
 
-    // Pointer-following spotlight: lerped CSS vars reveal a brighter patch
-    // of grid around the cursor. Skipped on touch and reduced motion.
-    let rafId = 0;
-    let cleanupFns: (() => void)[] = [];
+  // Pointer-following spotlight: lerped CSS vars reveal a brighter patch
+  // of grid around the cursor. Skipped on touch and reduced motion.
+  let rafId = 0;
+  let cleanupFns: (() => void)[] = [];
 
-    // --- Pixel dust -------------------------------------------------------
-    // A few cells on an 18px grid (the image-reveal pitch) fade in and out
-    // on slow, offset cycles, so the page shimmers faintly like a dither
-    // pattern settling. It is a background: sparse, small and faint enough
-    // that it never competes with what sits on top of it. Most motes are
-    // page ink; a quarter are struck in one of the pixel inks, a few come
-    // as two-cell bits. Everything is drawn as whole squares, never soft.
-    const DUST_CELL = 18;
-    const DUST_DOT = 10;
-    const DUST_DENSITY = 0.005; // share of cells alive at once
-    const DUST_FPS = 24;
-    const DUST_TINT_SHARE = 0.25; // motes that take a colour instead of ink
-    const DUST_PAIR_SHARE = 0.1; // motes that come as a two-cell bit
+  // --- Pixel dust -------------------------------------------------------
+  // A few cells on an 18px grid (the image-reveal pitch) fade in and out
+  // on slow, offset cycles, so the page shimmers faintly like a dither
+  // pattern settling. It is a background: sparse, small and faint enough
+  // that it never competes with what sits on top of it. Most motes are
+  // page ink; a quarter are struck in one of the pixel inks, a few come
+  // as two-cell bits. Everything is drawn as whole squares, never soft.
+  const DUST_CELL = 18;
+  const DUST_DOT = 10;
+  const DUST_DENSITY = 0.005; // share of cells alive at once
+  const DUST_FPS = 24;
+  const DUST_TINT_SHARE = 0.25; // motes that take a colour instead of ink
+  const DUST_PAIR_SHARE = 0.1; // motes that come as a two-cell bit
 
-    interface Mote {
-        c: number;
-        r: number;
-        t: number; // seconds into its cycle
-        period: number;
-        peak: number; // max alpha
-        tone: RGB | null; // null = page ink
-        pair: 0 | 1 | 2; // 0 single, 1 a cell to the right, 2 a cell below
+  interface Mote {
+    c: number;
+    r: number;
+    t: number; // seconds into its cycle
+    period: number;
+    peak: number; // max alpha
+    tone: RGB | null; // null = page ink
+    pair: 0 | 1 | 2; // 0 single, 1 a cell to the right, 2 a cell below
+  }
+
+  let dustRaf = 0;
+  let dustMotes: Mote[] = [];
+  let dustCanvas: HTMLCanvasElement | null = null;
+  let dustCtx: CanvasRenderingContext2D | null = null;
+  let dustCols = 0;
+  let dustRows = 0;
+  let dustPalette: PixelPalette | null = null;
+  let dustLast = 0;
+  let dustAccum = 0;
+  let dustStatic = false;
+  let dustCleanup: (() => void)[] = [];
+
+  function readPalette() {
+    dustPalette = readPixelPalette();
+    // Motes keep their colour role across a theme flip, not their RGB
+    for (const m of dustMotes) if (m.tone) m.tone = randomTint(dustPalette);
+  }
+
+  function spawnMote(): Mote {
+    const pal = dustPalette;
+    const tinted = !!pal && Math.random() < DUST_TINT_SHARE;
+    const roll = Math.random();
+    return {
+      c: Math.floor(Math.random() * dustCols),
+      r: Math.floor(Math.random() * dustRows),
+      t: 0,
+      period: 3 + Math.random() * 6,
+      // Colour needs a little more alpha than ink to register at all
+      peak: tinted ? 0.07 + Math.random() * 0.06 : 0.03 + Math.random() * 0.04,
+      tone: tinted && pal ? randomTint(pal) : null,
+      pair: roll < DUST_PAIR_SHARE ? (roll < DUST_PAIR_SHARE / 2 ? 1 : 2) : 0,
+    };
+  }
+
+  function sizeDust() {
+    if (!dustCanvas || !dustCtx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    dustCanvas.width = Math.floor(w * dpr);
+    dustCanvas.height = Math.floor(h * dpr);
+    dustCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dustCols = Math.ceil(w / DUST_CELL);
+    dustRows = Math.ceil(h / DUST_CELL);
+    const target = Math.max(8, Math.round(dustCols * dustRows * DUST_DENSITY));
+    dustMotes = dustMotes.filter((m) => m.c < dustCols && m.r < dustRows);
+    while (dustMotes.length < target) {
+      const m = spawnMote();
+      m.t = Math.random() * m.period; // start mid-cycle so it doesn't all bloom at once
+      dustMotes.push(m);
+    }
+  }
+
+  function drawDust(dt: number) {
+    const ctx = dustCtx;
+    if (!ctx) return;
+    ctx.clearRect(0, 0, dustCols * DUST_CELL, dustRows * DUST_CELL);
+    const offset = (DUST_CELL - DUST_DOT) / 2;
+    const baseline = Math.max(8, Math.round(dustCols * dustRows * DUST_DENSITY));
+    let ambientCount = 0;
+
+    for (let i = dustMotes.length - 1; i >= 0; i--) {
+      const m = dustMotes[i];
+      m.t += dt;
+      if (m.t >= m.period) {
+        // Motes respawn somewhere new
+        dustMotes[i] = spawnMote();
+        continue;
+      }
+      ambientCount++;
+      // sin^2 envelope, quantised to 8 steps so the fade reads as dither
+      const env = Math.sin((m.t / m.period) * Math.PI);
+      const alpha = Math.round(env * env * m.peak * 8) / 8;
+      if (alpha <= 0) continue;
+      const ink = m.tone ?? dustPalette?.ink ?? [255, 255, 255];
+      ctx.fillStyle = rgba(ink, alpha);
+      const x = m.c * DUST_CELL + offset;
+      const y = m.r * DUST_CELL + offset;
+      ctx.fillRect(x, y, DUST_DOT, DUST_DOT);
+      // The second cell of a bit, one step over, at a dither step less
+      if (m.pair) {
+        ctx.fillStyle = rgba(ink, Math.max(0, alpha - 1 / 8));
+        if (m.pair === 1) ctx.fillRect(x + DUST_CELL, y, DUST_DOT, DUST_DOT);
+        else ctx.fillRect(x, y + DUST_CELL, DUST_DOT, DUST_DOT);
+      }
     }
 
-    let dustRaf = 0;
-    let dustMotes: Mote[] = [];
-    let dustCanvas: HTMLCanvasElement | null = null;
-    let dustCtx: CanvasRenderingContext2D | null = null;
-    let dustCols = 0;
-    let dustRows = 0;
-    let dustPalette: PixelPalette | null = null;
-    let dustLast = 0;
-    let dustAccum = 0;
-    let dustStatic = false;
-    let dustCleanup: (() => void)[] = [];
-
-    function readPalette() {
-        dustPalette = readPixelPalette();
-        // Motes keep their colour role across a theme flip, not their RGB
-        for (const m of dustMotes) if (m.tone) m.tone = randomTint(dustPalette);
+    while (ambientCount < baseline) {
+      dustMotes.push(spawnMote());
+      ambientCount++;
     }
+  }
 
-    function spawnMote(): Mote {
-        const pal = dustPalette;
-        const tinted = !!pal && Math.random() < DUST_TINT_SHARE;
-        const roll = Math.random();
-        return {
-            c: Math.floor(Math.random() * dustCols),
-            r: Math.floor(Math.random() * dustRows),
-            t: 0,
-            period: 3 + Math.random() * 6,
-            // Colour needs a little more alpha than ink to register at all
-            peak: tinted ? 0.07 + Math.random() * 0.06 : 0.03 + Math.random() * 0.04,
-            tone: tinted && pal ? randomTint(pal) : null,
-            pair: roll < DUST_PAIR_SHARE ? (roll < DUST_PAIR_SHARE / 2 ? 1 : 2) : 0,
-        };
+  function dustTick(now: number) {
+    if (!dustLast) dustLast = now;
+    const dt = Math.min((now - dustLast) / 1000, 0.1);
+    dustLast = now;
+    dustAccum += dt;
+    // Hold to ~24fps: a background shimmer does not need 60
+    if (dustAccum >= 1 / DUST_FPS) {
+      drawDust(dustAccum);
+      dustAccum = 0;
     }
+    dustRaf = requestAnimationFrame(dustTick);
+  }
 
-    function sizeDust() {
-        if (!dustCanvas || !dustCtx) return;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        dustCanvas.width = Math.floor(w * dpr);
-        dustCanvas.height = Math.floor(h * dpr);
-        dustCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        dustCols = Math.ceil(w / DUST_CELL);
-        dustRows = Math.ceil(h / DUST_CELL);
-        const target = Math.max(8, Math.round(dustCols * dustRows * DUST_DENSITY));
-        dustMotes = dustMotes.filter((m) => m.c < dustCols && m.r < dustRows);
-        while (dustMotes.length < target) {
-            const m = spawnMote();
-            m.t = Math.random() * m.period; // start mid-cycle so it doesn't all bloom at once
-            dustMotes.push(m);
-        }
-    }
+  function cleanupDust() {
+    cancelAnimationFrame(dustRaf);
+    dustRaf = 0;
+    dustCleanup.forEach((fn) => fn());
+    dustCleanup = [];
+    dustMotes = [];
+    dustCanvas = null;
+    dustCtx = null;
+    dustLast = 0;
+    dustAccum = 0;
+  }
 
-    function drawDust(dt: number) {
-        const ctx = dustCtx;
-        if (!ctx) return;
-        ctx.clearRect(0, 0, dustCols * DUST_CELL, dustRows * DUST_CELL);
-        const offset = (DUST_CELL - DUST_DOT) / 2;
-        const baseline = Math.max(8, Math.round(dustCols * dustRows * DUST_DENSITY));
-        let ambientCount = 0;
+  function initDust() {
+    cleanupDust();
+    dustCanvas = document.querySelector(".pixel-dust");
+    dustCtx = dustCanvas ? dustCanvas.getContext("2d") : null;
+    if (!dustCanvas || !dustCtx) return;
 
-        for (let i = dustMotes.length - 1; i >= 0; i--) {
-            const m = dustMotes[i];
-            m.t += dt;
-            if (m.t >= m.period) {
-                // Motes respawn somewhere new
-                dustMotes[i] = spawnMote();
-                continue;
-            }
-            ambientCount++;
-            // sin² envelope, quantised to 8 steps so the fade reads as dither
-            const env = Math.sin((m.t / m.period) * Math.PI);
-            const alpha = Math.round(env * env * m.peak * 8) / 8;
-            if (alpha <= 0) continue;
-            const ink = m.tone ?? dustPalette?.ink ?? [255, 255, 255];
-            ctx.fillStyle = rgba(ink, alpha);
-            const x = m.c * DUST_CELL + offset;
-            const y = m.r * DUST_CELL + offset;
-            ctx.fillRect(x, y, DUST_DOT, DUST_DOT);
-            // The second cell of a bit, one step over, at a dither step less
-            if (m.pair) {
-                ctx.fillStyle = rgba(ink, Math.max(0, alpha - 1 / 8));
-                if (m.pair === 1) ctx.fillRect(x + DUST_CELL, y, DUST_DOT, DUST_DOT);
-                else ctx.fillRect(x, y + DUST_CELL, DUST_DOT, DUST_DOT);
-            }
-        }
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    dustStatic = reducedMotionQuery.matches;
+    readPalette();
+    sizeDust();
 
-        while (ambientCount < baseline) {
-            dustMotes.push(spawnMote());
-            ambientCount++;
-        }
-    }
+    const onResize = () => {
+      sizeDust();
+      if (dustStatic) drawDust(0);
+    };
+    window.addEventListener("resize", onResize, { passive: true });
+    dustCleanup.push(() => window.removeEventListener("resize", onResize));
 
-    function dustTick(now: number) {
-        if (!dustLast) dustLast = now;
-        const dt = Math.min((now - dustLast) / 1000, 0.1);
-        dustLast = now;
-        dustAccum += dt;
-        // Hold to ~24fps: a background shimmer does not need 60
-        if (dustAccum >= 1 / DUST_FPS) {
-            drawDust(dustAccum);
-            dustAccum = 0;
-        }
-        dustRaf = requestAnimationFrame(dustTick);
-    }
+    const themeObserver = new MutationObserver(() => {
+      readPalette();
+      if (dustStatic) drawDust(0);
+    });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    dustCleanup.push(() => themeObserver.disconnect());
 
-    function cleanupDust() {
+    // System theme flips do not touch the class list
+    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    const onScheme = () => {
+      readPalette();
+      if (dustStatic) drawDust(0);
+    };
+    scheme.addEventListener("change", onScheme);
+    dustCleanup.push(() => scheme.removeEventListener("change", onScheme));
+
+    const onVisibility = () => {
+      if (dustStatic) return;
+      if (document.hidden) {
         cancelAnimationFrame(dustRaf);
         dustRaf = 0;
-        dustCleanup.forEach((fn) => fn());
-        dustCleanup = [];
-        dustMotes = [];
-        dustCanvas = null;
-        dustCtx = null;
+      } else if (!dustRaf) {
         dustLast = 0;
-        dustAccum = 0;
-    }
-
-    function initDust() {
-        cleanupDust();
-        dustCanvas = document.querySelector(".pixel-dust");
-        dustCtx = dustCanvas ? dustCanvas.getContext("2d") : null;
-        if (!dustCanvas || !dustCtx) return;
-
-        dustStatic = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        readPalette();
-        sizeDust();
-
-        const onResize = () => {
-            sizeDust();
-            if (dustStatic) drawDust(0);
-        };
-        window.addEventListener("resize", onResize, { passive: true });
-        dustCleanup.push(() => window.removeEventListener("resize", onResize));
-
-        const themeObserver = new MutationObserver(() => {
-            readPalette();
-            if (dustStatic) drawDust(0);
-        });
-        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-        dustCleanup.push(() => themeObserver.disconnect());
-
-        // System theme flips do not touch the class list
-        const scheme = window.matchMedia("(prefers-color-scheme: dark)");
-        const onScheme = () => {
-            readPalette();
-            if (dustStatic) drawDust(0);
-        };
-        scheme.addEventListener("change", onScheme);
-        dustCleanup.push(() => scheme.removeEventListener("change", onScheme));
-
-        if (dustStatic) {
-            // One still frame of settled dust, no loop
-            for (const m of dustMotes) m.t = m.period / 2;
-            drawDust(0);
-            return;
-        }
-
-        // Pause when the tab is hidden so the clock does not run away
-        const onVisibility = () => {
-            if (document.hidden) {
-                cancelAnimationFrame(dustRaf);
-                dustRaf = 0;
-            } else if (!dustRaf) {
-                dustLast = 0;
-                dustRaf = requestAnimationFrame(dustTick);
-            }
-        };
-        document.addEventListener("visibilitychange", onVisibility);
-        dustCleanup.push(() => document.removeEventListener("visibilitychange", onVisibility));
-
         dustRaf = requestAnimationFrame(dustTick);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    dustCleanup.push(() => document.removeEventListener("visibilitychange", onVisibility));
+
+    const onReducedMotion = () => {
+      dustStatic = reducedMotionQuery.matches;
+      if (dustStatic) {
+        cancelAnimationFrame(dustRaf);
+        dustRaf = 0;
+        for (const m of dustMotes) m.t = m.period / 2;
+        drawDust(0);
+      } else if (!document.hidden && !dustRaf) {
+        dustLast = 0;
+        dustRaf = requestAnimationFrame(dustTick);
+      }
+    };
+    reducedMotionQuery.addEventListener("change", onReducedMotion);
+    dustCleanup.push(() => reducedMotionQuery.removeEventListener("change", onReducedMotion));
+
+    if (dustStatic) {
+      // One still frame of settled dust, no loop
+      for (const m of dustMotes) m.t = m.period / 2;
+      drawDust(0);
+      return;
     }
 
-    function cleanupGrid() {
-        cancelAnimationFrame(rafId);
-        cleanupFns.forEach((fn) => fn());
-        cleanupFns = [];
-        cleanupDust();
+    dustRaf = requestAnimationFrame(dustTick);
+  }
+
+  function cleanupGrid() {
+    cancelAnimationFrame(rafId);
+    cleanupFns.forEach((fn) => fn());
+    cleanupFns = [];
+    cleanupDust();
+  }
+
+  function initGrid() {
+    cleanupGrid();
+    initDust();
+
+    if (
+      !window.matchMedia("(any-pointer: fine)").matches ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
     }
 
-    function initGrid() {
-        cleanupGrid();
-        initDust();
+    const container = document.querySelector(
+      ".grid-background",
+    ) as HTMLElement;
+    if (!container) return;
 
-        if (
-            !window.matchMedia("(pointer: fine)").matches ||
-            window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ) {
-            return;
-        }
+    let targetX = window.innerWidth / 2;
+    let targetY = window.innerHeight / 2;
+    let x = targetX;
+    let y = targetY;
+    let active = false;
 
-        const container = document.querySelector(
-            ".grid-background",
-        ) as HTMLElement;
-        if (!container) return;
+    let targetPX = 0;
+    let targetPY = 0;
+    let px = 0;
+    let py = 0;
 
-        let targetX = window.innerWidth / 2;
-        let targetY = window.innerHeight / 2;
-        let x = targetX;
-        let y = targetY;
-        let active = false;
+    const moveHandler = (e: MouseEvent) => {
+      targetX = e.clientX;
+      targetY = e.clientY;
+      targetPX = (e.clientX / window.innerWidth) - 0.5;
+      targetPY = (e.clientY / window.innerHeight) - 0.5;
+      if (!active) {
+        active = true;
+        x = targetX;
+        y = targetY;
+        px = targetPX;
+        py = targetPY;
+        container.style.setProperty("--spot-opacity", "1");
+      }
+    };
 
-        let targetPX = 0;
-        let targetPY = 0;
-        let px = 0;
-        let py = 0;
+    const leaveHandler = () => {
+      active = false;
+      container.style.setProperty("--spot-opacity", "0");
+      targetPX = 0;
+      targetPY = 0;
+    };
 
-        const moveHandler = (e: MouseEvent) => {
-            targetX = e.clientX;
-            targetY = e.clientY;
-            targetPX = (e.clientX / window.innerWidth) - 0.5;
-            targetPY = (e.clientY / window.innerHeight) - 0.5;
-            if (!active) {
-                active = true;
-                x = targetX;
-                y = targetY;
-                px = targetPX;
-                py = targetPY;
-                container.style.setProperty("--spot-opacity", "1");
-            }
-        };
+    let ticking = false;
+    const tick = () => {
+      x += (targetX - x) * 0.06;
+      y += (targetY - y) * 0.06;
+      px += (targetPX - px) * 0.08;
+      py += (targetPY - py) * 0.08;
+      container.style.setProperty("--spot-x", `${x}px`);
+      container.style.setProperty("--spot-y", `${y}px`);
+      container.style.setProperty("--plant-dx", px.toFixed(4));
+      container.style.setProperty("--plant-dy", py.toFixed(4));
 
-        const leaveHandler = () => {
-            active = false;
-            container.style.setProperty("--spot-opacity", "0");
-            targetPX = 0;
-            targetPY = 0;
-        };
+      // Sleep once the lerp has converged: no point burning a RAF
+      // (and a style recalc) per frame while the mouse is idle.
+      const converged =
+        Math.abs(targetX - x) < 0.1 &&
+        Math.abs(targetY - y) < 0.1 &&
+        Math.abs(targetPX - px) < 0.0005 &&
+        Math.abs(targetPY - py) < 0.0005;
+      if (converged) {
+        ticking = false;
+        return;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    const wake = () => {
+      if (!ticking) {
+        ticking = true;
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    wake();
 
-        let ticking = false;
-        const tick = () => {
-            x += (targetX - x) * 0.06;
-            y += (targetY - y) * 0.06;
-            px += (targetPX - px) * 0.08;
-            py += (targetPY - py) * 0.08;
-            container.style.setProperty("--spot-x", `${x}px`);
-            container.style.setProperty("--spot-y", `${y}px`);
-            container.style.setProperty("--plant-dx", px.toFixed(4));
-            container.style.setProperty("--plant-dy", py.toFixed(4));
+    const moveAndWake = (e: MouseEvent) => {
+      moveHandler(e);
+      wake();
+    };
 
-            // Sleep once the lerp has converged — no point burning a RAF
-            // (and a style recalc) per frame while the mouse is idle.
-            const converged =
-                Math.abs(targetX - x) < 0.1 &&
-                Math.abs(targetY - y) < 0.1 &&
-                Math.abs(targetPX - px) < 0.0005 &&
-                Math.abs(targetPY - py) < 0.0005;
-            if (converged) {
-                ticking = false;
-                return;
-            }
-            rafId = requestAnimationFrame(tick);
-        };
-        const wake = () => {
-            if (!ticking) {
-                ticking = true;
-                rafId = requestAnimationFrame(tick);
-            }
-        };
-        wake();
+    window.addEventListener("mousemove", moveAndWake, { passive: true });
+    document.documentElement.addEventListener("mouseleave", leaveHandler);
+    cleanupFns.push(() => {
+      window.removeEventListener("mousemove", moveAndWake);
+      document.documentElement.removeEventListener(
+        "mouseleave",
+        leaveHandler,
+      );
+    });
+  }
 
-        const moveAndWake = (e: MouseEvent) => {
-            moveHandler(e);
-            wake();
-        };
+  let lastBody: HTMLElement | null = null;
+  function initGridOnce() {
+    if (document.body === lastBody) return;
+    lastBody = document.body;
+    initGrid();
+  }
 
-        window.addEventListener("mousemove", moveAndWake, { passive: true });
-        document.documentElement.addEventListener("mouseleave", leaveHandler);
-        cleanupFns.push(() => {
-            window.removeEventListener("mousemove", moveAndWake);
-            document.documentElement.removeEventListener(
-                "mouseleave",
-                leaveHandler,
-            );
-        });
-    }
-
-    let lastBody: HTMLElement | null = null;
-    function initGridOnce() {
-        if (document.body === lastBody) return;
-        lastBody = document.body;
-        initGrid();
-    }
-
-    document.addEventListener("astro:page-load", initGridOnce);
-    document.addEventListener("astro:before-swap", cleanupGrid);
-    if (document.readyState !== "loading") {
-        initGridOnce();
-    }
+  document.addEventListener("astro:page-load", initGridOnce);
+  document.addEventListener("astro:before-swap", cleanupGrid);
+  if (document.readyState !== "loading") {
+    initGridOnce();
+  }
 </script>
 
 <style>
-    .grid-background {
-        position: fixed;
-        inset: 0;
-        z-index: -1;
-        pointer-events: none;
-        overflow: hidden;
-        --spot-x: 50vw;
-        --spot-y: 40vh;
-        --spot-opacity: 0;
-        --plant-dx: 0;
-        --plant-dy: 0;
+  .grid-background {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+    --spot-x: 50vw;
+    --spot-y: 40vh;
+    --spot-opacity: 0;
+    --plant-dx: 0;
+    --plant-dy: 0;
+  }
+
+  /* The masks live on the parents; the pattern lives on an oversized
+     ::before that drifts via transform (compositor-only), so the constant
+     drift never repaints the full viewport like animating
+     background-position did. One 100px tile of travel loops seamlessly. */
+  .grid-lines {
+    position: absolute;
+    inset: 0;
+    mask-image: radial-gradient(
+      circle at center,
+      black 40%,
+      transparent 80%
+    );
+    -webkit-mask-image: radial-gradient(
+      circle at center,
+      black 40%,
+      transparent 80%
+    );
+  }
+
+  .grid-lines::before {
+    content: "";
+    position: absolute;
+    inset: -100px;
+    background-size: 100px 100px;
+    animation: grid-drift 90s linear infinite;
+    will-change: transform;
+  }
+
+  .vertical::before {
+    background-image: linear-gradient(
+      to right,
+      var(--color-grid) 1px,
+      transparent 1px
+    );
+  }
+
+  .horizontal::before {
+    background-image: linear-gradient(
+      to bottom,
+      var(--color-grid) 1px,
+      transparent 1px
+    );
+  }
+
+  .pixel-dust {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+  }
+
+  /* Brighter copy of the grid, only visible in a soft circle around the
+     pointer. Shares the drift animation so the lines stay aligned. */
+  .grid-spotlight {
+    position: absolute;
+    inset: 0;
+    opacity: calc(var(--spot-opacity) * 0.07);
+    transition: opacity 0.6s ease;
+    mask-image: radial-gradient(
+      circle 260px at var(--spot-x) var(--spot-y),
+      black 0%,
+      transparent 100%
+    );
+    -webkit-mask-image: radial-gradient(
+      circle 260px at var(--spot-x) var(--spot-y),
+      black 0%,
+      transparent 100%
+    );
+  }
+
+  .grid-spotlight::before {
+    content: "";
+    position: absolute;
+    inset: -100px;
+    background-size: 100px 100px;
+    background-image:
+      linear-gradient(to right, var(--color-text) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--color-text) 1px, transparent 1px);
+    animation: grid-drift 90s linear infinite;
+    will-change: transform;
+  }
+
+  @keyframes grid-drift {
+    from {
+      transform: translate3d(0, 0, 0);
     }
 
-    /* The masks live on the parents; the pattern lives on an oversized
-       ::before that drifts via transform (compositor-only), so the constant
-       drift never repaints the full viewport like animating
-       background-position did. One 100px tile of travel loops seamlessly. */
-    .grid-lines {
-        position: absolute;
-        inset: 0;
-        mask-image: radial-gradient(
-            circle at center,
-            black 40%,
-            transparent 80%
-        );
-        -webkit-mask-image: radial-gradient(
-            circle at center,
-            black 40%,
-            transparent 80%
-        );
+    to {
+      transform: translate3d(100px, 100px, 0);
+    }
+  }
+
+  /* Faint color washes drifting behind the grid, extending the hero's
+     gold/navy orb language across the whole site, at lower intensity. */
+  /* No blur filter: filtering a 60vmax layer costs a GPU pass on every
+     animated frame, and the radial gradients already fade just as softly
+     with a gentler falloff curve. */
+  .ambient {
+    position: absolute;
+    width: 60vmax;
+    height: 60vmax;
+    border-radius: 50%;
+    opacity: 0.08;
+    will-change: transform;
+  }
+
+  .ambient-navy {
+    bottom: -20vmax;
+    left: -15vmax;
+    background: radial-gradient(
+      circle,
+      var(--color-brand-navy) 0%,
+      color-mix(in srgb, var(--color-brand-navy) 35%, transparent) 35%,
+      transparent 68%
+    );
+    animation: ambient-drift-b 46s ease-in-out infinite alternate;
+  }
+
+  @keyframes ambient-drift-b {
+    from {
+      transform: translate(0, 0) scale(1.1);
     }
 
-    .grid-lines::before {
-        content: "";
-        position: absolute;
-        inset: -100px;
-        background-size: 100px 100px;
-        animation: grid-drift 90s linear infinite;
-        will-change: transform;
+    to {
+      transform: translate(10vmax, -8vmax) scale(1);
     }
+  }
 
-    .vertical::before {
-        background-image: linear-gradient(
-            to right,
-            var(--color-grid) 1px,
-            transparent 1px
-        );
-    }
-
-    .horizontal::before {
-        background-image: linear-gradient(
-            to bottom,
-            var(--color-grid) 1px,
-            transparent 1px
-        );
-    }
-
-    .pixel-dust {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        display: block;
-        image-rendering: pixelated;
-    }
-
-    /* Brighter copy of the grid, only visible in a soft circle around the
-       pointer. Shares the drift animation so the lines stay aligned. */
-    .grid-spotlight {
-        position: absolute;
-        inset: 0;
-        opacity: calc(var(--spot-opacity) * 0.07);
-        transition: opacity 0.6s ease;
-        mask-image: radial-gradient(
-            circle 260px at var(--spot-x) var(--spot-y),
-            black 0%,
-            transparent 100%
-        );
-        -webkit-mask-image: radial-gradient(
-            circle 260px at var(--spot-x) var(--spot-y),
-            black 0%,
-            transparent 100%
-        );
-    }
-
-    .grid-spotlight::before {
-        content: "";
-        position: absolute;
-        inset: -100px;
-        background-size: 100px 100px;
-        background-image:
-            linear-gradient(to right, var(--color-text) 1px, transparent 1px),
-            linear-gradient(to bottom, var(--color-text) 1px, transparent 1px);
-        animation: grid-drift 90s linear infinite;
-        will-change: transform;
-    }
-
-    @keyframes grid-drift {
-        from {
-            transform: translate3d(0, 0, 0);
-        }
-
-        to {
-            transform: translate3d(100px, 100px, 0);
-        }
-    }
-
-    /* Faint color washes drifting behind the grid — extends the hero's
-       gold/navy orb language across the whole site, at lower intensity. */
-    /* No blur filter — filtering a 60vmax layer costs a GPU pass on every
-       animated frame, and the radial gradients already fade just as softly
-       with a gentler falloff curve. */
-    .ambient {
-        position: absolute;
-        width: 60vmax;
-        height: 60vmax;
-        border-radius: 50%;
-        opacity: 0.08;
-        will-change: transform;
-    }
-
+  @media (prefers-reduced-motion: reduce) {
+    .grid-lines::before,
+    .grid-spotlight::before,
     .ambient-navy {
-        bottom: -20vmax;
-        left: -15vmax;
-        background: radial-gradient(
-            circle,
-            var(--color-brand-navy) 0%,
-            color-mix(in srgb, var(--color-brand-navy) 35%, transparent) 35%,
-            transparent 68%
-        );
-        animation: ambient-drift-b 46s ease-in-out infinite alternate;
+      animation: none;
     }
 
-    @keyframes ambient-drift-b {
-        from {
-            transform: translate(0, 0) scale(1.1);
-        }
-
-        to {
-            transform: translate(10vmax, -8vmax) scale(1);
-        }
+    .grid-spotlight {
+      display: none;
     }
-
-
+  }
 </style>

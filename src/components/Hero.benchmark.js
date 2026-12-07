@@ -1,176 +1,179 @@
-import fs from 'fs';
-import path from 'path';
-import { performance } from 'perf_hooks';
-import ts from 'typescript';
+import fs from "node:fs";
+import path from "node:path";
+import { performance } from "node:perf_hooks";
+import ts from "typescript";
 
-// 1. Read Hero.astro and extract the GameOfLife class
-const heroAstroPath = path.resolve('src/components/Hero.astro');
-const fileContent = fs.readFileSync(heroAstroPath, 'utf8');
+const moduleCache = new Map();
 
-const scriptMatch = fileContent.match(/<script>([\s\S]*?)<\/script>/);
-if (!scriptMatch) {
-  console.error("Failed to find the script block in Hero.astro");
-  process.exit(1);
+function loadTsModule(filePath) {
+  const abs = path.resolve(filePath);
+  if (moduleCache.has(abs)) return moduleCache.get(abs);
+
+  const source = fs.readFileSync(abs, "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS,
+      esModuleInterop: true,
+    },
+  });
+
+  const mod = { exports: {} };
+  moduleCache.set(abs, mod.exports);
+
+  const localRequire = (specifier) => {
+    const resolvedBase = path.resolve(path.dirname(abs), specifier);
+    const tsTarget = fs.existsSync(`${resolvedBase}.ts`) ? `${resolvedBase}.ts` : resolvedBase;
+    if (tsTarget.endsWith(".ts")) return loadTsModule(tsTarget);
+    throw new Error(`Unsupported import in benchmark loader: ${specifier}`);
+  };
+
+  new Function("exports", "require", "module", outputText)(
+    mod.exports,
+    localRequire,
+    mod,
+  );
+  moduleCache.set(abs, mod.exports);
+  return mod.exports;
 }
 
-const sourceFile = ts.createSourceFile(
-  'Hero.ts',
-  scriptMatch[1],
-  ts.ScriptTarget.Latest,
-  true,
-  ts.ScriptKind.TS,
-);
-const classNode = sourceFile.statements.find(
-  (statement) =>
-    ts.isClassDeclaration(statement) && statement.name?.text === 'GameOfLife',
-);
-
-if (!classNode) {
-  console.error("Failed to find GameOfLife class in Hero.astro");
-  process.exit(1);
+function setupGlobals() {
+  globalThis.window = {
+    devicePixelRatio: 2,
+    matchMedia: () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  };
+  globalThis.document = {
+    documentElement: {
+      classList: {
+        contains: () => false,
+      },
+    },
+  };
+  globalThis.getComputedStyle = () => ({
+    getPropertyValue: () => "",
+  });
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.MutationObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+  globalThis.IntersectionObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+  globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+  };
 }
 
-const classCode = ts.transpileModule(classNode.getText(sourceFile), {
-  compilerOptions: {
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.None,
-  },
-}).outputText;
-
-// Mock DOM & canvas environment for benchmarking JS overhead
-class MockCanvas {
-  constructor(width, height) {
-    this.clientWidth = width;
-    this.clientHeight = height;
-    this.width = width;
-    this.height = height;
-  }
-  getContext() {
-    return new MockContext(this);
-  }
+function makeMockCanvas(width, height) {
+  const ctx = {
+    setTransform: () => {},
+    clearRect: () => {},
+    fillRect: () => {},
+    fillStyle: "",
+  };
+  return {
+    clientWidth: width,
+    clientHeight: height,
+    width: 0,
+    height: 0,
+    getContext: () => ctx,
+    getBoundingClientRect: () => ({
+      left: 0,
+      top: 0,
+      width,
+      height,
+      right: width,
+      bottom: height,
+    }),
+  };
 }
 
-class MockContext {
-  constructor(canvas) {
-    this.canvas = canvas;
-    this.fillStyle = '';
-    this.strokeStyle = '';
-    this.lineWidth = 0;
-  }
-  restore() {}
-  save() {}
-  scale() {}
-  clearRect() {}
-  fillRect() {}
-  strokeRect() {}
-  beginPath() {}
-  rect() {}
-  roundRect() {}
-  fill() {}
-  stroke() {}
-}
+setupGlobals();
+const { GameOfLife } = loadTsModule("src/lib/game-of-life.ts");
+const { mountPortraitField } = loadTsModule("src/lib/portrait-field.ts");
 
-globalThis.window = {
-  devicePixelRatio: 2,
-  matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })
-};
-globalThis.document = {
-  documentElement: {
-    classList: {
-      contains: () => false
-    }
-  }
-};
-globalThis.requestAnimationFrame = () => 0;
-globalThis.cancelAnimationFrame = () => {};
+console.log("=== GAME OF LIFE & PORTRAIT FIELD BENCHMARK ===");
 
-let GameOfLife;
-try {
-  const evalString = `(function() { 
-    ${classCode}
-    return GameOfLife;
-  })()`;
-  GameOfLife = eval(evalString);
-} catch (err) {
-  console.error("Failed to parse and evaluate GameOfLife class for benchmark:", err);
-  process.exit(1);
-}
-
-console.log("=== GAME OF LIFE PERFORMANCE BENCHMARK ===");
-
-// We will simulate 3 resolutions: 1080p, 1440p (2K), and 4K
 const resolutions = [
-  { name: '1080p', width: 1920, height: 1080 },
-  { name: '1440p (2K)', width: 2560, height: 1440 },
-  { name: '4K', width: 3840, height: 2160 }
+  { name: "1080p", width: 1920, height: 1080 },
+  { name: "1440p (2K)", width: 2560, height: 1440 },
+  { name: "4K", width: 3840, height: 2160 },
 ];
 
-resolutions.forEach(res => {
-  console.log(`\nResolution: ${res.name} (${res.width}x${res.height})`);
-  const canvas = new MockCanvas(res.width, res.height);
-  const game = new GameOfLife(canvas);
-  
+for (const res of resolutions) {
+  console.log(`\nGameOfLife Resolution: ${res.name} (${res.width}x${res.height})`);
+  const game = new GameOfLife(makeMockCanvas(res.width, res.height));
   console.log(`Grid size: ${game.cols} cols x ${game.rows} rows (${game.grid.length} cells)`);
-  
-  // 1. Benchmark step() computation under full/heavy grid load
-  // Fill 30% of the grid with active cells randomly
-  game.grid.fill(0);
+
+  game.clearGrid();
   for (let i = 0; i < game.grid.length; i++) {
     if (Math.random() < 0.3) {
       game.grid[i] = 1;
-      game.ageGrid[i] = Math.floor(Math.random() * 8) + 1;
-      game.trailGrid[i] = Math.random();
+      game.toneGrid[i] = i & 0xff;
+      game.levelGrid[i] = 14;
     }
   }
-  
-  // Benchmark step()
-  let totalStepTime = 0;
+
   const iterations = 50;
+  let totalStep = 0;
   for (let i = 0; i < iterations; i++) {
     const t0 = performance.now();
-    game.step();
-    const t1 = performance.now();
-    totalStepTime += (t1 - t0);
+    game.stepGeneration();
+    totalStep += performance.now() - t0;
   }
-  const avgStepTime = totalStepTime / iterations;
-  console.log(`Average step() execution time: ${avgStepTime.toFixed(3)} ms`);
-  
-  // 2. Benchmark updateTrails()
-  let totalTrailTime = 0;
+
+  let totalTrails = 0;
   for (let i = 0; i < iterations; i++) {
     const t0 = performance.now();
-    game.updateTrails();
-    const t1 = performance.now();
-    totalTrailTime += (t1 - t0);
+    game.stepTrails(1);
+    totalTrails += performance.now() - t0;
   }
-  const avgTrailTime = totalTrailTime / iterations;
-  console.log(`Average updateTrails() execution time: ${avgTrailTime.toFixed(3)} ms`);
-  
-  // 3. Benchmark draw() (pure JS overhead with mock canvas)
-  // Set trails to positive values so they are actually processed for drawing
-  let activeTrailsCount = 0;
-  for (let i = 0; i < game.grid.length; i++) {
-    if (Math.random() < 0.3) {
-      game.trailGrid[i] = 0.8;
-      activeTrailsCount++;
-    } else {
-      game.trailGrid[i] = 0.0;
-    }
-  }
-  
-  let totalDrawTime = 0;
+
+  let totalDraw = 0;
   for (let i = 0; i < iterations; i++) {
     const t0 = performance.now();
     game.draw();
-    const t1 = performance.now();
-    totalDrawTime += (t1 - t0);
+    totalDraw += performance.now() - t0;
   }
-  const avgDrawTime = totalDrawTime / iterations;
-  console.log(`Average draw() JS/Mock execution time (${activeTrailsCount} active trails): ${avgDrawTime.toFixed(3)} ms`);
-  console.log(`Total JS frame processing time (updateTrails + draw): ${(avgTrailTime + avgDrawTime).toFixed(3)} ms`);
-  
-  // Estimate canvas drawing overhead:
-  // At 60fps, the budget for a frame is 16.67ms.
-  // The browser needs to handle layout, paint, composite, and other scripts.
-  // The JS engine budget for a smooth 60fps is generally recommended to be < 10ms.
-});
+
+  const avgStep = totalStep / iterations;
+  const avgTrails = totalTrails / iterations;
+  const avgDraw = totalDraw / iterations;
+
+  console.log(`Average stepGeneration(): ${avgStep.toFixed(3)} ms`);
+  console.log(`Average stepTrails(): ${avgTrails.toFixed(3)} ms`);
+  console.log(`Average draw(): ${avgDraw.toFixed(3)} ms`);
+  console.log(`Total JS frame processing: ${(avgStep + avgTrails + avgDraw).toFixed(3)} ms`);
+}
+
+for (const vp of [
+  { name: "Desktop 1440x900", width: 1440, height: 900 },
+  { name: "Mobile 390x844", width: 390, height: 844 },
+]) {
+  const host = {
+    querySelector: () => null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  const field = mountPortraitField(makeMockCanvas(vp.width, vp.height), host);
+  const t0 = performance.now();
+  const iterations = 25;
+  for (let i = 0; i < iterations; i++) {
+    field.relayout();
+  }
+  const avg = (performance.now() - t0) / iterations;
+  field.dispose();
+  console.log(`\nPortraitField ${vp.name}: ${avg.toFixed(3)} ms avg relayout+draw`);
+}

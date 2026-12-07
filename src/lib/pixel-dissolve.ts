@@ -1,13 +1,9 @@
 // Shared pixel-dissolve animation for the preloader exit and page
 // transitions. Blocks appear/clear in ordered-dither (Bayer) sequence with a
-// touch of jitter — the same visual language as the footer's pixel hills.
+// touch of jitter: the same visual language as the footer's pixel hills.
 //
-// A dissolve can have a front: a cell is first struck in one of the pixel
-// inks (gold, navy, blush, violet) and only a beat later settles into its
-// final state, so the edge of a reveal sparkles in the brand colours rather
-// than stepping from flat block to flat block. Element reveals use it; the
-// full-page wipes do not, since a screen-sized mosaic in colour is a lot to
-// look at twice per navigation, and they are meant to be quick and quiet.
+// Full-page wipes run in the page colour only by default, so route
+// transitions read as quick, quiet cuts rather than noisy mosaics.
 
 import { readPixelPalette, rgba, tintFor, tintFromInks, type InkName, type PixelPalette } from "./pixel-palette";
 
@@ -20,8 +16,8 @@ const BAYER = [
 
 const CELL = 28;
 // Share of the run during which a cell sits tinted before it settles
-const FRONT_LAG = 0.22;
-const TINT_ALPHA = 0.42;
+const FRONT_LAG = 0.16;
+const TINT_ALPHA = 0.28;
 
 export function getBgColor(): string {
   const c = getComputedStyle(document.documentElement)
@@ -75,45 +71,19 @@ function prepareGrid(canvas: HTMLCanvasElement): Grid | null {
 function animateCells(
   grid: Grid,
   duration: number,
-  // Final state of a cell (cleared, or painted in the page colour)
   drawCell: (ctx: CanvasRenderingContext2D, x: number, y: number) => void,
-  // The tinted strike that precedes it; null settles cells with no front
   tintCell: ((ctx: CanvasRenderingContext2D, x: number, y: number, idx: number) => void) | null,
-  // Receives a repaint fn that re-fills the canvas in `color` and replays the
-  // cells drawn so far — used to re-colour a running dissolve when the theme
-  // flips mid-animation.
-  onStart?: (repaint: (color: string) => void) => (() => void) | void,
 ): Promise<void> {
   return new Promise((resolve) => {
     const { ctx, cols, order, cell } = grid;
     const total = order.length;
-    let front = 0; // cells struck with a tint
-    let done = 0; // cells settled, always <= front
+    let front = 0;
+    let done = 0;
     const start = performance.now();
 
     const at = (i: number) => {
       const idx = order[i];
       return [(idx % cols) * cell, Math.floor(idx / cols) * cell, idx] as const;
-    };
-
-    const cleanup = onStart?.((color) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(0, 0, grid.cols * cell, grid.rows * cell);
-      for (let i = 0; i < done; i++) {
-        const [x, y] = at(i);
-        drawCell(ctx, x, y);
-      }
-      if (tintCell) {
-        for (let i = done; i < front; i++) {
-          const [x, y, idx] = at(i);
-          tintCell(ctx, x, y, idx);
-        }
-      }
-    });
-
-    const finish = () => {
-      cleanup?.();
-      resolve();
     };
 
     const tick = (now: number) => {
@@ -132,11 +102,18 @@ function animateCells(
       if (t < 1) {
         requestAnimationFrame(tick);
       } else {
-        finish();
+        resolve();
       }
     };
     requestAnimationFrame(tick);
   });
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 }
 
 /** Strike a cell: clear it, then lay a translucent ink over whatever shows. */
@@ -159,6 +136,10 @@ export function pixelCover(
   color = getBgColor(),
   inks: readonly InkName[] | null = null,
 ): Promise<void> {
+  if (prefersReducedMotion()) {
+    clearCanvas(canvas);
+    return Promise.resolve();
+  }
   const grid = prepareGrid(canvas);
   if (!grid) return Promise.resolve();
   return animateCells(
@@ -182,6 +163,10 @@ export function pixelUncover(
   color = getBgColor(),
   inks: readonly InkName[] | null = null,
 ): Promise<void> {
+  if (prefersReducedMotion()) {
+    clearCanvas(canvas);
+    return Promise.resolve();
+  }
   const grid = prepareGrid(canvas);
   if (!grid) return Promise.resolve();
   grid.ctx.fillStyle = color;
@@ -199,87 +184,4 @@ export function pixelUncover(
 export function clearCanvas(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d");
   if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-}
-
-/**
- * Cover an element with a bg-colored canvas overlay, ready for a later
- * dissolveCover(). The element must be positioned (relative/absolute).
- *
- * While it waits, the cover is painted by CSS (`var(--color-bg)`) rather than
- * into the bitmap, so a theme switch before the reveal recolours it for free.
- */
-export function coverElement(el: HTMLElement): HTMLCanvasElement | null {
-  const rect = el.getBoundingClientRect();
-  if (rect.width === 0 || rect.height === 0) return null;
-
-  const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-hidden", "true");
-  canvas.style.cssText =
-    "position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;background:var(--color-bg);";
-  el.appendChild(canvas);
-
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.floor(rect.width * dpr);
-  canvas.height = Math.floor(rect.height * dpr);
-  if (!canvas.getContext("2d")) {
-    canvas.remove();
-    return null;
-  }
-  return canvas;
-}
-
-/**
- * Dissolve a cover created by coverElement(), removing it when done.
- * `inks` narrows the front to a subset of the palette; by default it uses
- * the full weighted mix.
- */
-export function dissolveCover(
-  canvas: HTMLCanvasElement,
-  duration = 600,
-  cell = 18,
-  inks?: readonly InkName[],
-): Promise<void> {
-  const rect = canvas.getBoundingClientRect();
-  const grid = prepareGridFor(canvas, rect.width, rect.height, cell);
-  if (!grid) {
-    canvas.remove();
-    return Promise.resolve();
-  }
-  // Hand painting over to the bitmap with the colour that's current *now* —
-  // the CSS background would otherwise show through every cleared cell.
-  grid.ctx.fillStyle = getBgColor();
-  grid.ctx.fillRect(0, 0, rect.width, rect.height);
-  canvas.style.background = "none";
-
-  let tint = makeTint(readPixelPalette(), cell, inks);
-  return animateCells(
-    grid,
-    duration,
-    (ctx, x, y) => {
-      ctx.clearRect(x, y, cell + 0.5, cell + 0.5);
-    },
-    (ctx, x, y, idx) => tint(ctx, x, y, idx),
-    (repaint) =>
-      onThemeChange(() => {
-        tint = makeTint(readPixelPalette(), cell, inks);
-        repaint(getBgColor());
-      }),
-  ).then(() => {
-    canvas.remove();
-  });
-}
-
-/** Run `cb` whenever the theme class on <html> changes. Returns an unsubscribe. */
-function onThemeChange(cb: () => void): () => void {
-  const observer = new MutationObserver(cb);
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["class"],
-  });
-  const media = window.matchMedia("(prefers-color-scheme: dark)");
-  media.addEventListener("change", cb);
-  return () => {
-    observer.disconnect();
-    media.removeEventListener("change", cb);
-  };
 }

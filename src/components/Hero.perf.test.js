@@ -1,127 +1,160 @@
-// src/components/Hero.perf.test.js
-// Verification of performance and simulated 1080p load for Conway's Game of Life Canvas in Hero.astro
+import fs from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 
-import fs from 'fs';
-import path from 'path';
-import ts from 'typescript';
+const moduleCache = new Map();
 
-// 1. Read Hero.astro and extract the GameOfLife class
-const heroAstroPath = path.resolve('src/components/Hero.astro');
-const fileContent = fs.readFileSync(heroAstroPath, 'utf8');
+function loadTsModule(filePath) {
+  const abs = path.resolve(filePath);
+  if (moduleCache.has(abs)) return moduleCache.get(abs);
 
-const scriptMatch = fileContent.match(/<script>([\s\S]*?)<\/script>/);
-if (!scriptMatch) {
-  console.error("Failed to find the script block in Hero.astro");
-  process.exit(1);
+  const source = fs.readFileSync(abs, "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS,
+      esModuleInterop: true,
+    },
+  });
+
+  const mod = { exports: {} };
+  moduleCache.set(abs, mod.exports);
+
+  const localRequire = (specifier) => {
+    const resolvedBase = path.resolve(path.dirname(abs), specifier);
+    const tsTarget = fs.existsSync(`${resolvedBase}.ts`) ? `${resolvedBase}.ts` : resolvedBase;
+    if (tsTarget.endsWith(".ts")) return loadTsModule(tsTarget);
+    throw new Error(`Unsupported import in perf test loader: ${specifier}`);
+  };
+
+  new Function("exports", "require", "module", outputText)(
+    mod.exports,
+    localRequire,
+    mod,
+  );
+  moduleCache.set(abs, mod.exports);
+  return mod.exports;
 }
 
-const sourceFile = ts.createSourceFile(
-  'Hero.ts',
-  scriptMatch[1],
-  ts.ScriptTarget.Latest,
-  true,
-  ts.ScriptKind.TS,
-);
-const classNode = sourceFile.statements.find(
-  (statement) =>
-    ts.isClassDeclaration(statement) && statement.name?.text === 'GameOfLife',
-);
-
-if (!classNode) {
-  console.error("Failed to find GameOfLife class in Hero.astro");
-  process.exit(1);
+function setupGlobals() {
+  globalThis.window = {
+    devicePixelRatio: 2,
+    matchMedia: () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  };
+  globalThis.document = {
+    documentElement: {
+      classList: {
+        contains: () => false,
+      },
+    },
+  };
+  globalThis.getComputedStyle = () => ({
+    getPropertyValue: () => "",
+  });
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.MutationObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+  globalThis.IntersectionObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+  globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+  };
 }
 
-const classCode = ts.transpileModule(classNode.getText(sourceFile), {
-  compilerOptions: {
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.None,
-  },
-}).outputText;
-
-// Set up global mocks for the class execution
-globalThis.window = {
-  devicePixelRatio: 2
-};
-globalThis.document = {
-  documentElement: {
-    classList: {
-      contains: () => false
-    }
-  }
-};
-
-let GameOfLife;
-try {
-  const evalString = `(function() { 
-    ${classCode}
-    return GameOfLife;
-  })()`;
-  GameOfLife = eval(evalString);
-} catch (err) {
-  console.error("Failed to parse and evaluate GameOfLife class:", err);
-  process.exit(1);
-}
-
-// Simulated 1920x1080 canvas
-const mockCanvas = {
-  clientWidth: 1920,
-  clientHeight: 1080,
-  width: 0,
-  height: 0,
-  getContext: () => ({
-    save: () => {},
-    restore: () => {},
-    scale: () => {},
+function makeMockCanvas(width, height) {
+  const ctx = {
+    setTransform: () => {},
     clearRect: () => {},
     fillRect: () => {},
-    strokeRect: () => {},
-    beginPath: () => {},
-    rect: () => {},
-    roundRect: () => {},
-    fill: () => {},
-    stroke: () => {},
-    fillStyle: '',
-    strokeStyle: '',
-    lineWidth: 0
-  })
-};
+    fillStyle: "",
+  };
+  return {
+    clientWidth: width,
+    clientHeight: height,
+    width: 0,
+    height: 0,
+    getContext: () => ctx,
+    getBoundingClientRect: () => ({
+      left: 0,
+      top: 0,
+      width,
+      height,
+      right: width,
+      bottom: height,
+    }),
+  };
+}
 
-const game = new GameOfLife(mockCanvas);
+function makeMockHost() {
+  return {
+    querySelector: () => null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+}
 
-// Seed with random noise so there's active computation and render load
+setupGlobals();
+const { GameOfLife } = loadTsModule("src/lib/game-of-life.ts");
+const { mountPortraitField } = loadTsModule("src/lib/portrait-field.ts");
+
+const golCanvas = makeMockCanvas(1920, 1080);
+const game = new GameOfLife(golCanvas);
+
 for (let i = 0; i < game.grid.length; i++) {
   if (Math.random() < 0.3) {
     game.grid[i] = 1;
-    game.ageGrid[i] = Math.floor(Math.random() * 10) + 1;
-    game.trailGrid[i] = Math.random();
+    game.toneGrid[i] = i & 0xff;
+    game.levelGrid[i] = 14;
   }
 }
 
-const iterations = 500;
-const start = performance.now();
-
-for (let i = 0; i < iterations; i++) {
-  game.step();
-  game.updateTrails();
+const golIterations = 500;
+const golStart = performance.now();
+for (let i = 0; i < golIterations; i++) {
+  game.stepGeneration();
+  game.stepTrails(1);
   game.draw();
 }
+const golDuration = performance.now() - golStart;
+const golAvg = golDuration / golIterations;
 
-const end = performance.now();
-const duration = end - start;
-const avgFrameTime = duration / iterations;
-const simulatedFps = 1000 / avgFrameTime;
+const portraitCanvas = makeMockCanvas(1440, 900);
+const field = mountPortraitField(portraitCanvas, makeMockHost());
+const portraitIterations = 30;
+const portraitStart = performance.now();
+for (let i = 0; i < portraitIterations; i++) {
+  field.relayout();
+}
+const portraitDuration = performance.now() - portraitStart;
+const portraitAvg = portraitDuration / portraitIterations;
+field.dispose();
 
 console.log("=================================================");
-console.log("Conway's Game of Life Performance Verification");
-console.log(`Resolution: 1920x1080 (Grid: ${game.cols}x${game.rows} = ${game.grid.length} cells)`);
-console.log(`Total time for ${iterations} frames: ${duration.toFixed(2)}ms`);
-console.log(`Average execution time per frame: ${avgFrameTime.toFixed(3)}ms`);
-console.log(`Simulated Maximum Framerate: ${simulatedFps.toFixed(1)} fps`);
+console.log("Canvas Performance Verification");
+console.log(
+  `GameOfLife 1920x1080 (${game.cols}x${game.rows} = ${game.grid.length} cells): ${golAvg.toFixed(3)}ms avg (${(1000 / golAvg).toFixed(1)} fps)`,
+);
+console.log(
+  `PortraitField 1440x900 (${portraitIterations} frames): ${portraitAvg.toFixed(3)}ms avg`,
+);
 console.log("=================================================");
 
-if (avgFrameTime < 16.67) {
-  console.log("VERDICT: PASS (under 16.67ms per frame budget)");
+if (golAvg < 16.67 && portraitAvg < 16.67) {
+  console.log("VERDICT: PASS (both under 16.67ms per frame budget)");
   process.exit(0);
 } else {
   console.log("VERDICT: FAIL (exceeds 16.67ms per frame budget)");

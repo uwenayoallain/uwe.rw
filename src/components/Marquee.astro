@@ -3,6 +3,7 @@ const items = [
   "Available for work",
   "Software Developer",
   "Kigali · Rwanda",
+  "4 Open-Source Projects",
   "uwe.rw",
   "Let's build something",
 ];
@@ -13,24 +14,112 @@ const sequence = [...items, ...items, ...items];
 <div class='marquee' aria-hidden='true'>
   <div class='marquee-track'>
     <span class='marquee-content'>
-      {sequence.map((item) => (
-        <span class='marquee-item'>{item}<span class='marquee-sep'>✦</span></span>
-      ))}
+      {
+        sequence.map((item) => (
+          <span class='marquee-item'>
+            <span class='marquee-label'>{item}</span>
+            <span class='marquee-sep' aria-hidden='true'>/</span>
+          </span>
+        ))
+      }
     </span>
     <span class='marquee-content'>
-      {sequence.map((item) => (
-        <span class='marquee-item'>{item}<span class='marquee-sep'>✦</span></span>
-      ))}
+      {
+        sequence.map((item) => (
+          <span class='marquee-item'>
+            <span class='marquee-label'>{item}</span>
+            <span class='marquee-sep' aria-hidden='true'>/</span>
+          </span>
+        ))
+      }
     </span>
   </div>
 </div>
+
+<script>
+  let marqueeCleanup: (() => void) | null = null;
+
+  function cleanupMarquee() {
+    if (marqueeCleanup) {
+      marqueeCleanup();
+      marqueeCleanup = null;
+    }
+  }
+
+  function initMarquee() {
+    cleanupMarquee();
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const marquee = document.querySelector(".marquee") as HTMLElement | null;
+    const track = marquee?.querySelector(".marquee-track") as HTMLElement | null;
+    if (!marquee || !track) return;
+
+    const getAnim = (): Animation | undefined => track.getAnimations()[0];
+
+    let rafId: number | null = null;
+    let targetRate = 1;
+
+    const stepRate = () => {
+      const anim = getAnim();
+      if (!anim) {
+        rafId = null;
+        return;
+      }
+      const current = anim.playbackRate;
+      const diff = targetRate - current;
+      if (Math.abs(diff) < 0.015) {
+        anim.playbackRate = targetRate;
+        rafId = null;
+        return;
+      }
+      anim.playbackRate = current + diff * 0.18;
+      rafId = requestAnimationFrame(stepRate);
+    };
+
+    const setRate = (rate: number) => {
+      targetRate = rate;
+      if (!rafId) {
+        rafId = requestAnimationFrame(stepRate);
+      }
+    };
+
+    const onEnter = () => setRate(0.22);
+    const onLeave = () => setRate(1);
+
+    marquee.addEventListener("mouseenter", onEnter);
+    marquee.addEventListener("mouseleave", onLeave);
+
+    marqueeCleanup = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      marquee.removeEventListener("mouseenter", onEnter);
+      marquee.removeEventListener("mouseleave", onLeave);
+    };
+  }
+
+  let lastBody: HTMLElement | null = null;
+  function initMarqueeOnce() {
+    if (document.body === lastBody) return;
+    lastBody = document.body;
+    initMarquee();
+  }
+
+  document.addEventListener("astro:page-load", initMarqueeOnce);
+  document.addEventListener("astro:before-swap", cleanupMarquee);
+  if (document.readyState !== "loading") {
+    initMarqueeOnce();
+  }
+</script>
 
 <style>
   .marquee {
     overflow: hidden;
     background-color: var(--color-brand-navy);
     color: var(--color-brand-gold);
-    /* Pixel-dot rules instead of solid hairlines — the site's dither
+    /* Pixel-dot rules instead of solid hairlines: the site's dither
        language, in its plain static form here */
     border-top: 3px solid transparent;
     border-bottom: 3px solid transparent;
@@ -38,6 +127,7 @@ const sequence = [...items, ...items, ...items];
     padding: 14px 0;
     position: relative;
     z-index: 1;
+    user-select: none;
   }
 
   .marquee-track {
@@ -47,8 +137,10 @@ const sequence = [...items, ...items, ...items];
     will-change: transform;
   }
 
-  .marquee:hover .marquee-track {
-    animation-play-state: paused;
+  @media (prefers-reduced-motion: reduce) {
+    .marquee-track {
+      animation: none;
+    }
   }
 
   .marquee-content {
@@ -58,19 +150,31 @@ const sequence = [...items, ...items, ...items];
   }
 
   .marquee-item {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     font-family: var(--font-mono);
     font-size: var(--text-sm);
+    font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.15em;
     white-space: nowrap;
+    transition: opacity 0.25s ease, color 0.25s ease;
+  }
+
+  .marquee:hover .marquee-item {
+    opacity: 0.72;
+  }
+
+  .marquee:hover .marquee-item:hover {
+    opacity: 1;
+    color: #ffffff;
   }
 
   .marquee-sep {
-    margin: 0 1.5rem;
-    font-size: 0.7em;
-    opacity: 0.6;
+    display: inline-block;
+    margin: 0 1.4rem;
+    opacity: 0.45;
+    font-weight: 400;
   }
 
   @keyframes marquee-scroll {
@@ -79,12 +183,6 @@ const sequence = [...items, ...items, ...items];
     }
     to {
       transform: translate3d(-50%, 0, 0);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .marquee-track {
-      animation: none;
     }
   }
 </style>

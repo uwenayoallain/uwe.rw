@@ -8,6 +8,13 @@ import Navbar from "../components/Navbar.astro";
 import Marquee from "../components/Marquee.astro";
 import Footer from "../components/Footer.astro";
 import PostHog from "../components/posthog.astro";
+// The faces the first screen is set in. Preloaded so they are fetched
+// alongside the stylesheet instead of after it; the URLs are the same hashed
+// files the @fontsource CSS points at.
+import interRegular from "@fontsource/inter/files/inter-latin-400-normal.woff2?url";
+import interBold from "@fontsource/inter/files/inter-latin-700-normal.woff2?url";
+import groteskRegular from "@fontsource/space-grotesk/files/space-grotesk-latin-400-normal.woff2?url";
+import caveat from "@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2?url";
 
 interface Props {
   title: string;
@@ -18,6 +25,10 @@ const { title, description = "UWENAYO Alain Pacifique - Software Developer" } =
   Astro.props;
 // Crawlers resolve nothing: social images must be absolute.
 const ogImage = new URL("/og-image.png", Astro.site ?? Astro.url).href;
+// Home opens on the name in the hand face; every other page opens on a bold
+// Inter title.
+const isHome = Astro.url.pathname === "/";
+const preloadFonts = [interRegular, groteskRegular, isHome ? caveat : interBold];
 ---
 
 <!doctype html>
@@ -26,8 +37,21 @@ const ogImage = new URL("/og-image.png", Astro.site ?? Astro.url).href;
     <meta charset='UTF-8' />
     <meta name='description' content={description} />
     <meta name='viewport' content='width=device-width, initial-scale=1' />
-    <link rel='icon' type='image/favicon' href='/favicon.ico' />
+    <!-- Browser chrome in the page ground, per scheme; the theme script
+         below and ThemeToggle overwrite both when a theme is forced -->
+    <meta name='theme-color' media='(prefers-color-scheme: dark)' content='#030303' />
+    <meta name='theme-color' media='(prefers-color-scheme: light)' content='#F9F9F9' />
+    <link rel='icon' href='/favicon.ico' sizes='any' />
+    <link rel='icon' type='image/png' sizes='32x32' href='/favicon-32x32.png' />
+    <link rel='icon' type='image/png' sizes='16x16' href='/favicon-16x16.png' />
+    <link rel='apple-touch-icon' sizes='180x180' href='/apple-touch-icon.png' />
+    <link rel='manifest' href='/site.webmanifest' />
     <meta name='generator' content={Astro.generator} />
+    {
+      preloadFonts.map((href) => (
+        <link rel='preload' as='font' type='font/woff2' href={href} crossorigin='anonymous' />
+      ))
+    }
     <title>{title}</title>
 
     <!-- SEO / Social -->
@@ -48,21 +72,34 @@ const ogImage = new URL("/og-image.png", Astro.site ?? Astro.url).href;
 
     <PostHog />
 
-    <script is:inline>
+    <script is:inline data-astro-rerun>
       (function () {
         const theme = localStorage.getItem("theme") || "system";
+        document.documentElement.classList.remove("light", "dark");
         if (theme === "light") {
           document.documentElement.classList.add("light");
         } else if (theme === "dark") {
           document.documentElement.classList.add("dark");
         }
+        if (theme === "light" || theme === "dark") {
+          var chrome = theme === "light" ? "#F9F9F9" : "#030303";
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+            meta.setAttribute("content", chrome);
+          });
+        }
         document.documentElement.classList.add("js");
+        window.setTimeout(function () {
+          var pre = document.getElementById("preloader");
+          var preHidden = !pre || window.getComputedStyle(pre).display === "none";
+          if (preHidden) document.documentElement.classList.add("js-loaded");
+        }, 1800);
       })();
     </script>
 
     <ClientRouter />
   </head>
   <body>
+    <a href='#main-content' class='skip-link font-mono'>Skip to content</a>
     <GridBackground />
     <!-- The page frame: a rail down each side of the content column with
          hatched gutters outside, top to bottom (see global.css) -->
@@ -78,7 +115,24 @@ const ogImage = new URL("/og-image.png", Astro.site ?? Astro.url).href;
         initAnimations();
       }
 
-      document.addEventListener("astro:before-swap", cleanupAnimations);
+      document.addEventListener("astro:before-swap", (event: any) => {
+        const nextRoot = event.newDocument?.documentElement;
+        if (nextRoot) {
+          nextRoot.classList.add("js", "js-loaded");
+          if (document.documentElement.classList.contains("light")) {
+            nextRoot.classList.add("light");
+          } else if (document.documentElement.classList.contains("dark")) {
+            nextRoot.classList.add("dark");
+          }
+        }
+        if (
+          event.newDocument?.body &&
+          document.body.classList.contains("custom-cursor-disabled")
+        ) {
+          event.newDocument.body.classList.add("custom-cursor-disabled");
+        }
+        cleanupAnimations();
+      });
       document.addEventListener("astro:page-load", initAnimationsOnce);
       if (document.readyState !== "loading") {
         initAnimationsOnce();
@@ -100,33 +154,42 @@ const ogImage = new URL("/og-image.png", Astro.site ?? Astro.url).href;
       import { pixelCover, pixelUncover, clearCanvas } from "../lib/pixel-dissolve";
 
       let covered = false;
+      let transitionToken = 0;
 
       function skipTransition() {
-        return (
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-          (typeof navigator !== "undefined" && navigator.webdriver)
-        );
+        return typeof navigator !== "undefined" && navigator.webdriver;
       }
 
       document.addEventListener("astro:before-preparation", (event: any) => {
         if (skipTransition()) return;
         const canvas = document.getElementById("pixel-transition") as HTMLCanvasElement;
         if (!canvas) return;
+        const token = ++transitionToken;
         const originalLoader = event.loader;
         event.loader = async function (...args: unknown[]) {
+          if (token !== transitionToken) return;
           covered = true;
-          await pixelCover(canvas, 140);
-          await originalLoader.apply(this, args);
+          // Fetch the next page while the cover draws, not after it: the
+          // wipe then costs no time on top of the network
+          await Promise.all([pixelCover(canvas, 140), originalLoader.apply(this, args)]);
+          if (token !== transitionToken || event.signal?.aborted) return;
+          if (event.defaultPrevented && token === transitionToken) {
+            covered = false;
+            clearCanvas(canvas);
+          }
         };
       });
 
       document.addEventListener("astro:page-load", async () => {
         if (!covered) return;
+        const token = transitionToken;
         covered = false;
         const canvas = document.getElementById("pixel-transition") as HTMLCanvasElement;
         if (!canvas) return;
         await pixelUncover(canvas, 220);
-        clearCanvas(canvas);
+        if (token === transitionToken && !covered) {
+          clearCanvas(canvas);
+        }
       });
     </script>
     <slot />

@@ -50,4 +50,7 @@ export const prefersDark = () =>
     : false;
 
 export const isTouchDevice = () =>
-  typeof window !== 'undefined' ? window.matchMedia('(pointer: coarse)').matches : false;
+  typeof window !== 'undefined'
+    ? !window.matchMedia('(any-pointer: fine)').matches &&
+      window.matchMedia('(pointer: coarse)').matches
+    : false;

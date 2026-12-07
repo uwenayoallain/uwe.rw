@@ -17,9 +17,11 @@
 
 import { hexToRgb } from "./pixel-palette";
 
-const HAND_FONT = "'Caveat Variable', 'Segoe Script', cursive";
+// The same stack as --font-hand, so the raster and the text it sits on are
+// measured in one face even before Caveat has loaded
+const HAND_FONT = "'Caveat Variable', 'Caveat Fallback', 'Segoe Script', cursive";
 const HAND_WEIGHT = 700;
-const CELLS_PER_EM = 20; // coarse grid: a letter is about this many cells tall
+const CELLS_PER_EM = 20; // coarse enough to read as blocks at hero size
 const STROKE_CELLS = 0.45;
 const SHADOW_ALPHA = 0.55;
 const RESOLVE_MS = 280;
@@ -111,15 +113,23 @@ export function createPixelHand(root: HTMLElement, lineEls: HTMLElement[]): Pixe
   }
   if (lines.length === 0) return null;
   const allChars = lines.flatMap((l) => l.chars);
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  function drawChar(line: HandLine, ch: HandChar, lineRect: DOMRect, fontSize: number, cellMax: number, dpr: number) {
+  function drawChar(
+    line: HandLine,
+    ch: HandChar,
+    lineRect: DOMRect,
+    fontSize: number,
+    cellMax: number,
+    dpr: number,
+    bleedX: number,
+    bleedY: number,
+  ) {
     const r = ch.el.getBoundingClientRect();
     const styles = getComputedStyle(ch.el);
     const ink = hexToRgb(styles.getPropertyValue("--name-ink").trim()) ?? [243, 243, 243];
     const shadow = hexToRgb(styles.getPropertyValue("--name-shadow").trim()) ?? [76, 130, 192];
-    const x = r.left - lineRect.left;
-    const y = r.top - lineRect.top;
+    const x = r.left - lineRect.left + bleedX;
+    const y = r.top - lineRect.top + bleedY;
     // The em box sits centred in the inline-block char; half-leading above
     const emTop = y + (r.height - fontSize) / 2;
     const cx = x + r.width / 2;
@@ -145,8 +155,9 @@ export function createPixelHand(root: HTMLElement, lineEls: HTMLElement[]): Pixe
     }
 
     // A tile on the shared grid (multiples of the cell from the line's left
-    // edge), padded so the tilt cannot clip
-    const pad = cell * 2;
+    // edge), generously padded so slanted cursive ascenders (like 'd' in
+    // "hard") and their pixel shadow never clip at the glyph box edge
+    const pad = Math.max(cell * 3, Math.ceil(fontSize * 0.3));
     const tx = Math.floor((x - pad) / cell) * cell;
     const ty = Math.floor((y - pad) / cell) * cell;
     const tw = Math.ceil((r.width + pad * 2) / cell) + 1;
@@ -164,7 +175,7 @@ export function createPixelHand(root: HTMLElement, lineEls: HTMLElement[]): Pixe
     bctx.font = font;
     bctx.textBaseline = "top";
     bctx.lineJoin = "round";
-    bctx.lineWidth = STROKE_CELLS * cell;
+    bctx.lineWidth = Math.max(0.85, STROKE_CELLS * cell);
     bctx.strokeStyle = "#000";
     bctx.fillStyle = "#000";
     bctx.strokeText(ch.glyph, x, baseline);
@@ -215,16 +226,24 @@ export function createPixelHand(root: HTMLElement, lineEls: HTMLElement[]): Pixe
     const w = Math.ceil(lineRect.width);
     const h = Math.ceil(lineRect.height);
     if (w === 0 || h === 0) return;
-    if (line.canvas.width !== Math.floor(w * dpr) || line.canvas.height !== Math.floor(h * dpr)) {
-      line.canvas.width = Math.floor(w * dpr);
-      line.canvas.height = Math.floor(h * dpr);
+    const fontSize = parseFloat(getComputedStyle(line.el).fontSize);
+    const bleedX = Math.ceil(fontSize * 0.35);
+    const bleedY = Math.ceil(fontSize * 0.24);
+    const cw = w + bleedX * 2;
+    const chH = h + bleedY * 2;
+    line.canvas.style.left = `${-bleedX}px`;
+    line.canvas.style.top = `${-bleedY}px`;
+    line.canvas.style.width = `${cw}px`;
+    line.canvas.style.height = `${chH}px`;
+    if (line.canvas.width !== Math.floor(cw * dpr) || line.canvas.height !== Math.floor(chH * dpr)) {
+      line.canvas.width = Math.floor(cw * dpr);
+      line.canvas.height = Math.floor(chH * dpr);
     }
     const ctx = line.ctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, line.canvas.width, line.canvas.height);
-    const fontSize = parseFloat(getComputedStyle(line.el).fontSize);
     const cellMax = Math.max(2, Math.round(fontSize / CELLS_PER_EM));
-    for (const ch of line.chars) drawChar(line, ch, lineRect, fontSize, cellMax, dpr);
+    for (const ch of line.chars) drawChar(line, ch, lineRect, fontSize, cellMax, dpr, bleedX, bleedY);
   }
 
   const redraw = () => lines.forEach(drawLine);
@@ -253,13 +272,6 @@ export function createPixelHand(root: HTMLElement, lineEls: HTMLElement[]): Pixe
   let resolved = false;
   const resolve = (target: 0 | 1, pointerX: number) => {
     resolved = target === 1;
-    if (reduced) {
-      allChars.forEach((ch) => {
-        ch.res = ch.target = target;
-      });
-      redraw();
-      return;
-    }
     let origin = 0;
     let best = Infinity;
     allChars.forEach((ch, i) => {
@@ -280,13 +292,18 @@ export function createPixelHand(root: HTMLElement, lineEls: HTMLElement[]): Pixe
   };
 
   const cleanups: (() => void)[] = [];
-  if (window.matchMedia("(pointer: fine)").matches) {
+  if (window.matchMedia("(any-pointer: fine)").matches) {
     const onEnter = (e: MouseEvent) => resolve(1, e.clientX);
+    const onMove = (e: MouseEvent) => {
+      if (!resolved) resolve(1, e.clientX);
+    };
     const onLeave = (e: MouseEvent) => resolve(0, e.clientX);
     root.addEventListener("mouseenter", onEnter);
+    root.addEventListener("mousemove", onMove, { passive: true });
     root.addEventListener("mouseleave", onLeave);
     cleanups.push(() => {
       root.removeEventListener("mouseenter", onEnter);
+      root.removeEventListener("mousemove", onMove);
       root.removeEventListener("mouseleave", onLeave);
     });
   } else {

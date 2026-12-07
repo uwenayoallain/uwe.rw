@@ -1,252 +1,245 @@
 ---
 import { services } from "../data/services";
+import { projects } from "../data/projects";
+
+const projectBySlug = new Map(projects.map((p) => [p.slug, p]));
+
+const servicesWithProof = services.map((service) => ({
+  service,
+  proofProjects: service.proof
+    .map((slug) => projectBySlug.get(slug))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p)),
+}));
 ---
 
-<section id="services" class="section services">
-    <div class="container">
-        <div class="section-header fade-up">
-            <span class="section-eyebrow font-mono">02 — Services</span>
-            <h2 class="section-title">What I build</h2>
-        </div>
-
-        <div class="services-list">
-            {
-                services.map((service) => (
-                    <a
-                        href={`/services#${service.slug}`}
-                        class="service-item"
-                    >
-                        <div class="service-id">{service.id}</div>
-                        <div class="service-content">
-                            <h3 class="service-title">{service.title}</h3>
-                            <p class="service-description">
-                                {service.lead}
-                            </p>
-                        </div>
-                        <div class="service-icon">
-                            <svg
-                                width="24"
-                                height="24"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                xmlns="http://www.w3.org/2000/svg"
-                            >
-                                <path
-                                    d="M7 17L17 7M17 7H7M17 7V17"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                />
-                            </svg>
-                        </div>
-                    </a>
-                ))
-            }
-        </div>
+<section id='services' class='section services'>
+  <div class='container'>
+    <div class='section-header fade-up'>
+      <span class='pixel-rule' aria-hidden='true'></span>
+      <span class='section-eyebrow font-mono'>02 / Services</span>
+      <h2 class='section-title'>What I build</h2>
     </div>
+
+    <div class='services-list'>
+      {
+        servicesWithProof.map(({ service, proofProjects }) => (
+          <article class='service-item'>
+            <span class='service-id font-mono text-muted'>{service.id}</span>
+
+            <div class='service-content'>
+              <h3 class='service-title'>
+                <a href={`/services#${service.slug}`} class='service-title-link'>
+                  {service.title}
+                </a>
+              </h3>
+              <p class='service-description text-muted'>{service.lead}</p>
+              <p class='service-proof font-mono'>
+                <span class='proof-label text-muted'>Backed by:</span>
+                {proofProjects.map((p, i) => (
+                  <>
+                    <a href={`/projects/${p.slug}`} class='proof-link'>{p.title}</a>
+                    {i < proofProjects.length - 1 && <span class='proof-sep text-muted' aria-hidden='true'>·</span>}
+                  </>
+                ))}
+              </p>
+            </div>
+
+            <a
+              href={`/services#${service.slug}`}
+              class='service-icon'
+              aria-label={`Inspect ${service.title}`}>
+              <span class='service-arrow font-mono' aria-hidden='true'>&nearr;</span>
+            </a>
+          </article>
+        ))
+      }
+    </div>
+  </div>
 </section>
 
 <style>
-    .services {
-        padding: var(--space-2xl) 0;
-    }
+  .services {
+    padding: clamp(4rem, 7vw, 6.5rem) 0;
+  }
 
-    .section-header {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-xs);
-        margin-bottom: var(--space-xl);
-        padding-bottom: var(--space-md);
-        border-bottom: 2px solid transparent;
-        border-image: var(--pixel-rule) 2;
-    }
+  .section-header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin-bottom: clamp(2.25rem, 4.5vw, 3.75rem);
+    padding-bottom: var(--space-md);
+    border-bottom: 2px solid transparent;
+    position: relative;
+  }
 
-    .section-eyebrow {
-        font-size: var(--text-sm);
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--color-accent);
-    }
+  .section-eyebrow {
+    font-size: var(--text-sm);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
 
-    .section-title {
-        font-size: var(--text-3xl);
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        line-height: 1;
-    }
+  .section-title {
+    font-size: clamp(2.35rem, 5.5vw, 4.75rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.02;
+  }
 
-    .services-list {
-        display: flex;
-        flex-direction: column;
-    }
+  .services-list {
+    display: flex;
+    flex-direction: column;
+  }
 
+  .service-item {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+    gap: var(--space-lg);
+    align-items: flex-start;
+    margin-inline: -16px;
+    padding: clamp(1.5rem, 3vw, 2.25rem) 16px;
+    border-top: 1px solid var(--color-border);
+    transition: background-color 0.3s ease;
+    color: inherit;
+    border-radius: 2px;
+  }
+
+  .service-item:last-child {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .service-item:hover {
+    background-color: var(--color-surface);
+  }
+
+  .service-id {
+    font-size: var(--text-sm);
+    letter-spacing: 0.1em;
+    padding-top: 0.25rem;
+    transition: color 0.25s ease;
+  }
+
+  .service-item:hover .service-id,
+  .service-item:focus-within .service-id {
+    color: var(--color-accent);
+  }
+
+  .service-content {
+    min-width: 0;
+  }
+
+  .service-title {
+    font-size: clamp(1.65rem, 3vw, 2.35rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin: 0 0 var(--space-xs);
+    line-height: 1.15;
+  }
+
+  .service-title-link {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.25s ease;
+  }
+
+  .service-item:hover .service-title-link,
+  .service-title-link:focus-visible {
+    color: var(--color-accent);
+  }
+
+  .service-description {
+    font-size: var(--text-base);
+    max-width: 58ch;
+    margin: 0 0 var(--space-sm);
+    line-height: 1.55;
+  }
+
+  .service-proof {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    font-size: var(--text-xs);
+    margin: 0;
+  }
+
+  .proof-label {
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .proof-link {
+    color: var(--color-text);
+    text-decoration: none;
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: 1px;
+    transition: color 0.25s ease, border-color 0.25s ease;
+  }
+
+  .proof-link:hover,
+  .proof-link:focus-visible {
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+  }
+
+  .service-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-muted);
+    transition: color 0.3s var(--ease-out-expo),
+                transform 0.3s var(--ease-out-expo);
+  }
+
+  .service-arrow {
+    font-size: 1.1rem;
+    line-height: 1;
+    padding-top: 0.35rem;
+  }
+
+  .service-item:hover .service-icon,
+  .service-icon:focus-visible {
+    color: var(--color-accent);
+    transform: translate(3px, -3px);
+  }
+
+  .service-title-link:focus-visible,
+  .proof-link:focus-visible,
+  .service-icon:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+    border-radius: 2px;
+  }
+
+  @media (max-width: 768px) {
     .service-item {
-        display: grid;
-        grid-template-columns: 1fr 3fr 1fr;
-        align-items: flex-start;
-        padding: var(--space-lg) var(--space-md);
-        border-top: 1px solid var(--color-border);
-        transition: background-color 0.3s ease, border-color 0.4s ease, transform 0.16s ease;
-        text-decoration: none;
-        color: inherit;
-        border-radius: var(--radius-sm);
-        position: relative;
-        overflow: hidden;
-        --service-spotlight: rgba(244, 214, 25, 0.04);
-    }
-
-    :global(html.light) .service-item {
-        --service-spotlight: rgba(27, 72, 123, 0.04);
-    }
-
-    .service-item::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: radial-gradient(350px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), var(--service-spotlight), transparent 80%);
-        opacity: 0;
-        transition: opacity 0.4s ease;
-        pointer-events: none;
-        z-index: 5;
-        border-radius: var(--radius-sm);
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-        .service-item:hover::before {
-            opacity: 1;
-        }
-    }
-
-    .service-item:active {
-        transform: scale(0.98);
-    }
-
-    .service-item:last-child {
-        border-bottom: 1px solid var(--color-border);
-    }
-
-    .service-item:hover {
-        background-color: var(--color-surface-hover);
+      grid-template-columns: 1fr;
+      gap: var(--space-xs);
+      margin-inline: 0;
+      padding: var(--space-md) 0;
     }
 
     .service-id {
-        font-family: var(--font-mono);
-        font-size: var(--text-sm);
-        color: var(--color-text-muted);
-        padding-left: 0;
-        transition: color var(--duration-fast) var(--ease-out-quart);
-    }
-
-    .service-item:hover .service-id {
-        color: var(--color-accent);
-    }
-
-    .service-title {
-        font-size: var(--text-2xl);
-        font-weight: 500;
-        margin-bottom: var(--space-xs);
-        transition: transform var(--duration-base) var(--ease-out-expo);
-    }
-
-    .service-item:hover .service-title {
-        transform: translateX(var(--space-xs));
-    }
-
-    .service-description {
-        font-size: var(--text-base);
-        color: var(--color-text-muted);
-        max-width: 500px;
+      padding-top: 0;
     }
 
     .service-icon {
-        display: flex;
-        justify-content: flex-end;
-        padding-right: 0;
-        opacity: 0;
-        transform: translateX(-10px);
-        transition:
-            opacity var(--duration-fast) var(--ease-out-quart),
-            transform var(--duration-fast) var(--ease-out-quart);
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .service-item,
+    .service-id,
+    .service-title-link,
+    .proof-link,
+    .service-icon {
+      transition: none;
     }
 
-    .service-item:hover .service-icon {
-        opacity: 1;
-        transform: translateX(0);
+    .service-item:hover .service-icon,
+    .service-icon:focus-visible {
+      transform: none;
     }
-
-    @media (max-width: 768px) {
-        .service-item {
-            grid-template-columns: auto 1fr;
-            gap: var(--space-md);
-            padding: var(--space-md) var(--space-sm);
-        }
-
-        .service-id {
-            grid-row: 1;
-            padding-left: 0;
-        }
-
-        .service-content {
-            grid-column: 2;
-            grid-row: 1 / span 2;
-        }
-
-        .service-icon {
-            display: none;
-        }
-
-        .service-title {
-            font-size: var(--text-xl);
-        }
-    }
+  }
 </style>
-
-<script>
-    let cleanupFns: (() => void)[] = [];
-
-    function cleanupSpotlights() {
-        cleanupFns.forEach((fn) => fn());
-        cleanupFns = [];
-    }
-
-    function initSpotlights() {
-        cleanupSpotlights();
-
-        const hasFinePointer = window.matchMedia("(pointer: fine)").matches;
-        if (!hasFinePointer) return;
-
-        const items = document.querySelectorAll(".service-item");
-        items.forEach((item) => {
-            const handleMouseMove = (e: MouseEvent) => {
-                const rect = item.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
-                (item as HTMLElement).style.setProperty("--mouse-x", `${x}px`);
-                (item as HTMLElement).style.setProperty("--mouse-y", `${y}px`);
-            };
-            item.addEventListener("mousemove", handleMouseMove as EventListener, {
-                passive: true,
-            });
-            cleanupFns.push(() =>
-                item.removeEventListener("mousemove", handleMouseMove as EventListener),
-            );
-        });
-    }
-
-    let lastBody: HTMLElement | null = null;
-    function initOnce() {
-        if (document.body === lastBody) return;
-        lastBody = document.body;
-        initSpotlights();
-    }
-
-    document.addEventListener("astro:page-load", initOnce);
-    document.addEventListener("astro:before-swap", cleanupSpotlights);
-    if (document.readyState !== "loading") {
-        initOnce();
-    }
-</script>

@@ -6,14 +6,43 @@
 * {
   margin: 0;
   padding: 0;
+}
+
+*:not(svg, svg *) {
   font: inherit;
 }
 
 html {
+  /* The grey flash on tap is the browser's own press feedback; every
+     tappable element has an :active state instead (see global.css) */
+  -webkit-tap-highlight-color: transparent;
+  /* No font inflation when a phone turns to landscape */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Keep the scrollbar's space when scrolling is locked (the about shell),
+     so the page does not shift sideways under it */
+  scrollbar-gutter: stable;
 }
 
 body {
   min-height: 100vh;
+  /* The small viewport: what is visible with the browser chrome showing */
+  min-height: 100svh;
+}
+
+/* Controls never double-tap-zoom, so the browser can skip the click delay */
+a,
+button,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+/* A long press on a control should not select its label; content stays
+   selectable */
+button,
+[role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 img, picture, svg, video {

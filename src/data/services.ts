@@ -28,7 +28,7 @@ export const services: Service[] = [
       "React 19 with TanStack",
       "Service workers and offline caching",
     ],
-    proof: ["the-records-app", "chessgod"],
+    proof: ["the-records-app", "chessgod", "thegreatcms"],
   },
   {
     id: "02",

@@ -7,213 +7,354 @@ import { shouldShowPost } from "../../config/site";
 import { postCovers } from "../../data/post-covers";
 
 const posts = (await getCollection("posts"))
-    .filter((post) => shouldShowPost(post.data.draft))
-    .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+  .filter((post) => shouldShowPost(post.data.draft))
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 ---
 
 <Layout
-    title="Writing | UWENAYO Alain Pacifique"
-    description="Build logs and notes from UWENAYO Alain Pacifique's projects.">
-    <main class="blog-page">
-        <PageHero
-            eyebrow="04 — Writing"
-            title="Writing"
-            subtitle="Build logs from the projects: what was tried, what was measured, and what got cut."
-        />
+  title="Writing | UWENAYO Alain Pacifique"
+  description="Build logs and notes from UWENAYO Alain Pacifique's projects."
+>
+  <main class="blog-page" id="main-content" tabindex="-1">
+    <PageHero
+      eyebrow="04 / Writing"
+      title="Writing"
+      subtitle="Build logs from the projects: what was tried, what was measured, and what got cut."
+    />
 
-        <section class="blog-list-section section">
-            <div class="container">
-                {
-                    posts.length > 0 ? (
-                        <div class="blog-grid">
-                            {posts.map((post) => {
-                                const Cover = postCovers[post.id];
-                                return (
-                                <a
-                                    href={`/blog/${post.id}/`}
-                                    class="blog-card fade-up cv-hover"
-                                    data-post-slug={post.id}
-                                >
-                                    <div class="blog-image-container" data-pixel-reveal>
-                                        {Cover && <Cover class="blog-image" />}
-                                        {!Cover && post.data.heroImage && (
-                                            <Image
-                                                src={post.data.heroImage}
-                                                alt={post.data.title}
-                                                class={`blog-image ${post.data.heroImageDark ? "light-mode-image" : ""}`}
-                                                width={600}
-                                                loading="lazy"
-                                            />
-                                        )}
-                                        {!Cover && post.data.heroImageDark && (
-                                            <Image
-                                                src={post.data.heroImageDark}
-                                                alt={post.data.title}
-                                                class="blog-image dark-mode-image"
-                                                width={600}
-                                                loading="lazy"
-                                            />
-                                        )}
-                                    </div>
-                                    <div class="blog-content">
-                                        <div class="blog-meta">
-                                            <span class="blog-date">
-                                                {post.data.pubDate.toLocaleDateString(
-                                                    "en-US",
-                                                    {
-                                                        year: "numeric",
-                                                        month: "long",
-                                                        day: "numeric",
-                                                    },
-                                                )}
-                                            </span>
-                                            <span class="blog-tag">
-                                                {post.data.tags[0]}
-                                            </span>
-                                            {post.data.draft && (
-                                                <span class="draft-tag">Local draft</span>
-                                            )}
-                                        </div>
-                                        <h2 class="blog-title">
-                                            {post.data.title}
-                                        </h2>
-                                        <p class="blog-description">
-                                            {post.data.description}
-                                        </p>
-                                    </div>
-                                </a>
-                                );
-                            })}
-                        </div>
-                    ) : (
-                        <div class="empty-state fade-up">
-                            <p class="empty-label font-mono">Nothing published yet</p>
-                            <p>The first build log is in draft. The <a href="/works">work</a> is the better read for now.</p>
-                        </div>
-                    )
-                }
+    <section class="blog-list-section section">
+      <div class="container">
+        {
+          posts.length > 0 ? (
+            <div class="blog-ledger">
+              {posts.map((post, index) => {
+                const Cover = postCovers[post.id];
+                const idx = String(index + 1).padStart(2, "0");
+                const formattedDate = post.data.pubDate.toLocaleDateString("en-US", {
+                  year: "numeric",
+                  month: "short",
+                  day: "2-digit",
+                });
+                return (
+                  <a
+                    href={`/blog/${post.id}/`}
+                    class="blog-card fade-up cv-hover"
+                    data-post-slug={post.id}
+                  >
+                    <div class="blog-image-container">
+                      {Cover && <Cover class="blog-image" />}
+                      {!Cover && post.data.heroImage && (
+                        <Image
+                          src={post.data.heroImage}
+                          alt={post.data.title}
+                          class={`blog-image ${post.data.heroImageDark ? "light-mode-image" : ""}`}
+                          width={600}
+                          loading="lazy"
+                        />
+                      )}
+                      {!Cover && post.data.heroImageDark && (
+                        <Image
+                          src={post.data.heroImageDark}
+                          alt={post.data.title}
+                          class="blog-image dark-mode-image"
+                          width={600}
+                          loading="lazy"
+                        />
+                      )}
+                    </div>
+
+                    <div class="blog-info">
+                      <div class="blog-meta-line font-mono">
+                        <span class="blog-index">{idx}</span>
+                        <span class="blog-meta">
+                          {post.data.tags[0]} · {formattedDate}
+                          {post.data.draft && <span class="blog-draft"> · Draft</span>}
+                        </span>
+                      </div>
+                      <h2 class="blog-title">{post.data.title}</h2>
+                      <p class="blog-description">{post.data.description}</p>
+                    </div>
+
+                    <span class="blog-arrow font-mono" aria-hidden="true">&rarr;</span>
+                  </a>
+                );
+              })}
             </div>
-        </section>
-    </main>
+          ) : (
+            <div class="empty-state fade-up">
+              <div class="empty-ledger-head font-mono">
+                <span class="empty-idx">01 / STATUS</span>
+                <span class="empty-label">Nothing published yet</span>
+              </div>
+              <p class="empty-copy">
+                The first build log is in draft. The{" "}
+                <a href="/works">shipped work</a> is the better read for now.
+              </p>
+            </div>
+          )
+        }
+      </div>
+    </section>
+  </main>
 </Layout>
 
 <script>
-    document.addEventListener("astro:page-load", () => {
-        document.querySelectorAll(".blog-card").forEach((card) => {
-            card.addEventListener("click", () => {
-                window.posthog?.capture("blog_post_opened", {
-                    post_slug: (card as HTMLElement).dataset.postSlug,
-                });
-            }, { once: true });
-        });
+  let blogController: AbortController | null = null;
+  let lastBlogBody: HTMLElement | null = null;
+
+  function cleanupBlogIndex() {
+    if (blogController) {
+      blogController.abort();
+      blogController = null;
+    }
+    lastBlogBody = null;
+  }
+
+  function initBlogIndex() {
+    if (document.body === lastBlogBody) return;
+    lastBlogBody = document.body;
+
+    if (blogController) {
+      blogController.abort();
+    }
+    blogController = new AbortController();
+    const { signal } = blogController;
+
+    document.querySelectorAll(".blog-card").forEach((card) => {
+      card.addEventListener(
+        "click",
+        () => {
+          window.posthog?.capture("blog_post_opened", {
+            post_slug: (card as HTMLElement).dataset.postSlug,
+          });
+        },
+        { once: true, signal },
+      );
     });
+  }
+
+  document.addEventListener("astro:before-swap", cleanupBlogIndex);
+  document.addEventListener("astro:page-load", initBlogIndex);
+  if (document.readyState !== "loading") {
+    initBlogIndex();
+  }
 </script>
 
 <style>
-    .blog-page {
-        padding-top: var(--space-3xl);
-    }
+  .blog-page {
+    padding-top: clamp(7rem, 11vw, 9.5rem);
+  }
 
-    .empty-state {
-        min-height: 40vh;
-        padding: var(--space-3xl) 0;
-        color: var(--color-text-muted);
-    }
+  .empty-state {
+    margin: var(--space-xl) 0 var(--space-2xl);
+    padding: var(--space-xl) 0;
+    border-top: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+  }
 
-    .empty-state a {
-        color: var(--color-text);
-        text-decoration: underline;
-        text-underline-offset: 3px;
-    }
+  .empty-ledger-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: var(--space-sm);
+    font-size: var(--text-xs);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
 
-    .empty-label {
-        margin-bottom: var(--space-xs);
-        color: var(--color-accent);
-        font-size: var(--text-sm);
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-    }
+  .empty-idx {
+    color: var(--color-accent);
+    font-weight: 700;
+  }
 
-    .blog-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: var(--space-2xl);
-        padding: var(--space-3xl) 0;
-    }
+  .empty-label {
+    color: var(--color-text);
+    font-weight: 600;
+  }
 
+  .empty-copy {
+    margin: 0;
+    font-size: var(--text-base);
+    line-height: 1.6;
+  }
+
+  .empty-state a {
+    color: var(--color-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .blog-ledger {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-lg) 0 clamp(4rem, 7vw, 6.5rem);
+  }
+
+  .blog-card {
+    display: grid;
+    grid-template-columns: minmax(240px, 340px) minmax(0, 1fr) auto;
+    gap: var(--space-lg);
+    align-items: center;
+    margin-inline: -16px;
+    padding: var(--space-lg) 16px;
+    border-top: 1px solid var(--color-border);
+    border-radius: 2px;
+    text-decoration: none;
+    color: var(--color-text);
+    transition: background-color 0.3s ease;
+  }
+
+  .blog-card:hover,
+  .blog-card:focus-visible {
+    background: var(--color-surface);
+  }
+
+  .blog-card:last-child {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .blog-card:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+    border-radius: 2px;
+  }
+
+  .blog-image-container {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border-radius: 2px;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    position: relative;
+    transition: border-color var(--duration-hover) ease;
+  }
+
+  .blog-card:hover .blog-image-container,
+  .blog-card:focus-visible .blog-image-container {
+    border-color: var(--color-accent);
+  }
+
+  .blog-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .blog-info {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    min-width: 0;
+  }
+
+  .blog-meta-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+
+  .blog-index {
+    font-size: var(--text-xs);
+    color: var(--color-accent);
+    letter-spacing: 0.14em;
+    flex-shrink: 0;
+  }
+
+  .blog-meta {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .blog-draft {
+    color: var(--color-accent);
+  }
+
+  .blog-title {
+    font-size: clamp(1.35rem, 2.2vw, 2rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin: 0;
+    transition: color var(--duration-hover) ease;
+  }
+
+  .blog-card:hover .blog-title,
+  .blog-card:focus-visible .blog-title {
+    color: var(--color-accent);
+  }
+
+  .blog-description {
+    font-size: var(--text-base);
+    color: var(--color-text-muted);
+    line-height: 1.55;
+    margin: 0;
+    max-width: 58ch;
+  }
+
+  .blog-arrow {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    transition: transform 0.3s var(--ease-out-expo), color 0.25s ease;
+    flex-shrink: 0;
+  }
+
+  .blog-card:hover .blog-arrow,
+  .blog-card:focus-visible .blog-arrow {
+    color: var(--color-accent);
+    transform: translateX(4px);
+  }
+
+  @media (max-width: 768px) {
     .blog-card {
-        display: block;
-        text-decoration: none;
-        color: var(--color-text);
-        transition: transform var(--duration-base) var(--ease-out-expo);
-    }
-
-    .blog-card:hover {
-        transform: translateY(-5px);
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-md);
+      align-items: start;
+      margin-inline: 0;
+      padding: var(--space-md) 0;
     }
 
     .blog-image-container {
-        width: 100%;
-        aspect-ratio: 16/10;
-        overflow: hidden;
-        position: relative;
-        border-radius: var(--radius-sm);
-        margin-bottom: var(--space-md);
-        background: var(--color-surface);
+      grid-column: 1 / -1;
     }
 
-    .blog-image {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        transition: transform 0.7s var(--ease-out-expo);
+    .blog-info {
+      grid-column: 1;
     }
 
-    .blog-card:hover .blog-image {
-        transform: scale(1.05);
+    .blog-arrow {
+      grid-column: 2;
+      padding-top: 0.1rem;
+    }
+  }
+
+  @media (min-width: 769px) and (max-width: 1024px) {
+    .blog-card {
+      grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) auto;
+      gap: var(--space-md);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .blog-card,
+    .blog-image-container,
+    .blog-title,
+    .blog-arrow {
+      transition: none;
     }
 
-    .blog-meta {
-        display: flex;
-        gap: var(--space-sm);
-        font-family: var(--font-mono);
-        font-size: var(--text-sm);
-        color: var(--color-text-muted);
-        margin-bottom: var(--space-xs);
-        text-transform: uppercase;
+    .blog-card:hover .blog-arrow,
+    .blog-card:focus-visible .blog-arrow {
+      transform: none;
     }
-
-    .draft-tag {
-        color: var(--color-accent);
-    }
-
-    .blog-title {
-        font-size: var(--text-2xl);
-        font-weight: 700;
-        margin-bottom: var(--space-sm);
-        line-height: 1.2;
-    }
-
-    .blog-description {
-        font-size: var(--text-base);
-        color: var(--color-text-muted);
-        line-height: 1.6;
-    }
-
-    @media (max-width: 768px) {
-        .blog-grid {
-            grid-template-columns: 1fr;
-        }
-    }
-
-    /* Tablet (769–1024px): keep 2 columns, shrink the 128px desktop gap and the
-       192px vertical padding. Desktop ≥1025px is untouched. */
-    @media (min-width: 769px) and (max-width: 1024px) {
-        .blog-grid {
-            gap: var(--space-lg);
-            padding: var(--space-2xl) 0;
-        }
-    }
+  }
 </style>

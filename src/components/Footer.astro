@@ -61,6 +61,8 @@ const currentYear = new Date().getFullYear();
                   type='text'
                   name='name'
                   id='name'
+                  autocomplete='name'
+                  enterkeyhint='next'
                   placeholder=' '
                   aria-label='Name'
                   required
@@ -75,6 +77,9 @@ const currentYear = new Date().getFullYear();
                   type='email'
                   name='email'
                   id='email'
+                  autocomplete='email'
+                  autocapitalize='none'
+                  enterkeyhint='next'
                   placeholder=' '
                   aria-label='Email'
                   required
@@ -96,8 +101,9 @@ const currentYear = new Date().getFullYear();
                 <label for='message' class='form-label font-mono'>Message</label>
                 <span class='field-rule' aria-hidden='true'></span>
               </div>
-              <button type='submit' class='submit-btn magnetic-link'>
-                Send message
+              <button type='submit' class='submit-btn font-mono'>
+                <span>Send message</span>
+                <span class='arrow' aria-hidden='true'>&rarr;</span>
               </button>
             </div>
           </form>
@@ -115,8 +121,8 @@ const currentYear = new Date().getFullYear();
             </p>
           </div>
 
-          <div class='error-message font-mono hidden'>
-            <span class='form-prompt'>&rsaquo;</span> send failed — try again, or mail hello@uwe.rw
+          <div class='error-message font-mono hidden' role='alert' aria-live='polite'>
+            <span class='form-prompt'>&rsaquo;</span> send failed: try again, or mail hello@uwe.rw
           </div>
         </div>
       </div>
@@ -131,8 +137,8 @@ const currentYear = new Date().getFullYear();
                   target='_blank'
                   rel='noopener noreferrer'
                   class='footer-link'
-                  data-link-index={i}
-                  aria-label={`${link.label} — ${link.name}`}>
+                  aria-label={`${link.label} · ${link.name}`}
+                  data-link-index={i}>
                   <span class='link-index font-mono'>
                     {String(i + 1).padStart(2, "0")}
                   </span>
@@ -155,13 +161,16 @@ const currentYear = new Date().getFullYear();
             <div class='copyright text-muted font-mono'>
               &copy; {currentYear} UWENAYO Alain Pacifique.
             </div>
+            <div class='footer-location text-muted font-mono'>
+              Kigali, Rwanda
+            </div>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Signal horizon — layered waveforms drifting at the footer's base -->
+  <!-- Signal horizon: layered waveforms drifting at the footer's base -->
   <div class='footer-horizon'>
     <canvas id='horizon-canvas' aria-hidden='true'></canvas>
   </div>
@@ -178,8 +187,13 @@ const currentYear = new Date().getFullYear();
   let splitCta: SplitType | null = null;
   let ctaHand: PixelHand | null = null;
   let ctaScrollTrigger: ScrollTrigger | null = null;
+  let ctaAnimation: gsap.core.Tween | null = null;
+  let charResetTimers: number[] = [];
+  let errorHideTimer: number | null = null;
+  let lastBody: HTMLElement | null = null;
+  let preloaderDoneHandler: (() => void) | null = null;
 
-  // Signal Horizon — layered waveforms drifting at the footer's base, resolved
+  // Signal Horizon: layered waveforms drifting at the footer's base, resolved
   // onto a dot-matrix grid: everything is drawn as discrete squares, never
   // smooth strokes, echoing the site's pixel-dissolve identity.
   const CELL = 9; // grid pitch
@@ -191,6 +205,10 @@ const currentYear = new Date().getFullYear();
   let horizonRafId: number | null = null;
   let canvasResizeObserver: ResizeObserver | null = null;
   let themeObserver: MutationObserver | null = null;
+  let schemeMedia: MediaQueryList | null = null;
+  let schemeListener: (() => void) | null = null;
+  let reducedMotionMedia: MediaQueryList | null = null;
+  let reducedMotionListener: (() => void) | null = null;
   let footerObserver: IntersectionObserver | null = null;
   let mouseListener: ((e: MouseEvent) => void) | null = null;
   let mouseLeaveListener: (() => void) | null = null;
@@ -201,6 +219,8 @@ const currentYear = new Date().getFullYear();
   let time = 0;
   let mouseX = -9999;
   let targetMouseX = -9999;
+  let mouseStrength = 0;
+  let targetMouseStrength = 0;
   let isFooterVisible = false;
 
   interface Wave {
@@ -224,12 +244,12 @@ const currentYear = new Date().getFullYear();
       wave.baseY +
       Math.sin(x * wave.k1 + time * wave.speed1 + wave.phase1) * wave.amp1 +
       Math.sin(x * wave.k2 - time * wave.speed2 + wave.phase2) * wave.amp2;
-    if (mouseX !== -9999) {
+    if (mouseStrength > 0.005 && mouseX !== -9999) {
       // The signal peaks toward the cursor: a tall, narrow rise that falls
       // off fast, so only the columns under the pointer build into a
       // mountain. Quantising the result makes them step up a row at a time.
       const dx = x - mouseX;
-      const peak = Math.exp(-(dx * dx) / (2 * 78 * 78)) * 78 * wave.mouseDepth;
+      const peak = Math.exp(-(dx * dx) / (2 * 96 * 96)) * 96 * wave.mouseDepth * mouseStrength;
       y -= peak;
     }
     return y;
@@ -264,25 +284,29 @@ const currentYear = new Date().getFullYear();
   }
 
   function generateScene(width: number, height: number) {
-    const isLight = document.documentElement.classList.contains("light");
+    const root = document.documentElement;
+    const isLight =
+      root.classList.contains("light") ||
+      (!root.classList.contains("dark") &&
+        window.matchMedia("(prefers-color-scheme: light)").matches);
 
     // Brand ink: light mode needs deeper tones to read on the pale bg
     let navy = isLight ? [27, 72, 123] : [76, 130, 192];
     let gold = isLight ? [196, 166, 14] : [244, 214, 25];
 
-    // Time-of-day tint: the horizon quietly follows the visitor's clock —
+    // Time-of-day tint: the horizon quietly follows the visitor's clock:
     // blush dawn, golden dusk, deep navy night.
     const hour = new Date().getHours();
     let tone: number[] | null = null;
     let amount = 0;
     if (hour >= 5 && hour < 9) {
-      tone = [234, 202, 175]; // dawn — brand blush
+      tone = [234, 202, 175]; // dawn: brand blush
       amount = 0.16;
     } else if (hour >= 17 && hour < 21) {
-      tone = [244, 214, 25]; // dusk — brand gold
+      tone = [244, 214, 25]; // dusk: brand gold
       amount = 0.16;
     } else if (hour >= 21 || hour < 5) {
-      tone = isLight ? [27, 72, 123] : [10, 22, 44]; // night — navy depths
+      tone = isLight ? [27, 72, 123] : [10, 22, 44]; // night: navy depths
       amount = 0.24;
     }
     if (tone) {
@@ -313,7 +337,7 @@ const currentYear = new Date().getFullYear();
       speed2: d.speed * 1.6,
       phase1: rand() * Math.PI * 2,
       phase2: rand() * Math.PI * 2,
-      mouseDepth: (i + 1) / defs.length,
+      mouseDepth: 0.55 + (i / Math.max(1, defs.length - 1)) * 0.45,
       color: d.color,
       lineAlpha: d.line,
       fillAlpha: d.fill,
@@ -334,13 +358,13 @@ const currentYear = new Date().getFullYear();
     for (let r = 0; r < rows; r++) {
       const t = ((r + 0.5) * CELL) / height;
       rowFade[r] =
-        t >= 0.7
+        t >= 0.65
           ? 1
-          : t >= 0.48
-            ? 0.7 + ((t - 0.48) / 0.22) * 0.3
-            : t >= 0.28
-              ? 0.25 + ((t - 0.28) / 0.2) * 0.45
-              : (t / 0.28) * 0.25;
+          : t >= 0.42
+            ? 0.72 + ((t - 0.42) / 0.23) * 0.28
+            : t >= 0.2
+              ? 0.38 + ((t - 0.2) / 0.22) * 0.34
+              : 0.16 + (t / 0.2) * 0.22;
     }
 
   }
@@ -411,6 +435,16 @@ const currentYear = new Date().getFullYear();
       themeObserver.disconnect();
       themeObserver = null;
     }
+    if (schemeMedia && schemeListener) {
+      schemeMedia.removeEventListener("change", schemeListener);
+      schemeMedia = null;
+      schemeListener = null;
+    }
+    if (reducedMotionMedia && reducedMotionListener) {
+      reducedMotionMedia.removeEventListener("change", reducedMotionListener);
+      reducedMotionMedia = null;
+      reducedMotionListener = null;
+    }
     if (canvasResizeObserver) {
       canvasResizeObserver.disconnect();
       canvasResizeObserver = null;
@@ -451,7 +485,7 @@ const currentYear = new Date().getFullYear();
       const dpr = window.devicePixelRatio || 1;
       canvas.width = rect.width * dpr;
       canvas.height = rect.height * dpr;
-      horizonCtx.scale(dpr, dpr);
+      horizonCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       logicalWidth = rect.width;
       logicalHeight = rect.height;
       generateScene(logicalWidth, logicalHeight);
@@ -462,12 +496,18 @@ const currentYear = new Date().getFullYear();
     canvasResizeObserver.observe(canvas);
     handleResize();
 
-    themeObserver = new MutationObserver(() => {
-      if (!horizonCanvas) return;
+    const repaintHorizon = () => {
+      if (!horizonCanvas || !horizonCtx) return;
       generateScene(logicalWidth, logicalHeight);
       drawScene(logicalWidth, logicalHeight);
-    });
+    };
+
+    themeObserver = new MutationObserver(repaintHorizon);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
+    schemeMedia = window.matchMedia("(prefers-color-scheme: dark)");
+    schemeListener = repaintHorizon;
+    schemeMedia.addEventListener("change", schemeListener);
 
     lastTime = 0;
     time = 0;
@@ -478,69 +518,113 @@ const currentYear = new Date().getFullYear();
         return;
       }
 
-      const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
       if (!lastTime) lastTime = timestamp;
       const delta = (timestamp - lastTime) / 1000;
       lastTime = timestamp;
-      if (!prefersReduced) {
-        time += Math.min(delta, 0.1);
-      }
+      time += Math.min(delta, 0.1);
 
-      if (targetMouseX === -9999) {
-        if (mouseX !== -9999) {
-          mouseX += (-9999 - mouseX) * 0.1;
-          if (Math.abs(mouseX - -9999) < 1) mouseX = -9999;
-        }
-      } else {
+      if (targetMouseX !== -9999) {
         if (mouseX === -9999) mouseX = targetMouseX;
-        else mouseX += (targetMouseX - mouseX) * 0.15;
+        else mouseX += (targetMouseX - mouseX) * 0.25;
+      }
+      mouseStrength += (targetMouseStrength - mouseStrength) * 0.2;
+      if (mouseStrength < 0.002 && targetMouseStrength === 0) {
+        mouseStrength = 0;
       }
 
       drawScene(logicalWidth, logicalHeight);
+      horizonRafId = requestAnimationFrame(animate);
+    }
 
-      if (!prefersReduced) {
-        horizonRafId = requestAnimationFrame(animate);
-      } else {
+    reducedMotionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const stopMotion = () => {
+      if (horizonRafId) {
+        cancelAnimationFrame(horizonRafId);
         horizonRafId = null;
       }
-    }
+      mouseStrength = 0;
+      targetMouseStrength = 0;
+      mouseX = -9999;
+      targetMouseX = -9999;
+      drawScene(logicalWidth, logicalHeight);
+    };
 
-    if (window.matchMedia("(pointer: fine)").matches) {
-      mouseListener = (e: MouseEvent) => {
-        const rect = canvas.getBoundingClientRect();
-        targetMouseX = e.clientX - rect.left;
-      };
-      mouseLeaveListener = () => {
-        targetMouseX = -9999;
-      };
-      window.addEventListener("mousemove", mouseListener);
-      window.addEventListener("mouseleave", mouseLeaveListener);
-    }
-
-    footerObserver = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        isFooterVisible = entry.isIntersecting;
-        if (isFooterVisible) {
-          if (!horizonRafId) {
-            lastTime = 0;
-            horizonRafId = requestAnimationFrame(animate);
+    const startMotion = () => {
+      if (reducedMotionMedia?.matches) return;
+      if (!mouseListener) {
+        mouseListener = (e: MouseEvent) => {
+          const rect = canvas.getBoundingClientRect();
+          const nextX = e.clientX - rect.left;
+          if (mouseStrength < 0.02 || mouseX === -9999) {
+            mouseX = nextX;
           }
-        } else if (horizonRafId) {
-          cancelAnimationFrame(horizonRafId);
-          horizonRafId = null;
-        }
-      });
-    }, { threshold: 0.01 });
+          targetMouseX = nextX;
+          targetMouseStrength = 1;
+        };
+        window.addEventListener("mousemove", mouseListener, { passive: true });
+      }
+      if (!mouseLeaveListener) {
+        mouseLeaveListener = () => {
+          targetMouseStrength = 0;
+        };
+        window.addEventListener("mouseleave", mouseLeaveListener);
+      }
+      if (!footerObserver) {
+        footerObserver = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            isFooterVisible = entry.isIntersecting;
+            if (isFooterVisible && !reducedMotionMedia?.matches) {
+              if (!horizonRafId) {
+                lastTime = 0;
+                horizonRafId = requestAnimationFrame(animate);
+              }
+            } else if (horizonRafId) {
+              cancelAnimationFrame(horizonRafId);
+              horizonRafId = null;
+            }
+          });
+        }, { threshold: 0.01 });
 
-    const footerElement = document.querySelector(".footer");
-    if (footerElement) {
-      footerObserver.observe(footerElement);
+        const footerElement = document.querySelector(".footer");
+        if (footerElement) {
+          footerObserver.observe(footerElement);
+        }
+      }
+    };
+
+    reducedMotionListener = () => {
+      if (reducedMotionMedia?.matches) {
+        stopMotion();
+      } else {
+        startMotion();
+        if (isFooterVisible && !horizonRafId) {
+          lastTime = 0;
+          horizonRafId = requestAnimationFrame(animate);
+        }
+      }
+    };
+    reducedMotionMedia.addEventListener("change", reducedMotionListener);
+
+    if (reducedMotionMedia.matches) {
+      return;
     }
+
+    startMotion();
   }
 
   function cleanupFooter() {
     cleanupHorizon();
+    charResetTimers.forEach((id) => window.clearTimeout(id));
+    charResetTimers = [];
+    if (errorHideTimer !== null) {
+      window.clearTimeout(errorHideTimer);
+      errorHideTimer = null;
+    }
+    if (preloaderDoneHandler) {
+      document.removeEventListener("preloader-complete", preloaderDoneHandler);
+      preloaderDoneHandler = null;
+    }
     if (ctaHand) {
       ctaHand.dispose();
       ctaHand = null;
@@ -548,6 +632,10 @@ const currentYear = new Date().getFullYear();
     if (splitCta) {
       splitCta.revert();
       splitCta = null;
+    }
+    if (ctaAnimation) {
+      ctaAnimation.kill();
+      ctaAnimation = null;
     }
     if (ctaScrollTrigger) {
       ctaScrollTrigger.kill();
@@ -559,34 +647,41 @@ const currentYear = new Date().getFullYear();
     cleanupFooter();
     initHorizon();
 
-    const ctaText = document.querySelector(".cta-text") as HTMLElement;
-    const formContainer = document.querySelector(
+    const footerRoot = document.querySelector(".footer") as HTMLElement | null;
+    if (!footerRoot) return;
+
+    const ctaText = footerRoot.querySelector(".cta-text") as HTMLElement | null;
+    const formContainer = footerRoot.querySelector(
       ".form-container",
-    ) as HTMLElement;
-    const form = document.getElementById("contact-form") as HTMLFormElement;
-    const errorMessage = document.querySelector(
+    ) as HTMLElement | null;
+    const form = document.getElementById("contact-form") as HTMLFormElement | null;
+    const errorMessage = footerRoot.querySelector(
       ".error-message",
-    ) as HTMLElement;
+    ) as HTMLElement | null;
 
     if (ctaText) {
+      if (ctaText.querySelector(".line")) {
+        new SplitType(ctaText, { types: "lines,words,chars" }).revert();
+      }
       splitCta = new SplitType(ctaText, { types: "lines,words,chars" });
-
-      // The same pixel handwriting as the hero name, with the same resolve
-      // on hover. The raster paints each letter in its --name-ink, so the
-      // per-letter colour toggle below drives that and asks for a repaint.
       ctaHand = createPixelHand(ctaText, (splitCta.lines ?? []) as HTMLElement[]);
 
       if (splitCta.chars) {
         const inks = ["var(--pixel-gold)", "var(--pixel-navy)"];
+        let nextInkIndex = 0;
 
         splitCta.chars.forEach((char) => {
-          let inkIndex = 0;
           let resetTimer = 0;
 
           char.addEventListener("mouseenter", () => {
             window.clearTimeout(resetTimer);
-            char.style.setProperty("--name-ink", inks[inkIndex]);
-            inkIndex = (inkIndex + 1) % inks.length;
+            const currentInk = char.style.getPropertyValue("--name-ink");
+            let chosenInk = inks[nextInkIndex];
+            if (currentInk === chosenInk) {
+              chosenInk = inks[(nextInkIndex + 1) % inks.length];
+            }
+            nextInkIndex = (inks.indexOf(chosenInk) + 1) % inks.length;
+            char.style.setProperty("--name-ink", chosenInk);
             ctaHand?.redraw();
           });
 
@@ -594,36 +689,84 @@ const currentYear = new Date().getFullYear();
             resetTimer = window.setTimeout(() => {
               char.style.removeProperty("--name-ink");
               ctaHand?.redraw();
-            }, 800);
+            }, 1500);
+            charResetTimers.push(resetTimer);
           });
         });
       }
 
-      // Lines rise in, not words: each line's raster canvas rides with it
       if (splitCta.lines) {
-        const isViewTransition = document.documentElement.classList.contains("js-loaded");
-
-        if (isViewTransition) {
-          gsap.set(splitCta.lines, { y: 0, opacity: 1 });
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reducedMotion) {
+          gsap.set(splitCta.lines, { clearProps: "transform,opacity" });
+          ctaHand?.redraw();
         } else {
-          gsap.set(splitCta.lines, { y: 40, opacity: 0 });
+          gsap.set(splitCta.lines, { y: 36, opacity: 0 });
 
-          const animation = gsap.to(splitCta.lines, {
+          let ctaRevealed = false;
+          ctaAnimation = gsap.to(splitCta.lines, {
             y: 0,
             opacity: 1,
             stagger: 0.08,
-            duration: 0.7,
+            duration: 0.75,
             ease: "power3.out",
             paused: true,
-            onComplete: () => ctaHand?.redraw(),
+            onComplete: () => {
+              if (splitCta?.lines) {
+                gsap.set(splitCta.lines, { clearProps: "transform,opacity" });
+              }
+              ctaHand?.redraw();
+            },
           });
 
+          const revealCta = () => {
+            if (ctaRevealed) return;
+            ctaRevealed = true;
+            ctaAnimation?.play();
+          };
+
+          const isCtaInOrPastView = () => {
+            const rect = ctaText.getBoundingClientRect();
+            return rect.top <= window.innerHeight * 0.96;
+          };
+
           ctaScrollTrigger = ScrollTrigger.create({
-            trigger: ".footer",
-            start: "top 80%",
-            onEnter: () => animation.play(),
+            trigger: ctaText,
+            start: "top 95%",
+            end: "bottom top",
+            onEnter: revealCta,
+            onEnterBack: revealCta,
+            onRefresh: (self) => {
+              if (self.progress > 0 || isCtaInOrPastView()) {
+                revealCta();
+              }
+            },
             once: true,
           });
+
+          const preloader = document.getElementById("preloader");
+          const preloaderActive = Boolean(
+            preloader && window.getComputedStyle(preloader).display !== "none",
+          );
+
+          if (!preloaderActive) {
+            ctaScrollTrigger.refresh();
+            if (isCtaInOrPastView()) {
+              revealCta();
+            }
+          } else {
+            preloaderDoneHandler = () => {
+              ctaScrollTrigger?.refresh();
+              if (isCtaInOrPastView()) {
+                revealCta();
+              }
+              if (preloaderDoneHandler) {
+                document.removeEventListener("preloader-complete", preloaderDoneHandler);
+                preloaderDoneHandler = null;
+              }
+            };
+            document.addEventListener("preloader-complete", preloaderDoneHandler);
+          }
         }
       }
     }
@@ -631,6 +774,11 @@ const currentYear = new Date().getFullYear();
     if (form && formContainer) {
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
+        if (errorHideTimer !== null) {
+          window.clearTimeout(errorHideTimer);
+          errorHideTimer = null;
+        }
+        errorMessage?.classList.add("hidden");
         const formData = new FormData(form);
         const submitBtn = form.querySelector(".submit-btn") as HTMLButtonElement;
         submitBtn.disabled = true;
@@ -659,9 +807,10 @@ const currentYear = new Date().getFullYear();
             form_location: "site_footer",
           });
           window.posthog?.captureException(error);
-          errorMessage.classList.remove("hidden");
-          setTimeout(() => {
-            errorMessage.classList.add("hidden");
+          errorMessage?.classList.remove("hidden");
+          errorHideTimer = window.setTimeout(() => {
+            errorMessage?.classList.add("hidden");
+            errorHideTimer = null;
           }, 5000);
         } finally {
           submitBtn.disabled = false;
@@ -669,10 +818,8 @@ const currentYear = new Date().getFullYear();
         }
       });
     }
-
   }
 
-  let lastBody: HTMLElement | null = null;
   function initFooterOnce() {
     if (document.body === lastBody) return;
     lastBody = document.body;
@@ -680,7 +827,10 @@ const currentYear = new Date().getFullYear();
   }
 
   document.addEventListener("astro:page-load", initFooterOnce);
-  document.addEventListener("astro:before-swap", cleanupFooter);
+  document.addEventListener("astro:before-swap", () => {
+    cleanupFooter();
+    lastBody = null;
+  });
   if (document.readyState !== "loading") {
     initFooterOnce();
   }
@@ -693,20 +843,19 @@ const currentYear = new Date().getFullYear();
     z-index: 1;
     background: var(--color-bg);
     margin-bottom: 0;
-    padding-top: var(--space-xl);
+    padding-top: clamp(4.5rem, 8vw, 7rem);
     /* Room for the horizon band */
     padding-bottom: 340px;
-    min-height: 95vh;
+    min-height: auto;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    position: relative;
     overflow: hidden;
   }
 
   /* The horizon canvas is positioned, so it would otherwise composite above
      the static footer content. Lift the content into its own layer so the
-     pixels always drift behind the copy — including the hover peak. */
+     pixels always drift behind the copy, including the hover peak. */
   .footer-content {
     position: relative;
     z-index: 1;
@@ -715,7 +864,7 @@ const currentYear = new Date().getFullYear();
   /* Face, ink, shadow and raster come from .pixel-hand in global.css */
   .cta-text {
     line-height: 0.95;
-    margin-bottom: var(--space-2xl);
+    margin-bottom: 0;
     cursor: default;
     font-size: clamp(3.5rem, 12vw, 11rem);
     /* Ascenders paint near the box edge; the footer's overflow:hidden would
@@ -723,7 +872,7 @@ const currentYear = new Date().getFullYear();
     padding-top: 0.08em;
   }
 
-  /* SplitType chars can break mid-word — keep each word on one line */
+  /* SplitType chars can break mid-word: keep each word on one line */
   .cta-text :global(.word) {
     white-space: nowrap;
   }
@@ -739,13 +888,14 @@ const currentYear = new Date().getFullYear();
     display: grid;
     grid-template-columns: 1fr;
     gap: var(--space-xl);
-    margin-bottom: var(--space-2xl);
+    margin-bottom: clamp(2.5rem, 5vw, 4rem);
   }
 
   @media (min-width: 1025px) {
     .footer-grid {
       grid-template-columns: 1.5fr 1fr;
-      align-items: end;
+      align-items: center;
+      gap: var(--space-2xl);
     }
   }
 
@@ -761,19 +911,26 @@ const currentYear = new Date().getFullYear();
     background: var(--form-bg);
     border: 1px solid var(--form-border);
     backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    box-shadow: var(--form-shadow);
-    transition: border-color 0.4s var(--ease-out-expo),
-                box-shadow 0.4s var(--ease-out-expo);
+    transition: border-color var(--duration-hover) ease;
+  }
+
+  /* Safari before 18: see the note on the same fallback in Navbar.astro */
+  @supports not (backdrop-filter: blur(1px)) {
+    .form-container {
+      -webkit-backdrop-filter: blur(20px);
+    }
   }
 
   @media (hover: hover) and (pointer: fine) {
     .form-container:hover {
-      border-color: var(--nav-border);
+      border-color: color-mix(in srgb, var(--color-text) 24%, transparent);
     }
   }
 
-  /* Shell-style header, like a line in uwe.sh */
+  .form-container:focus-within {
+    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--form-border));
+  }
+
   .form-head {
     grid-area: stack;
     align-self: start;
@@ -820,21 +977,29 @@ const currentYear = new Date().getFullYear();
   /* A field is a ledger row: index, control, floating label, pixel rule */
   .form-group {
     position: relative;
+    padding-top: 0.75rem;
     padding-left: 2.6rem;
-    margin-top: var(--space-sm);
+    margin-top: var(--space-xs);
+    border-radius: 2px;
+  }
+
+  .form-group:has(.form-input:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 6px;
   }
 
   .field-index {
     position: absolute;
     left: 0;
-    top: 1.05rem;
+    top: 1.8rem;
     font-size: var(--text-xs);
     letter-spacing: 0.1em;
     color: var(--color-text-muted);
-    transition: color 0.3s ease;
+    transition: color var(--duration-hover) ease;
   }
 
   .form-input {
+    display: block;
     width: 100%;
     background: transparent;
     border: none;
@@ -847,7 +1012,13 @@ const currentYear = new Date().getFullYear();
     resize: vertical;
   }
 
-  .form-input:focus {
+  .form-input::placeholder {
+    color: var(--color-text-muted);
+    opacity: 1;
+  }
+
+  .form-input:focus,
+  .form-input:focus-visible {
     outline: none;
   }
 
@@ -872,7 +1043,7 @@ const currentYear = new Date().getFullYear();
     background: var(--color-accent);
     transform: scaleX(0);
     transform-origin: left;
-    transition: transform 0.4s var(--ease-out-expo);
+    transition: transform var(--duration-fast) var(--ease-out-expo);
   }
 
   .form-input:focus ~ .field-rule::after {
@@ -885,22 +1056,22 @@ const currentYear = new Date().getFullYear();
 
   .form-label {
     position: absolute;
-    top: 0.95rem;
+    top: 1.7rem;
     left: 2.6rem;
     font-size: var(--text-sm);
     color: var(--color-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.12em;
     pointer-events: none;
-    transition: top 0.3s var(--ease-out-expo),
-                font-size 0.3s var(--ease-out-expo),
-                color 0.3s var(--ease-out-expo);
+    /* Floats by transform, so the move never touches layout */
+    transform-origin: left top;
+    transition: transform var(--duration-fast) var(--ease-out-expo),
+                color var(--duration-hover) ease;
   }
 
   .form-input:focus ~ .form-label,
   .form-input:not(:placeholder-shown) ~ .form-label {
-    top: -0.7rem;
-    font-size: 0.65rem;
+    transform: translateY(-1.7rem) scale(0.78);
     color: var(--color-accent);
   }
 
@@ -910,25 +1081,43 @@ const currentYear = new Date().getFullYear();
     margin-top: var(--space-sm);
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.5rem;
-    padding: var(--space-sm) var(--space-xl);
+    padding: 0.85rem 1.75rem;
+    white-space: nowrap;
     background: var(--color-text);
     color: var(--color-bg);
     border: none;
     border-radius: 100px;
-    font-size: var(--text-base);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
     font-weight: 600;
     cursor: pointer;
     transition: transform 0.3s var(--ease-out-expo),
                 background-color 0.3s ease, color 0.3s ease;
   }
 
+  .submit-btn .arrow {
+    transition: transform 0.3s var(--ease-out-expo);
+  }
+
   @media (hover: hover) and (pointer: fine) {
-    .submit-btn:hover {
+    .submit-btn:not(:disabled):hover {
       transform: translateY(-3px);
       background: var(--color-accent);
-      color: #0c1a30;
+      color: var(--color-bg);
     }
+
+    .submit-btn:not(:disabled):hover .arrow {
+      transform: translateX(3px);
+    }
+  }
+
+  .submit-btn:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
   }
 
   .submit-btn:active {
@@ -936,8 +1125,8 @@ const currentYear = new Date().getFullYear();
   }
 
   .submit-btn.sending {
-    opacity: 0.6;
-    pointer-events: none;
+    opacity: 0.92;
+    cursor: progress;
   }
 
   /* Sent: a shell line and a square check drawn in pixel steps */
@@ -1035,18 +1224,26 @@ const currentYear = new Date().getFullYear();
     z-index: 20;
   }
 
+  :global(html.light) .error-message {
+    color: #9e2a2b;
+  }
+
+  @media (prefers-color-scheme: light) {
+    :global(html:not(.dark)) .error-message {
+      color: #9e2a2b;
+    }
+  }
+
   .error-message.hidden {
     display: none;
   }
 
   .footer-bottom {
-    /* Pixel-dot rule — matches the marquee edges and dissolve language */
-    border-top: 1px solid var(--color-border);
-    padding-top: var(--space-lg);
+    padding-top: 0;
     margin-top: var(--space-lg);
   }
 
-  /* Channel index — the links read as rows of a terminal listing rather than
+  /* Channel index: the links read as rows of a terminal listing rather than
      buttons: hairline-separated, monospace-numbered, revealing their purpose
      on hover via a vertical flip. */
   .links-grid {
@@ -1060,21 +1257,23 @@ const currentYear = new Date().getFullYear();
     .links-grid {
       flex-direction: row;
       border-top: none;
+      border-bottom: 1px solid var(--color-border);
     }
   }
 
   .footer-link {
     flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: var(--space-sm);
     height: 52px;
-    padding-right: var(--space-sm);
+    padding: 0 0.25rem;
     position: relative;
     text-decoration: none;
     color: var(--color-text);
     border-bottom: 1px solid var(--color-border);
-    transition: color 0.4s var(--ease-out-expo);
+    transition: color var(--duration-hover) ease;
   }
 
   @media (min-width: 768px) {
@@ -1082,10 +1281,9 @@ const currentYear = new Date().getFullYear();
       border-bottom: none;
       border-top: 1px solid var(--color-border);
       padding-left: var(--space-sm);
-      padding-right: var(--space-md);
+      padding-right: var(--space-sm);
     }
 
-    /* Pixel tick between channels, echoing the rule above */
     .footer-link + .footer-link::before {
       content: "";
       position: absolute;
@@ -1108,7 +1306,8 @@ const currentYear = new Date().getFullYear();
     background: var(--color-accent);
     transform: scaleX(0);
     transform-origin: left;
-    transition: transform 0.5s var(--ease-out-expo);
+    transition: transform var(--duration-fast) var(--ease-out-expo);
+    pointer-events: none;
   }
 
   @media (min-width: 768px) {
@@ -1124,7 +1323,9 @@ const currentYear = new Date().getFullYear();
   }
 
   .footer-link:focus-visible {
-    outline: none;
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+    border-radius: 2px;
     color: var(--color-accent);
   }
 
@@ -1134,7 +1335,7 @@ const currentYear = new Date().getFullYear();
     letter-spacing: 0.1em;
     line-height: 1;
     flex-shrink: 0;
-    transition: color 0.4s var(--ease-out-expo);
+    transition: color var(--duration-hover) ease;
   }
 
   .footer-link:hover .link-index,
@@ -1158,8 +1359,7 @@ const currentYear = new Date().getFullYear();
     display: flex;
     align-items: center;
     gap: 0.55rem;
-    transition: transform 0.45s var(--ease-out-expo), opacity 0.35s ease;
-    will-change: transform, opacity;
+    transition: transform var(--duration-fast) var(--ease-out-expo), opacity var(--duration-hover) ease;
   }
 
   .link-face-out {
@@ -1201,6 +1401,15 @@ const currentYear = new Date().getFullYear();
     display: block;
   }
 
+  /* Four links share one row from 768px, and until about 1024px a cell is
+     too narrow for icon and label together: CONNECT came out as CONN... The
+     label is the part that says something, so the icon steps aside. */
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .link-face-in :global(.social-icon) {
+      display: none;
+    }
+  }
+
   .link-name {
     font-size: var(--text-base);
     font-weight: 700;
@@ -1224,22 +1433,14 @@ const currentYear = new Date().getFullYear();
     margin-left: auto;
     font-size: 1rem;
     color: var(--color-text-muted);
-    transition: transform 0.5s var(--ease-out-expo),
-                color 0.4s var(--ease-out-expo);
+    transition: transform var(--duration-fast) var(--ease-out-expo),
+                color var(--duration-hover) ease;
   }
 
   .footer-link:hover .arrow,
   .footer-link:focus-visible .arrow {
     transform: translate(3px, -3px);
     color: var(--color-accent);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .link-face,
-    .footer-link::after,
-    .footer-link .arrow {
-      transition: none;
-    }
   }
 
   .footer-links-wrap {
@@ -1262,6 +1463,11 @@ const currentYear = new Date().getFullYear();
     .footer {
       padding-bottom: 270px;
     }
+
+    .form-container {
+      padding: var(--space-md) var(--space-md) var(--space-lg);
+    }
+
     .footer-meta {
       flex-direction: column;
       align-items: flex-start;
@@ -1269,10 +1475,46 @@ const currentYear = new Date().getFullYear();
     }
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .checkmark-frame,
+    .checkmark-check {
+      animation: none;
+      stroke-dashoffset: 0;
+    }
+
+    .form-container,
+    .contact-form,
+    .field-index,
+    .field-rule::after,
+    .form-label,
+    .submit-btn,
+    .submit-btn .arrow,
+    .success-message,
+    .footer-link,
+    .footer-link::after,
+    .link-index,
+    .link-face,
+    .footer-link .arrow {
+      transition: none;
+    }
+
+    .submit-btn:not(:disabled):hover,
+    .submit-btn:not(:disabled):hover .arrow,
+    .submit-btn:active {
+      transform: none;
+    }
+  }
+
   .copyright {
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     color: var(--color-text-muted);
-    opacity: 0.75;
+  }
+
+  .footer-location {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--color-text-muted);
   }
 
   /* Footer signal horizon */

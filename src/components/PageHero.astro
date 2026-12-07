@@ -10,11 +10,20 @@ interface Props {
 }
 
 const { eyebrow, title, subtitle } = Astro.props;
+
+const formattedEyebrow = eyebrow
+  ? eyebrow.replace(/\s*[\u2014\u2013]\s*/g, " / ")
+  : undefined;
 ---
 
 <section class='page-hero'>
+  <span class='pixel-rule' aria-hidden='true'></span>
   <div class='container'>
-    {eyebrow && <span class='page-eyebrow font-mono fade-up'>{eyebrow}</span>}
+    {
+      formattedEyebrow && (
+        <span class='page-eyebrow font-mono fade-up'>{formattedEyebrow}</span>
+      )
+    }
     <h1 class='page-title fade-up'>{title}</h1>
     {subtitle && <p class='page-subtitle fade-up'>{subtitle}</p>}
   </div>
@@ -22,9 +31,9 @@ const { eyebrow, title, subtitle } = Astro.props;
 
 <style>
   .page-hero {
-    padding: var(--space-lg) 0;
+    padding: var(--space-md) 0 var(--space-lg);
     border-bottom: 2px solid transparent;
-    border-image: var(--pixel-rule) 2;
+    position: relative;
   }
 
   .page-eyebrow {
@@ -37,19 +46,26 @@ const { eyebrow, title, subtitle } = Astro.props;
   }
 
   .page-title {
-    font-size: clamp(3rem, 8vw, 6rem);
+    font-size: clamp(2.75rem, 7.5vw, 5.5rem);
     font-weight: 800;
-    line-height: 0.9;
-    margin-bottom: var(--space-md);
+    line-height: 0.92;
+    margin-bottom: var(--space-sm);
     text-transform: uppercase;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
   }
 
   .page-subtitle {
-    font-size: var(--text-xl);
+    font-size: clamp(1.05rem, 1.8vw, 1.4rem);
     color: var(--color-text-muted);
     max-width: 640px;
-    line-height: 1.4;
+    line-height: 1.48;
     text-wrap: balance;
+    margin: 0;
+  }
+
+  @media (max-width: 768px) {
+    .page-hero {
+      padding: var(--space-md) 0 var(--space-md);
+    }
   }
 </style>
