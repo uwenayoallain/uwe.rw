@@ -67,16 +67,16 @@ const termProjects = projects.map((p, i) => ({
                 alt='UWENAYO Alain Pacifique'
                 class='about-profile dark-mode-image'
                 width={400}
-                loading='eager'
-                decoding='sync'
+                loading='lazy'
+                decoding='async'
               />
               <Image
                 src={profileLight}
                 alt='UWENAYO Alain Pacifique'
                 class='about-profile light-mode-image'
                 width={400}
-                loading='eager'
-                decoding='sync'
+                loading='lazy'
+                decoding='async'
               />
             </div>
             <dl class='about-ledger'>
@@ -601,7 +601,10 @@ const termProjects = projects.map((p, i) => ({
         syncCursor();
       } else {
         termShell.classList.remove("is-open");
-        if (moveFocus) termLaunch?.focus();
+        termInput.blur();
+        if (moveFocus) {
+          requestAnimationFrame(() => termLaunch?.focus());
+        }
         if (instant) {
           termShell.hidden = true;
         } else {
@@ -712,11 +715,15 @@ const termProjects = projects.map((p, i) => ({
       if (targetMode === "light") {
         document.documentElement.classList.add("light");
         document.documentElement.classList.remove("dark");
-        localStorage.setItem("theme", "light");
+        try {
+          localStorage.setItem("theme", "light");
+        } catch {}
       } else {
         document.documentElement.classList.add("dark");
         document.documentElement.classList.remove("light");
-        localStorage.setItem("theme", "dark");
+        try {
+          localStorage.setItem("theme", "dark");
+        } catch {}
       }
       return targetMode;
     };
@@ -1094,6 +1101,10 @@ const termProjects = projects.map((p, i) => ({
           break;
         }
         case "exit":
+        case "quit":
+        case "q":
+        case ":q":
+        case "logout":
           setFullscreen(false);
           break;
         case "sudo": {
@@ -1151,6 +1162,7 @@ const termProjects = projects.map((p, i) => ({
 
     const keydownHandler = (e: KeyboardEvent) => {
       if (e.key === "Enter") {
+        e.preventDefault();
         handleCommand(termInput.value);
         syncCursor();
       } else if (e.key === "Escape") {
@@ -1279,7 +1291,7 @@ const termProjects = projects.map((p, i) => ({
         const cmd = runBtn.dataset.termRun;
         if (cmd && !termInput.disabled) {
           handleCommand(cmd);
-          termInput.focus();
+          if (isFullscreen()) termInput.focus();
         }
         return;
       }

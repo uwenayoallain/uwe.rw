@@ -74,7 +74,10 @@ const preloadFonts = [interRegular, groteskRegular, isHome ? caveat : interBold]
 
     <script is:inline data-astro-rerun>
       (function () {
-        const theme = localStorage.getItem("theme") || "system";
+        var theme = "system";
+        try {
+          theme = localStorage.getItem("theme") || "system";
+        } catch {}
         document.documentElement.classList.remove("light", "dark");
         if (theme === "light") {
           document.documentElement.classList.add("light");

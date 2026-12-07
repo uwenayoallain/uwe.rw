@@ -9,9 +9,15 @@
 <script is:inline data-astro-rerun>
   (function () {
     var el = document.getElementById("preloader");
+    var shown = false;
+    try {
+      shown = Boolean(sessionStorage.getItem("preloaderShown"));
+    } catch {}
+    var isHome = window.location.pathname === "/";
     if (
       el &&
-      (sessionStorage.getItem("preloaderShown") ||
+      (!isHome ||
+        shown ||
         window.matchMedia("(prefers-reduced-motion: reduce)").matches)
     ) {
       el.style.display = "none";
@@ -23,8 +29,22 @@
   import gsap from "gsap";
   import { pixelUncover } from "../lib/pixel-dissolve";
 
+  function getPreloaderShown() {
+    try {
+      return Boolean(sessionStorage.getItem("preloaderShown"));
+    } catch {
+      return false;
+    }
+  }
+
+  function markPreloaderShown() {
+    try {
+      sessionStorage.setItem("preloaderShown", "true");
+    } catch {}
+  }
+
   document.addEventListener("astro:before-swap", (event: any) => {
-    sessionStorage.setItem("preloaderShown", "true");
+    markPreloaderShown();
     const nextPreloader = event.newDocument?.getElementById("preloader");
     if (nextPreloader) {
       nextPreloader.style.display = "none";
@@ -36,20 +56,21 @@
     if (!preloader) return;
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (sessionStorage.getItem("preloaderShown") || reducedMotion) {
-      sessionStorage.setItem("preloaderShown", "true");
+    const isHome = window.location.pathname === "/";
+    if (!isHome || getPreloaderShown() || reducedMotion) {
+      markPreloaderShown();
       preloader.style.display = "none";
-      if (reducedMotion) {
+      if (reducedMotion || !isHome) {
         document.dispatchEvent(new CustomEvent("preloader-complete"));
       }
       return;
     }
 
-    sessionStorage.setItem("preloaderShown", "true");
+    markPreloaderShown();
 
     await Promise.race([
       document.fonts?.ready || Promise.resolve(),
-      new Promise((resolve) => setTimeout(resolve, 1000)),
+      new Promise((resolve) => setTimeout(resolve, 400)),
     ]);
 
     const words = preloader.querySelectorAll(".word");
@@ -89,18 +110,18 @@
     tl.to(words, {
       autoAlpha: 1,
       y: 0,
-      duration: 0.5,
-      stagger: 0.08,
+      duration: 0.35,
+      stagger: 0.06,
       ease: "power3.out",
     }).to(words, {
       autoAlpha: 0,
-      y: -30,
-      duration: 0.3,
-      stagger: 0.05,
+      y: -24,
+      duration: 0.24,
+      stagger: 0.04,
       // Out, not in: an exit that starts slowly holds the page back at the
       // exact moment the visitor is waiting for it
       ease: "power3.out",
-      delay: 0.3,
+      delay: 0.14,
     });
   }
 

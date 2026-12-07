@@ -16,10 +16,10 @@
 
 import {
   PORTRAIT_COLS,
+  PORTRAIT_DARK_RLE,
   PORTRAIT_EYE_ROW,
-  PORTRAIT_LIGHT_ROWS_HEX,
+  PORTRAIT_LIGHT_RLE,
   PORTRAIT_ROWS,
-  PORTRAIT_ROWS_HEX,
   PORTRAIT_SOURCE_COLS,
   PORTRAIT_SOURCE_ROWS,
   PORTRAIT_TRIM,
@@ -102,6 +102,28 @@ function mixRgb(a: RGB, b: RGB, t: number): RGB {
   ];
 }
 
+function decodePortraitRle(rle: string, total: number): Uint8Array {
+  const out = new Uint8Array(total);
+  let k = 0;
+  for (let i = 0; i < rle.length; ) {
+    const code = rle.charCodeAt(i++);
+    const val = code <= 57 ? code - 48 : code - 87;
+    const next = i < rle.length ? rle.charCodeAt(i) : 0;
+    let count = 1;
+    if (next >= 103 && next <= 122) {
+      count = next - 100;
+      i++;
+    } else if (next === 71) {
+      const dot = rle.indexOf(".", ++i);
+      count = parseInt(rle.slice(i, dot), 36);
+      i = dot + 1;
+    }
+    out.fill(val, k, k + count);
+    k += count;
+  }
+  return out;
+}
+
 export function mountPortraitField(
   canvas: HTMLCanvasElement,
   host: HTMLElement,
@@ -116,16 +138,18 @@ export function mountPortraitField(
   const faceRadiusC = 0.19 * PORTRAIT_SOURCE_COLS;
   const faceRadiusR = 0.21 * PORTRAIT_SOURCE_ROWS;
 
+  const totalCells = PORTRAIT_ROWS * PORTRAIT_COLS;
+  const darkGrid = decodePortraitRle(PORTRAIT_DARK_RLE, totalCells);
+  const lightGrid = decodePortraitRle(PORTRAIT_LIGHT_RLE, totalCells);
+
   const cells: DitherCell[] = [];
   for (let r = 0; r < PORTRAIT_ROWS; r++) {
-    const darkRow = PORTRAIT_ROWS_HEX[r] ?? "";
-    const lightRow = PORTRAIT_LIGHT_ROWS_HEX[r] ?? darkRow;
+    const rowOffset = r * PORTRAIT_COLS;
     for (let c = 0; c < PORTRAIT_COLS; c++) {
-      const ch = darkRow.charCodeAt(c);
-      if (!ch || ch === 48) continue; // '0'
-      const darkTone = parseInt(darkRow[c], 16);
-      const lightInk = parseInt(lightRow[c] ?? darkRow[c], 16);
-      if (!darkTone || Number.isNaN(darkTone)) continue;
+      const idx = rowOffset + c;
+      const darkTone = darkGrid[idx];
+      if (!darkTone) continue;
+      const lightInk = lightGrid[idx] || darkTone;
       const dx = (c + 0.5 - faceCenterC) / faceRadiusC;
       const dy = (r + 0.5 - faceCenterR) / faceRadiusR;
       const inFace = dx * dx + dy * dy <= 1.25;
@@ -135,7 +159,7 @@ export function mountPortraitField(
         c,
         r,
         darkTone,
-        lightInk: Number.isNaN(lightInk) ? darkTone : lightInk,
+        lightInk,
         bayer8,
         bayer8Alt,
         inFace,

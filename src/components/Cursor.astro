@@ -3,7 +3,10 @@
 
 <script is:inline>
   (function () {
-    var stored = localStorage.getItem("cursorEnabled");
+    var stored = null;
+    try {
+      stored = localStorage.getItem("cursorEnabled");
+    } catch {}
     var isEnabled = stored === "true";
     if (!isEnabled) {
       document.body.classList.add("custom-cursor-disabled");
@@ -48,7 +51,10 @@
     ) as HTMLElement | null;
     const body = document.body;
 
-    const storedPref = localStorage.getItem("cursorEnabled");
+    let storedPref: string | null = null;
+    try {
+      storedPref = localStorage.getItem("cursorEnabled");
+    } catch {}
     const isCursorEnabled = storedPref === "true";
 
     if (!isCursorEnabled) {
@@ -62,12 +68,9 @@
     const toggleBtn = document.getElementById("cursor-toggle");
 
     if (toggleBtn) {
-      const newToggle = toggleBtn.cloneNode(true) as HTMLElement;
-      toggleBtn.parentNode?.replaceChild(newToggle, toggleBtn);
-
       // The visible label follows aria-pressed in CSS (Hero.astro)
       const updateToggleState = (disabled: boolean) => {
-        newToggle.setAttribute("aria-pressed", String(!disabled));
+        toggleBtn.setAttribute("aria-pressed", String(!disabled));
       };
 
       updateToggleState(!isCursorEnabled);
@@ -77,11 +80,15 @@
 
         if (isCurrentlyEnabled) {
           body.classList.add("custom-cursor-disabled");
-          localStorage.setItem("cursorEnabled", "false");
+          try {
+            localStorage.setItem("cursorEnabled", "false");
+          } catch {}
           updateToggleState(true);
         } else {
           body.classList.remove("custom-cursor-disabled");
-          localStorage.setItem("cursorEnabled", "true");
+          try {
+            localStorage.setItem("cursorEnabled", "true");
+          } catch {}
           updateToggleState(false);
           // Reset so next mousemove re-initializes position + opacity
           isVisible = false;
@@ -89,8 +96,8 @@
         }
       };
 
-      newToggle.addEventListener("click", onToggleClick);
-      cursorCleanupFns.push(() => newToggle.removeEventListener("click", onToggleClick));
+      toggleBtn.addEventListener("click", onToggleClick);
+      cursorCleanupFns.push(() => toggleBtn.removeEventListener("click", onToggleClick));
     }
 
     let isLocked = false;

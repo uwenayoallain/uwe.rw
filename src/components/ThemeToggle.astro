@@ -39,8 +39,12 @@
   let cleanupFns: (() => void)[] = [];
 
   function getStoredTheme(): Theme {
-    const raw = localStorage.getItem("theme");
-    return raw === "light" || raw === "dark" ? raw : "system";
+    try {
+      const raw = localStorage.getItem("theme");
+      return raw === "light" || raw === "dark" ? raw : "system";
+    } catch {
+      return "system";
+    }
   }
 
   function getSystemTheme(): "light" | "dark" {
@@ -94,7 +98,9 @@
   }
 
   function setTheme(theme: "light" | "dark") {
-    localStorage.setItem("theme", theme);
+    try {
+      localStorage.setItem("theme", theme);
+    } catch {}
     // Hold every transition while the colours change, so the whole page
     // flips in one frame (see [data-theme-switching] in global.css). An
     // attribute, not a class: the canvases repaint on root class changes.

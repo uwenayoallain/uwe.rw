@@ -112,7 +112,8 @@
       ambientCount++;
       // sin^2 envelope, quantised to 8 steps so the fade reads as dither
       const env = Math.sin((m.t / m.period) * Math.PI);
-      const alpha = Math.round(env * env * m.peak * 8) / 8;
+      const step = Math.round(env * env * 8) / 8;
+      const alpha = step * m.peak;
       if (alpha <= 0) continue;
       const ink = m.tone ?? dustPalette?.ink ?? [255, 255, 255];
       ctx.fillStyle = rgba(ink, alpha);
@@ -120,8 +121,8 @@
       const y = m.r * DUST_CELL + offset;
       ctx.fillRect(x, y, DUST_DOT, DUST_DOT);
       // The second cell of a bit, one step over, at a dither step less
-      if (m.pair) {
-        ctx.fillStyle = rgba(ink, Math.max(0, alpha - 1 / 8));
+      if (m.pair && step > 1 / 8) {
+        ctx.fillStyle = rgba(ink, (step - 1 / 8) * m.peak);
         if (m.pair === 1) ctx.fillRect(x + DUST_CELL, y, DUST_DOT, DUST_DOT);
         else ctx.fillRect(x, y + DUST_CELL, DUST_DOT, DUST_DOT);
       }

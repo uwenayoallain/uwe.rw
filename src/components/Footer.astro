@@ -131,29 +131,32 @@ const currentYear = new Date().getFullYear();
         <div class='footer-links-wrap'>
           <div class='links-grid'>
             {
-              links.map((link, i) => (
-                <a
-                  href={link.url}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  class='footer-link'
-                  aria-label={`${link.label} · ${link.name}`}
-                  data-link-index={i}>
-                  <span class='link-index font-mono'>
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <span class='link-flip'>
-                    <span class='link-face link-face-out'>
-                      <span class='link-name'>{link.name}</span>
+              links.map((link, i) => {
+                const isExternal = !link.url.startsWith("mailto:");
+                return (
+                  <a
+                    href={link.url}
+                    target={isExternal ? "_blank" : undefined}
+                    rel={isExternal ? "noopener noreferrer" : undefined}
+                    class='footer-link'
+                    aria-label={`${link.label} · ${link.name}`}
+                    data-link-index={i}>
+                    <span class='link-index font-mono'>
+                      {String(i + 1).padStart(2, "0")}
                     </span>
-                    <span class='link-face link-face-in' aria-hidden='true'>
-                      <Fragment set:html={link.icon} />
-                      <span class='link-name'>{link.label}</span>
+                    <span class='link-flip'>
+                      <span class='link-face link-face-out'>
+                        <span class='link-name'>{link.name}</span>
+                      </span>
+                      <span class='link-face link-face-in' aria-hidden='true'>
+                        <Fragment set:html={link.icon} />
+                        <span class='link-name'>{link.label}</span>
+                      </span>
                     </span>
-                  </span>
-                  <span class='arrow'>&nearr;</span>
-                </a>
-              ))
+                    <span class='arrow'>&nearr;</span>
+                  </a>
+                );
+              })
             }
           </div>
 
