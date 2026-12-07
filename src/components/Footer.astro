@@ -194,7 +194,8 @@ const currentYear = new Date().getFullYear();
   let charResetTimers: number[] = [];
   let errorHideTimer: number | null = null;
   let lastBody: HTMLElement | null = null;
-  let preloaderDoneHandler: (() => void) | null = null;
+  let footerInitObserver: IntersectionObserver | null = null;
+  let footerVisualsMounted = false;
 
   // Signal Horizon: layered waveforms drifting at the footer's base, resolved
   // onto a dot-matrix grid: everything is drawn as discrete squares, never
@@ -485,7 +486,7 @@ const currentYear = new Date().getFullYear();
     function handleResize() {
       if (!horizonCanvas || !horizonCtx) return;
       const rect = canvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = rect.width * dpr;
       canvas.height = rect.height * dpr;
       horizonCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -617,16 +618,17 @@ const currentYear = new Date().getFullYear();
   }
 
   function cleanupFooter() {
+    if (footerInitObserver) {
+      footerInitObserver.disconnect();
+      footerInitObserver = null;
+    }
+    footerVisualsMounted = false;
     cleanupHorizon();
     charResetTimers.forEach((id) => window.clearTimeout(id));
     charResetTimers = [];
     if (errorHideTimer !== null) {
       window.clearTimeout(errorHideTimer);
       errorHideTimer = null;
-    }
-    if (preloaderDoneHandler) {
-      document.removeEventListener("preloader-complete", preloaderDoneHandler);
-      preloaderDoneHandler = null;
     }
     if (ctaHand) {
       ctaHand.dispose();
@@ -648,7 +650,6 @@ const currentYear = new Date().getFullYear();
 
   function initFooter() {
     cleanupFooter();
-    initHorizon();
 
     const footerRoot = document.querySelector(".footer") as HTMLElement | null;
     if (!footerRoot) return;
@@ -662,116 +663,122 @@ const currentYear = new Date().getFullYear();
       ".error-message",
     ) as HTMLElement | null;
 
-    if (ctaText) {
-      if (ctaText.querySelector(".line")) {
-        new SplitType(ctaText, { types: "lines,words,chars" }).revert();
+    const mountFooterVisuals = () => {
+      if (footerVisualsMounted) return;
+      footerVisualsMounted = true;
+      if (footerInitObserver) {
+        footerInitObserver.disconnect();
+        footerInitObserver = null;
       }
-      splitCta = new SplitType(ctaText, { types: "lines,words,chars" });
-      ctaHand = createPixelHand(ctaText, (splitCta.lines ?? []) as HTMLElement[]);
 
-      if (splitCta.chars) {
-        const inks = ["var(--pixel-gold)", "var(--pixel-navy)"];
-        let nextInkIndex = 0;
+      initHorizon();
 
-        splitCta.chars.forEach((char) => {
-          let resetTimer = 0;
+      if (ctaText) {
+        if (ctaText.querySelector(".line")) {
+          new SplitType(ctaText, { types: "lines,words,chars" }).revert();
+        }
+        splitCta = new SplitType(ctaText, { types: "lines,words,chars" });
+        ctaHand = createPixelHand(ctaText, (splitCta.lines ?? []) as HTMLElement[]);
 
-          char.addEventListener("mouseenter", () => {
-            window.clearTimeout(resetTimer);
-            const currentInk = char.style.getPropertyValue("--name-ink");
-            let chosenInk = inks[nextInkIndex];
-            if (currentInk === chosenInk) {
-              chosenInk = inks[(nextInkIndex + 1) % inks.length];
-            }
-            nextInkIndex = (inks.indexOf(chosenInk) + 1) % inks.length;
-            char.style.setProperty("--name-ink", chosenInk);
+        if (splitCta.chars) {
+          const inks = ["var(--pixel-gold)", "var(--pixel-navy)"];
+          let nextInkIndex = 0;
+
+          splitCta.chars.forEach((char) => {
+            let resetTimer = 0;
+
+            char.addEventListener("mouseenter", () => {
+              window.clearTimeout(resetTimer);
+              const currentInk = char.style.getPropertyValue("--name-ink");
+              let chosenInk = inks[nextInkIndex];
+              if (currentInk === chosenInk) {
+                chosenInk = inks[(nextInkIndex + 1) % inks.length];
+              }
+              nextInkIndex = (inks.indexOf(chosenInk) + 1) % inks.length;
+              char.style.setProperty("--name-ink", chosenInk);
+              ctaHand?.redraw();
+            });
+
+            char.addEventListener("mouseleave", () => {
+              resetTimer = window.setTimeout(() => {
+                char.style.removeProperty("--name-ink");
+                ctaHand?.redraw();
+              }, 1500);
+              charResetTimers.push(resetTimer);
+            });
+          });
+        }
+
+        if (splitCta.lines) {
+          const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (reducedMotion) {
+            gsap.set(splitCta.lines, { clearProps: "transform,opacity" });
             ctaHand?.redraw();
-          });
+          } else {
+            gsap.set(splitCta.lines, { y: 36, opacity: 0 });
 
-          char.addEventListener("mouseleave", () => {
-            resetTimer = window.setTimeout(() => {
-              char.style.removeProperty("--name-ink");
-              ctaHand?.redraw();
-            }, 1500);
-            charResetTimers.push(resetTimer);
-          });
-        });
-      }
+            let ctaRevealed = false;
+            ctaAnimation = gsap.to(splitCta.lines, {
+              y: 0,
+              opacity: 1,
+              stagger: 0.08,
+              duration: 0.75,
+              ease: "power3.out",
+              paused: true,
+              onComplete: () => {
+                if (splitCta?.lines) {
+                  gsap.set(splitCta.lines, { clearProps: "transform,opacity" });
+                }
+                ctaHand?.redraw();
+              },
+            });
 
-      if (splitCta.lines) {
-        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (reducedMotion) {
-          gsap.set(splitCta.lines, { clearProps: "transform,opacity" });
-          ctaHand?.redraw();
-        } else {
-          gsap.set(splitCta.lines, { y: 36, opacity: 0 });
+            const revealCta = () => {
+              if (ctaRevealed) return;
+              ctaRevealed = true;
+              ctaAnimation?.play();
+            };
 
-          let ctaRevealed = false;
-          ctaAnimation = gsap.to(splitCta.lines, {
-            y: 0,
-            opacity: 1,
-            stagger: 0.08,
-            duration: 0.75,
-            ease: "power3.out",
-            paused: true,
-            onComplete: () => {
-              if (splitCta?.lines) {
-                gsap.set(splitCta.lines, { clearProps: "transform,opacity" });
-              }
-              ctaHand?.redraw();
-            },
-          });
+            const isCtaInOrPastView = () => {
+              const rect = ctaText.getBoundingClientRect();
+              return rect.top <= window.innerHeight * 0.96;
+            };
 
-          const revealCta = () => {
-            if (ctaRevealed) return;
-            ctaRevealed = true;
-            ctaAnimation?.play();
-          };
+            ctaScrollTrigger = ScrollTrigger.create({
+              trigger: ctaText,
+              start: "top 95%",
+              end: "bottom top",
+              onEnter: revealCta,
+              onEnterBack: revealCta,
+              onRefresh: (self) => {
+                if (self.progress > 0 || isCtaInOrPastView()) {
+                  revealCta();
+                }
+              },
+              once: true,
+            });
 
-          const isCtaInOrPastView = () => {
-            const rect = ctaText.getBoundingClientRect();
-            return rect.top <= window.innerHeight * 0.96;
-          };
-
-          ctaScrollTrigger = ScrollTrigger.create({
-            trigger: ctaText,
-            start: "top 95%",
-            end: "bottom top",
-            onEnter: revealCta,
-            onEnterBack: revealCta,
-            onRefresh: (self) => {
-              if (self.progress > 0 || isCtaInOrPastView()) {
-                revealCta();
-              }
-            },
-            once: true,
-          });
-
-          const preloader = document.getElementById("preloader");
-          const preloaderActive = Boolean(
-            preloader && window.getComputedStyle(preloader).display !== "none",
-          );
-
-          if (!preloaderActive) {
             ctaScrollTrigger.refresh();
             if (isCtaInOrPastView()) {
               revealCta();
             }
-          } else {
-            preloaderDoneHandler = () => {
-              ctaScrollTrigger?.refresh();
-              if (isCtaInOrPastView()) {
-                revealCta();
-              }
-              if (preloaderDoneHandler) {
-                document.removeEventListener("preloader-complete", preloaderDoneHandler);
-                preloaderDoneHandler = null;
-              }
-            };
-            document.addEventListener("preloader-complete", preloaderDoneHandler);
           }
         }
       }
+    };
+
+    if ("IntersectionObserver" in window) {
+      footerInitObserver = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            mountFooterVisuals();
+          }
+        },
+        { rootMargin: "350px 0px" },
+      );
+      footerInitObserver.observe(footerRoot);
+    } else {
+      mountFooterVisuals();
     }
 
     if (form && formContainer) {

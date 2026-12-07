@@ -7,6 +7,9 @@ import tailwindcss from '@tailwindcss/vite';
 // https://astro.build/config
 export default defineConfig({
   site: 'https://uwe.rw',
+  prefetch: {
+    defaultStrategy: 'viewport',
+  },
   integrations: [sitemap(), mdx()],
   vite: {
     plugins: [tailwindcss()],

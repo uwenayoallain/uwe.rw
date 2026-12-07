@@ -170,7 +170,6 @@ const facts = [
 <script>
   import gsap from "gsap";
   import { ScrollTrigger } from "gsap/ScrollTrigger";
-  import { animateHeroText } from "../../lib/animations.js";
 
   gsap.registerPlugin(ScrollTrigger);
 
@@ -224,11 +223,9 @@ const facts = [
       },
     });
 
-    animateHeroText(".split-text");
-
     if (prefersReducedMotion) {
       document.documentElement.classList.add("js-loaded");
-      gsap.set([".back-link", ".meta", ".tagline", ".header-links"], {
+      gsap.set([".back-link", ".meta", ".split-text", ".tagline", ".header-links"], {
         y: 0,
         opacity: 1,
         clearProps: "transform,opacity",
@@ -257,18 +254,17 @@ const facts = [
       );
     }
 
-    // The header is the page's one entrance. The facts and the write-up
-    // below it are there to be read, not revealed block by block.
+    // The header is the page's one entrance. Start immediately with no extra
+    // delay so the project page is readable as soon as the transition clears.
     gsap.fromTo(
-      [".back-link", ".meta", ".tagline", ".header-links"],
-      { y: 20, opacity: 0 },
+      [".back-link", ".meta", ".split-text", ".tagline", ".header-links"],
+      { y: 14, opacity: 0 },
       {
         y: 0,
         opacity: 1,
-        duration: 0.6,
-        stagger: 0.06,
+        duration: 0.38,
+        stagger: 0.035,
         ease: "power3.out",
-        delay: 0.08,
         clearProps: "transform,opacity",
       },
     );

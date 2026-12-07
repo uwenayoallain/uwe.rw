@@ -163,6 +163,10 @@ const preloadFonts = [interRegular, groteskRegular, isHome ? caveat : interBold]
         return typeof navigator !== "undefined" && navigator.webdriver;
       }
 
+      function isCoarsePointer() {
+        return typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+      }
+
       document.addEventListener("astro:before-preparation", (event: any) => {
         if (skipTransition()) return;
         const canvas = document.getElementById("pixel-transition") as HTMLCanvasElement;
@@ -172,9 +176,10 @@ const preloadFonts = [interRegular, groteskRegular, isHome ? caveat : interBold]
         event.loader = async function (...args: unknown[]) {
           if (token !== transitionToken) return;
           covered = true;
+          const coverMs = isCoarsePointer() ? 80 : 140;
           // Fetch the next page while the cover draws, not after it: the
           // wipe then costs no time on top of the network
-          await Promise.all([pixelCover(canvas, 140), originalLoader.apply(this, args)]);
+          await Promise.all([pixelCover(canvas, coverMs), originalLoader.apply(this, args)]);
           if (token !== transitionToken || event.signal?.aborted) return;
           if (event.defaultPrevented && token === transitionToken) {
             covered = false;
@@ -189,7 +194,8 @@ const preloadFonts = [interRegular, groteskRegular, isHome ? caveat : interBold]
         covered = false;
         const canvas = document.getElementById("pixel-transition") as HTMLCanvasElement;
         if (!canvas) return;
-        await pixelUncover(canvas, 220);
+        const uncoverMs = isCoarsePointer() ? 140 : 220;
+        await pixelUncover(canvas, uncoverMs);
         if (token === transitionToken && !covered) {
           clearCanvas(canvas);
         }

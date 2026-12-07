@@ -40,12 +40,11 @@ function prepareGridFor(
   h: number,
   cell: number,
 ): Grid | null {
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.floor(w * dpr);
-  canvas.height = Math.floor(h * dpr);
+  // Flat 28px squares do not benefit from 2x/3x backing stores on mobile.
+  canvas.width = Math.max(1, Math.floor(w));
+  canvas.height = Math.max(1, Math.floor(h));
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  ctx.scale(dpr, dpr);
 
   const cols = Math.ceil(w / cell);
   const rows = Math.ceil(h / cell);

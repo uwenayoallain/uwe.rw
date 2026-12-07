@@ -346,7 +346,6 @@ function setupAnimations() {
   initProjectImageParallax();
   setupAnchorLinks();
 
-  ScrollTrigger.refresh();
   requestAnimationFrame(() => {
     ScrollTrigger.refresh();
   });
