@@ -192,8 +192,12 @@ export function mountPortraitField(
   let leftX = 0;
   let topY = 0;
 
+  const isCoarsePointer = () =>
+    Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
+
   function layout() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const maxDpr = isCoarsePointer() ? 1.5 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const rect = canvas.getBoundingClientRect();
     width = Math.round(rect.width);
     height = Math.round(rect.height);
@@ -508,7 +512,7 @@ export function mountPortraitField(
   draw();
 
   const startMorph = () => {
-    if (isReducedMotion()) {
+    if (isReducedMotion() || isCoarsePointer()) {
       morphT = 1;
       morphing = false;
       draw();
@@ -531,6 +535,10 @@ export function mountPortraitField(
   const onResize = () => {
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
+      const nextW = Math.round(canvas.getBoundingClientRect().width);
+      // Mobile browser chrome show/hide changes viewport height while
+      // scrolling; avoid redrawing 20k cells when width has not changed.
+      if (isCoarsePointer() && nextW === width) return;
       layout();
       draw();
     }, 120);

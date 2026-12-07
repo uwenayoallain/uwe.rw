@@ -166,7 +166,8 @@
     if (!dustCanvas || !dustCtx) return;
 
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    dustStatic = reducedMotionQuery.matches;
+    const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+    dustStatic = reducedMotionQuery.matches || coarsePointer;
     readPalette();
     sizeDust();
 
@@ -207,7 +208,7 @@
     dustCleanup.push(() => document.removeEventListener("visibilitychange", onVisibility));
 
     const onReducedMotion = () => {
-      dustStatic = reducedMotionQuery.matches;
+      dustStatic = reducedMotionQuery.matches || coarsePointer;
       if (dustStatic) {
         cancelAnimationFrame(dustRaf);
         dustRaf = 0;
@@ -493,11 +494,12 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
+  @media (prefers-reduced-motion: reduce), (pointer: coarse), (hover: none) {
     .grid-lines::before,
     .grid-spotlight::before,
     .ambient-navy {
       animation: none;
+      will-change: auto;
     }
 
     .grid-spotlight {

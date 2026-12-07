@@ -492,9 +492,10 @@ html.light .project-cover {
   to { transform: translateX(48px); }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (pointer: coarse) {
   .pixel-rule::before {
     animation: none;
+    will-change: auto;
   }
 }
 

@@ -558,7 +558,13 @@ const isRouteActive = (prefixes: string[]) =>
       max-width: 100%;
       width: 100%;
       padding: var(--space-xs) var(--space-sm);
+      background: var(--color-bg);
       overflow: visible;
+    }
+
+    .navbar.scrolled .nav-content::before {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
     }
 
     .navbar.menu-open .nav-content {

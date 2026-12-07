@@ -931,6 +931,14 @@ const currentYear = new Date().getFullYear();
     }
   }
 
+  @media (max-width: 768px), (pointer: coarse) {
+    .form-container {
+      background: var(--color-surface);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+
   @media (hover: hover) and (pointer: fine) {
     .form-container:hover {
       border-color: color-mix(in srgb, var(--color-text) 24%, transparent);
