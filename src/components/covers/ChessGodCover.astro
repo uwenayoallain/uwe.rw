@@ -6,11 +6,11 @@ interface Props {
 }
 const { class: className } = Astro.props;
 
-const ditherId = `chess-bayer-${crypto.randomUUID().slice(0, 8)}`;
+const uid = `chess-${crypto.randomUUID().slice(0, 8)}`;
 
-const SQ = 60;
-const BX = 640;
-const BY = 144;
+const SQ = 64;
+const BX = 608;
+const BY = 126;
 const BOARD = SQ * 8;
 
 const bayer4: number[][] = [
@@ -29,36 +29,49 @@ for (let r = 0; r < 4; r++) {
   }
 }
 
-const nodes: [number, number, string][] = [
-  [96, 480, "var(--cv-navy)"],
-  [192, 480, "var(--cv-gold)"],
-  [192, 540, "var(--cv-violet)"],
-  [304, 480, "var(--cv-navy)"],
-  [304, 540, "var(--cv-gold)"],
+const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
+const ranks = ["8", "7", "6", "5", "4", "3", "2", "1"];
+
+const treeNodes = [
+  { x: 118, y: 468, label: "e4", active: true, pulse: false },
+  { x: 214, y: 468, label: "c5", active: true, pulse: false },
+  { x: 310, y: 468, label: "Nf3", active: true, pulse: true },
+  { x: 416, y: 404, label: "d6", active: true, pulse: true },
+  { x: 416, y: 476, label: "Nc6", active: false, pulse: false },
+  { x: 416, y: 548, label: "e6", active: false, pulse: false },
+  { x: 310, y: 598, label: "e5", active: false, pulse: false },
+  { x: 416, y: 616, label: "Bc4", active: false, pulse: false },
 ];
 
 const kx = BX + 4 * SQ;
 const ky = BY + 6 * SQ;
+
+const gx = BX + 6 * SQ;
+const gy = BY;
+
+const pawnCoords: [number, number][] = [
+  [BX + 4 * SQ, BY + 3 * SQ],
+  [BX + 5 * SQ, BY + SQ],
+];
 ---
 
 <CoverFrame
-  label='ChessGod: 8x8 Bayer-dithered chessboard, Stockfish eval gauge, and knight maneuver'
+  label='ChessGod: Stockfish 19 depth 18 evaluation gauge, opening theory tree, and knight maneuver on a Bayer-dithered board'
   index='02'
   name='ChessGod'
   accent='navy'
-  figure='D18'
-  caption='STOCKFISH 19 · WASM'
+  tag='STOCKFISH 19 · WASM'
   class={className}>
   <defs>
-    <pattern id={ditherId} width='16' height='16' patternUnits='userSpaceOnUse'>
+    <pattern id={`${uid}-bayer`} width='16' height='16' patternUnits='userSpaceOnUse'>
       {bayerCells.map(([x, y]) => (
         <rect
           x={x}
           y={y}
-          width='4'
-          height='4'
+          width='3'
+          height='3'
           fill='var(--cv-navy)'
-          opacity='0.28'
+          opacity='var(--cv-dither-opacity)'
           shape-rendering='crispEdges'
         />
       ))}
@@ -66,99 +79,158 @@ const ky = BY + 6 * SQ;
   </defs>
 
   <g>
-    <path
-      d='M 108 486 H 304 M 198 492 V 546 H 304 M 310 492 V 540'
-      fill='none'
-      stroke='var(--cv-muted)'
-      stroke-width='1.5'
-      shape-rendering='crispEdges'
-    />
+    <text
+      x='98'
+      y='252'
+      font-size='172'
+      font-weight='400'
+      letter-spacing='-2'
+      fill={`url(#${uid}-bayer)`}
+      aria-hidden='true'
+      style='font-family: var(--font-family-display)'>
+      D18
+    </text>
+    <text
+      x='94'
+      y='248'
+      font-size='172'
+      font-weight='400'
+      letter-spacing='-2'
+      fill='var(--cv-ink)'
+      style='font-family: var(--font-family-display)'>
+      D18
+    </text>
+    <text
+      x='96'
+      y='294'
+      font-size='17'
+      font-weight='400'
+      letter-spacing='2.5'
+      fill='var(--cv-text-muted)'
+      style='font-family: var(--font-mono)'>
+      DEPTH 18 · OPENING TREE
+    </text>
     <line
       x1='96'
-      y1='576'
-      x2='424'
-      y2='576'
-      stroke='var(--cv-muted)'
+      y1='328'
+      x2='456'
+      y2='328'
+      stroke='var(--cv-hairline)'
       stroke-width='1'
       shape-rendering='crispEdges'
     />
-    {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((t) => (
-      <rect
-        x={96 + t * 40}
-        y='572'
-        width='4'
-        height='4'
-        fill='var(--cv-muted)'
-        shape-rendering='crispEdges'
-      />
-    ))}
-    {nodes.map(([x, y, ink], i) => (
+  </g>
+
+  <g>
+    <path
+      d='M 310 468 C 356 468, 368 476, 416 476 M 310 468 C 356 468, 368 548, 416 548 M 118 468 C 192 468, 224 598, 310 598 C 356 598, 368 616, 416 616'
+      fill='none'
+      stroke='var(--cv-stroke)'
+      stroke-width='1.5'
+    />
+    <path
+      d='M 118 468 H 310 C 356 468, 368 404, 416 404'
+      fill='none'
+      stroke='var(--cv-gold)'
+      stroke-width='2'
+    />
+
+    {treeNodes.map((n, i) => (
       <g>
-        <rect x={x} y={y} width='12' height='12' fill={ink} shape-rendering='crispEdges' />
-        <rect
-          class='cv-chess-node-led'
-          style={`--n: ${i}`}
-          x={x - 4}
-          y={y - 4}
-          width='20'
-          height='20'
-          fill='none'
-          stroke='var(--cv-gold)'
+        {n.pulse && (
+          <circle
+            class='cv-chess-node-led'
+            style={`--n: ${i}`}
+            cx={n.x}
+            cy={n.y}
+            r='23'
+            fill='none'
+            stroke='var(--cv-gold)'
+            stroke-width='1.5'
+            opacity='0'
+          />
+        )}
+        <circle
+          cx={n.x}
+          cy={n.y}
+          r='18'
+          fill={n.active ? "var(--cv-panel-alt)" : "var(--cv-panel)"}
+          stroke={n.active ? "var(--cv-gold)" : "var(--cv-stroke)"}
           stroke-width='1.5'
-          opacity='0'
-          shape-rendering='crispEdges'
         />
+        <text
+          x={n.x}
+          y={n.y + 4}
+          font-size='13'
+          font-weight='700'
+          text-anchor='middle'
+          fill={n.active ? "var(--cv-ink)" : "var(--cv-text-muted)"}
+          style='font-family: var(--font-mono)'>
+          {n.label}
+        </text>
       </g>
     ))}
   </g>
 
-  <text
-    x='592'
-    y={BY - 16}
-    font-size='18'
-    font-weight='700'
-    text-anchor='middle'
-    fill='var(--cv-ink)'
-    style='font-family: var(--font-mono); font-variant-numeric: tabular-nums'>
-    +1.3
-  </text>
-  <rect
-    x='584'
-    y={BY}
-    width='16'
-    height={BOARD}
-    fill='var(--cv-panel)'
-    stroke='var(--cv-muted)'
-    stroke-width='1'
-    shape-rendering='crispEdges'
-  />
-  <rect
-    x='585'
-    y={BY + 1}
-    width='14'
-    height={Math.round(BOARD * 0.45)}
-    fill='var(--cv-navy)'
-    opacity='0.22'
-    shape-rendering='crispEdges'
-  />
-  <rect
-    class='cv-chess-eval'
-    x='585'
-    y={BY + Math.round(BOARD * 0.45)}
-    width='14'
-    height={BOARD - Math.round(BOARD * 0.45) - 1}
-    fill='var(--cv-gold)'
-    shape-rendering='crispEdges'
-  />
-  <line
-    x1='580'
-    y1={BY + SQ * 4}
-    x2='604'
-    y2={BY + SQ * 4}
-    stroke='var(--cv-ink)'
-    stroke-width='1.5'
-    shape-rendering='crispEdges'
-  />
+  <g>
+    <text
+      x='537'
+      y={BY - 16}
+      font-size='17'
+      font-weight='700'
+      text-anchor='middle'
+      fill='var(--cv-ink)'
+      style='font-family: var(--font-mono); font-variant-numeric: tabular-nums'>
+      +1.3
+    </text>
+    {[0, 0.25, 0.5, 0.75, 1].map((t) => (
+      <line
+        x1='514'
+        y1={BY + Math.round(BOARD * t)}
+        x2='522'
+        y2={BY + Math.round(BOARD * t)}
+        stroke='var(--cv-stroke)'
+        stroke-width='1'
+        shape-rendering='crispEdges'
+      />
+    ))}
+    <rect
+      x='526'
+      y={BY}
+      width='22'
+      height={BOARD}
+      fill='var(--cv-panel)'
+      stroke='var(--cv-stroke)'
+      stroke-width='1'
+      shape-rendering='crispEdges'
+    />
+    <rect
+      x='527'
+      y={BY + 1}
+      width='20'
+      height={Math.round(BOARD * 0.44)}
+      fill={`url(#${uid}-bayer)`}
+      shape-rendering='crispEdges'
+    />
+    <rect
+      class='cv-chess-eval'
+      x='527'
+      y={BY + Math.round(BOARD * 0.44)}
+      width='20'
+      height={BOARD - Math.round(BOARD * 0.44) - 1}
+      fill='var(--cv-gold)'
+      shape-rendering='crispEdges'
+    />
+    <line
+      x1='520'
+      y1={BY + SQ * 4}
+      x2='554'
+      y2={BY + SQ * 4}
+      stroke='var(--cv-ink)'
+      stroke-width='1.5'
+      shape-rendering='crispEdges'
+    />
+  </g>
 
   <rect
     x={BX}
@@ -166,8 +238,8 @@ const ky = BY + 6 * SQ;
     width={BOARD}
     height={BOARD}
     fill='var(--cv-panel)'
-    stroke='var(--cv-muted)'
-    stroke-width='1'
+    stroke='var(--cv-stroke)'
+    stroke-width='1.5'
     shape-rendering='crispEdges'
   />
 
@@ -181,7 +253,7 @@ const ky = BY + 6 * SQ;
         y={BY + r * SQ}
         width={SQ}
         height={SQ}
-        fill={`url(#${ditherId})`}
+        fill={`url(#${uid}-bayer)`}
         shape-rendering='crispEdges'
       />
     );
@@ -190,14 +262,53 @@ const ky = BY + 6 * SQ;
   {Array.from({ length: 7 }, (_, i) => {
     const pos = (i + 1) * SQ;
     return (
-      <g stroke='var(--cv-muted)' stroke-width='1' shape-rendering='crispEdges'>
+      <g stroke='var(--cv-hairline)' stroke-width='1' shape-rendering='crispEdges'>
         <line x1={BX + pos} y1={BY} x2={BX + pos} y2={BY + BOARD} />
         <line x1={BX} y1={BY + pos} x2={BX + BOARD} y2={BY + pos} />
       </g>
     );
   })}
 
-  <g fill='none' stroke='var(--cv-muted)' stroke-width='1.5' shape-rendering='crispEdges'>
+  {files.map((f, c) => (
+    <text
+      x={BX + c * SQ + SQ / 2}
+      y={BY + BOARD + 24}
+      font-size='13'
+      text-anchor='middle'
+      fill='var(--cv-text-muted)'
+      style='font-family: var(--font-mono)'>
+      {f}
+    </text>
+  ))}
+  {ranks.map((rk, r) => (
+    <text
+      x={BX + BOARD + 18}
+      y={BY + r * SQ + SQ / 2 + 4}
+      font-size='13'
+      fill='var(--cv-text-muted)'
+      style='font-family: var(--font-mono)'>
+      {rk}
+    </text>
+  ))}
+
+  <g stroke='var(--cv-stroke)' stroke-width='1.5' fill='var(--cv-panel-alt)'>
+    <path
+      d={`M ${gx + 20} ${gy + 46} H ${gx + 44} L ${gx + 47} ${gy + 26} L ${gx + 39} ${gy + 33} L ${gx + 32} ${gy + 20} L ${gx + 25} ${gy + 33} L ${gx + 17} ${gy + 26} Z`}
+    />
+    <line x1={gx + 32} y1={gy + 12} x2={gx + 32} y2={gy + 20} />
+    <line x1={gx + 28} y1={gy + 15} x2={gx + 36} y2={gy + 15} />
+    <rect x={gx + 18} y={gy + 50} width='28' height='5' shape-rendering='crispEdges' />
+  </g>
+
+  {pawnCoords.map(([px, py]) => (
+    <g stroke='var(--cv-stroke)' stroke-width='1.5' fill='var(--cv-panel-alt)'>
+      <circle cx={px + 32} cy={py + 21} r='7' />
+      <path d={`M ${px + 22} ${py + 46} C ${px + 24} ${py + 34}, ${px + 27} ${py + 30}, ${px + 32} ${py + 30} C ${px + 37} ${py + 30}, ${px + 40} ${py + 34}, ${px + 42} ${py + 46} Z`} />
+      <rect x={px + 20} y={py + 48} width='24' height='4' shape-rendering='crispEdges' />
+    </g>
+  ))}
+
+  <g fill='none' stroke='var(--cv-stroke)' stroke-width='1.5' shape-rendering='crispEdges'>
     <path d={`M ${kx + 6} ${ky + 16} V ${ky + 6} H ${kx + 16}`} />
     <path d={`M ${kx + SQ - 16} ${ky + 6} H ${kx + SQ - 6} V ${ky + 16}`} />
     <path d={`M ${kx + 6} ${ky + SQ - 16} V ${ky + SQ - 6} H ${kx + 16}`} />
@@ -210,7 +321,7 @@ const ky = BY + 6 * SQ;
     stroke='var(--cv-gold)'
     stroke-width='2'
     stroke-dasharray='5 5'
-    opacity='0.9'
+    opacity='0.95'
     shape-rendering='crispEdges'
   />
 
@@ -221,7 +332,7 @@ const ky = BY + 6 * SQ;
       width={SQ - 8}
       height={SQ - 8}
       fill='var(--cv-gold)'
-      fill-opacity='0.12'
+      fill-opacity='var(--cv-tint-opacity)'
       shape-rendering='crispEdges'
     />
     <g fill='none' stroke='var(--cv-gold)' stroke-width='2.5' shape-rendering='crispEdges'>
@@ -233,25 +344,21 @@ const ky = BY + 6 * SQ;
   </g>
 
   <g class='cv-chess-knight' style={`--hop-x: ${SQ}px; --hop-y: ${-2 * SQ}px`}>
-    <path
-      d={`M ${kx + 16} ${ky + 44} L ${kx + 22} ${ky + 30} L ${kx + 12} ${ky + 26} L ${kx + 12} ${ky + 20} L ${kx + 24} ${ky + 12} L ${kx + 28} ${ky + 8} L ${kx + 32} ${ky + 12} L ${kx + 42} ${ky + 16} L ${kx + 44} ${ky + 34} L ${kx + 40} ${ky + 44} Z`}
-      fill='var(--cv-ink)'
-    />
-    <rect
-      x={kx + 14}
-      y={ky + 46}
-      width='32'
-      height='5'
-      fill='var(--cv-ink)'
-      shape-rendering='crispEdges'
-    />
-    <rect
-      x={kx + 21}
-      y={ky + 18}
-      width='4'
-      height='4'
-      fill='var(--cv-gold)'
-      shape-rendering='crispEdges'
-    />
+    <g transform={`translate(${kx}, ${ky})`}>
+      <path
+        d='M 18 49 C 19 39, 25 32, 26 26 C 22 27, 17 29, 13 28 C 11 26, 11 23, 14 20 L 23 13 C 25 11, 27 10, 29 10 L 32 5 L 35 11 C 43 13, 49 22, 48 34 C 48 40, 46 45, 45 49 Z'
+        fill='var(--cv-ink)'
+      />
+      <path
+        d='M 37 16 C 42 21, 44 28, 43 38'
+        fill='none'
+        stroke='var(--cv-bg)'
+        stroke-width='2'
+        stroke-linecap='round'
+      />
+      <rect x='16' y='50' width='32' height='3' fill='var(--cv-ink)' shape-rendering='crispEdges' />
+      <rect x='13' y='54' width='38' height='4' fill='var(--cv-ink)' shape-rendering='crispEdges' />
+      <rect x='23' y='16' width='3.5' height='3.5' fill='var(--cv-gold)' shape-rendering='crispEdges' />
+    </g>
   </g>
 </CoverFrame>

@@ -44,6 +44,30 @@ import { featuredProjects as projects, projects as allProjects } from "../data/p
   </div>
 </section>
 
+<script>
+  import { mountCardSpotlights } from "../lib/card-spotlight";
+
+  let cleanup: (() => void) | null = null;
+  let lastBody: HTMLElement | null = null;
+
+  function initSelectedWorks() {
+    if (document.body === lastBody) return;
+    lastBody = document.body;
+    cleanup?.();
+    cleanup = mountCardSpotlights(".selected-works .projects-grid");
+  }
+
+  document.addEventListener("astro:before-swap", () => {
+    cleanup?.();
+    cleanup = null;
+    lastBody = null;
+  });
+  document.addEventListener("astro:page-load", initSelectedWorks);
+  if (document.readyState !== "loading") {
+    initSelectedWorks();
+  }
+</script>
+
 <style>
   .selected-works {
     padding: clamp(4rem, 7vw, 6.5rem) 0;
@@ -155,10 +179,12 @@ import { featuredProjects as projects, projects as allProjects } from "../data/p
       transform var(--duration-fast) var(--ease-out-expo);
   }
 
-  .project-card:hover .project-image-container,
+  .project-card:hover .project-image-container {
+    border-color: color-mix(in srgb, var(--color-accent) 32%, var(--color-border));
+  }
+
   .project-card:focus-visible .project-image-container {
     border-color: var(--color-accent);
-    transform: translateY(-3px);
   }
 
   /* Pressed: the plate settles back down under the pointer */

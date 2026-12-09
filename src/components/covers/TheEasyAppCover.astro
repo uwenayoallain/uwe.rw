@@ -6,62 +6,311 @@ interface Props {
 }
 const { class: className } = Astro.props;
 
-const clipId = `easy-rows-${crypto.randomUUID().slice(0, 8)}`;
+const uid = `easy-${crypto.randomUUID().slice(0, 8)}`;
 
-const GX = 504;
-const GY = 136;
-const GUTTER = 156;
-const COL = 160;
+const bayer4: number[][] = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+
+const ditherDots: [number, number][] = [];
+for (let r = 0; r < 4; r++) {
+  for (let c = 0; c < 4; c++) {
+    if (bayer4[r][c] < 7) {
+      ditherDots.push([c * 4, r * 4]);
+    }
+  }
+}
+
+const GX = 488;
+const GY = 186;
+const GUTTER = 152;
+const COL = 168;
 const COLS = 3;
 const HEAD = 44;
-const ROW = 48;
-const ROWS = 10;
+const ROW = 45;
+const ROWS = 8;
 const W = GUTTER + COL * COLS;
 const H = HEAD + ROW * ROWS;
 
-const columns = ["REGION", "AMOUNT", "STATUS"];
+const columns = ["REGION", "METRIC", "STATUS"];
 const firstRow = 10_000_000 - ROWS + 1;
 const rowNumbers = Array.from({ length: ROWS * 2 }, (_, i) =>
   (firstRow + (i % ROWS)).toLocaleString("en-US"),
 );
 
-const bars = [0.34, 0.56, 0.42, 0.78, 0.62, 1.0, 0.74, 0.48, 0.3];
+const statusColors = ["var(--cv-gold)", "var(--cv-navy)", "var(--cv-blush)"];
+const bars = [0.28, 0.44, 0.36, 0.62, 0.54, 0.78, 1.0, 0.72, 0.58, 0.38, 0.26];
+
+const workers = [
+  { label: "CSV", y: 356, color: "var(--cv-navy)" },
+  { label: "TABLE", y: 398, color: "var(--cv-gold)" },
+  { label: "SEARCH", y: 440, color: "var(--cv-navy)" },
+];
 ---
 
 <CoverFrame
-  label='TheEasyApp: ten million rows in a virtualized grid aperture'
+  label='TheEasyApp: ten million rows streaming through a virtualized grid aperture'
   index='01'
   name='TheEasyApp'
   accent='gold'
-  figure='10M'
-  caption='ROWS · ONE GRID'
+  tag='DUCKDB · VIRTUAL GRID'
   class={className}>
+  <defs>
+    <pattern id={`${uid}-dither`} width='16' height='16' patternUnits='userSpaceOnUse'>
+      {ditherDots.map(([x, y]) => (
+        <rect x={x} y={y} width='2' height='2' fill='var(--cv-navy)' opacity='var(--cv-dither-opacity)' shape-rendering='crispEdges' />
+      ))}
+    </pattern>
+    <clipPath id={`${uid}-rows-clip`}>
+      <rect x={GX + 1} y={GY + HEAD + 1} width={W - 2} height={ROW * ROWS - 2} />
+    </clipPath>
+  </defs>
+
   <g>
-    {bars.map((v, i) => {
-      const bh = Math.round(v * 104);
-      return (
+    <text
+      x='98'
+      y='252'
+      font-size='172'
+      font-weight='400'
+      letter-spacing='-2'
+      fill={`url(#${uid}-dither)`}
+      aria-hidden='true'
+      style='font-family: var(--font-family-display)'>
+      10M
+    </text>
+    <text
+      x='94'
+      y='248'
+      font-size='172'
+      font-weight='400'
+      letter-spacing='-2'
+      fill='var(--cv-ink)'
+      style='font-family: var(--font-family-display)'>
+      10M
+    </text>
+    <text
+      x='96'
+      y='294'
+      font-size='17'
+      font-weight='400'
+      letter-spacing='2.5'
+      fill='var(--cv-text-muted)'
+      style='font-family: var(--font-mono)'>
+      ROWS · 16.8 MS P95
+    </text>
+    <line
+      x1='96'
+      y1='328'
+      x2='440'
+      y2='328'
+      stroke='var(--cv-hairline)'
+      stroke-width='1'
+      shape-rendering='crispEdges'
+    />
+  </g>
+
+  <g>
+    <path
+      d='M 212 371 H 294 V 455 H 212 M 212 413 H 330'
+      fill='none'
+      stroke='var(--cv-stroke)'
+      stroke-width='1.5'
+      shape-rendering='crispEdges'
+    />
+    {workers.map((w, i) => (
+      <g>
         <rect
-          class='cv-easy-bar'
-          style={`--b: ${i}`}
-          x={96 + i * 36}
-          y={576 - bh}
-          width='12'
-          height={bh}
-          fill={i === 5 ? "var(--cv-gold)" : "var(--cv-navy)"}
-          opacity={i === 5 ? 1 : 0.68}
+          x='96'
+          y={w.y}
+          width='116'
+          height='30'
+          fill='var(--cv-panel)'
+          stroke='var(--cv-stroke)'
+          stroke-width='1'
           shape-rendering='crispEdges'
         />
+        <rect x='96' y={w.y} width='4' height='30' fill={w.color} shape-rendering='crispEdges' />
+        <text
+          x='112'
+          y={w.y + 20}
+          font-size='14'
+          letter-spacing='2'
+          fill='var(--cv-ink)'
+          style='font-family: var(--font-mono)'>
+          {w.label}
+        </text>
+        <rect
+          class='cv-easy-worker-pulse'
+          style={`--w: ${i}`}
+          x='220'
+          y={w.y + 12}
+          width='10'
+          height='6'
+          fill={w.color}
+          shape-rendering='crispEdges'
+        />
+      </g>
+    ))}
+
+    <rect
+      x='330'
+      y='378'
+      width='110'
+      height='70'
+      fill='var(--cv-panel-alt)'
+      stroke='var(--cv-stroke)'
+      stroke-width='1'
+      shape-rendering='crispEdges'
+    />
+    <rect x='330' y='378' width='110' height='4' fill='var(--cv-gold)' shape-rendering='crispEdges' />
+    <text
+      x='385'
+      y='410'
+      font-size='13'
+      letter-spacing='2'
+      text-anchor='middle'
+      fill='var(--cv-ink)'
+      style='font-family: var(--font-mono)'>
+      MAIN
+    </text>
+    <text
+      x='385'
+      y='430'
+      font-size='13'
+      letter-spacing='2'
+      text-anchor='middle'
+      fill='var(--cv-text-muted)'
+      style='font-family: var(--font-mono)'>
+      THREAD
+    </text>
+  </g>
+
+  <g>
+    <text
+      x='96'
+      y='526'
+      font-size='13'
+      letter-spacing='2'
+      fill='var(--cv-text-muted)'
+      style='font-family: var(--font-mono)'>
+      84 VIRTUAL CELLS · 3 WORKERS
+    </text>
+    {bars.map((v, i) => {
+      const bh = Math.round(v * 92);
+      const bx = 96 + i * 32;
+      const by = 648 - bh;
+      const isPeak = i === 6;
+      return (
+        <g class='cv-easy-bar' style={`--b: ${i}`}>
+          <rect
+            x={bx}
+            y={by}
+            width='16'
+            height={bh}
+            fill={isPeak ? "var(--cv-gold)" : "var(--cv-navy)"}
+            opacity={isPeak ? 1 : 0.72}
+            shape-rendering='crispEdges'
+          />
+          <rect
+            x={bx}
+            y={by}
+            width='16'
+            height='3'
+            fill='var(--cv-ink)'
+            opacity={isPeak ? 0.45 : 0.25}
+            shape-rendering='crispEdges'
+          />
+        </g>
       );
     })}
     <line
       x1='96'
-      y1='576'
-      x2='424'
-      y2='576'
-      stroke='var(--cv-muted)'
+      y1='648'
+      x2='440'
+      y2='648'
+      stroke='var(--cv-stroke)'
       stroke-width='1'
       shape-rendering='crispEdges'
     />
+  </g>
+
+  <g>
+    <text
+      x={GX}
+      y='112'
+      font-size='13'
+      letter-spacing='2'
+      fill='var(--cv-text-muted)'
+      style='font-family: var(--font-mono); font-variant-numeric: tabular-nums'>
+      00,000,001
+    </text>
+    {[0, 1, 2, 3].map((s) => {
+      const inset = (3 - s) * 22;
+      const sy = 122 + s * 14;
+      const sw = W - inset * 2;
+      return (
+        <g opacity={0.38 + s * 0.16}>
+          <rect
+            x={GX + inset}
+            y={sy}
+            width={sw}
+            height='9'
+            fill='var(--cv-panel-alt)'
+            stroke='var(--cv-muted)'
+            stroke-width='1'
+            shape-rendering='crispEdges'
+          />
+          <rect
+            x={GX + inset}
+            y={sy}
+            width={sw}
+            height='9'
+            fill={`url(#${uid}-dither)`}
+            shape-rendering='crispEdges'
+          />
+        </g>
+      );
+    })}
+
+    {[0, 1, 2, 3].map((s) => {
+      const inset = s * 22;
+      const sy = 600 + s * 14;
+      const sw = W - inset * 2;
+      return (
+        <g opacity={0.86 - s * 0.16}>
+          <rect
+            x={GX + inset}
+            y={sy}
+            width={sw}
+            height='9'
+            fill='var(--cv-panel-alt)'
+            stroke='var(--cv-muted)'
+            stroke-width='1'
+            shape-rendering='crispEdges'
+          />
+          <rect
+            x={GX + inset}
+            y={sy}
+            width={sw}
+            height='9'
+            fill={`url(#${uid}-dither)`}
+            shape-rendering='crispEdges'
+          />
+        </g>
+      );
+    })}
+    <text
+      x={GX}
+      y='672'
+      font-size='13'
+      letter-spacing='2'
+      fill='var(--cv-text-muted)'
+      style='font-family: var(--font-mono); font-variant-numeric: tabular-nums'>
+      10,000,000
+    </text>
   </g>
 
   <rect
@@ -70,60 +319,74 @@ const bars = [0.34, 0.56, 0.42, 0.78, 0.62, 1.0, 0.74, 0.48, 0.3];
     width={W}
     height={H}
     fill='var(--cv-panel)'
-    stroke='var(--cv-muted)'
-    stroke-width='1'
+    stroke='var(--cv-stroke)'
+    stroke-width='1.5'
     shape-rendering='crispEdges'
   />
 
-  <clipPath id={clipId}>
-    <rect x={GX + 1} y={GY + HEAD + 1} width={W - 2} height={ROW * ROWS - 2} />
-  </clipPath>
-
-  <g clip-path={`url(#${clipId})`}>
-    <g class='cv-easy-rows' style={`--easy-shift: ${-ROW * 5}px; --easy-wrap: ${-ROW * ROWS}px`}>
-      {rowNumbers.map((n, r) => (
-        <g>
-          <text
-            x={GX + GUTTER - 20}
-            y={GY + HEAD + r * ROW + 30}
-            font-size='18'
-            text-anchor='end'
-            fill={n === "10,000,000" ? "var(--cv-ink)" : "var(--cv-text-muted)"}
-            style='font-family: var(--font-mono); font-variant-numeric: tabular-nums'>
-            {n}
-          </text>
-          {[0, 1, 2].map((c) => (
+  <g clip-path={`url(#${uid}-rows-clip)`}>
+    <g class='cv-easy-rows' style={`--easy-shift: ${-ROW * 4}px; --easy-wrap: ${-ROW * ROWS}px`}>
+      {rowNumbers.map((n, r) => {
+        const ry = GY + HEAD + r * ROW;
+        const barW0 = 56 + ((r * 11) % 4) * 18;
+        const barW1 = 42 + ((r * 17) % 5) * 16;
+        const statusInk = statusColors[r % statusColors.length];
+        return (
+          <g>
+            <text
+              x={GX + GUTTER - 20}
+              y={ry + 28}
+              font-size='16'
+              text-anchor='end'
+              fill={n === "10,000,000" ? "var(--cv-ink)" : "var(--cv-text-muted)"}
+              style='font-family: var(--font-mono); font-variant-numeric: tabular-nums'>
+              {n}
+            </text>
             <rect
-              x={GX + GUTTER + c * COL + 20}
-              y={GY + HEAD + r * ROW + 22}
-              width={44 + ((r * 7 + c * 13) % 5) * 14}
-              height='4'
+              x={GX + GUTTER + 20}
+              y={ry + 20}
+              width={barW0}
+              height='5'
+              fill='var(--cv-stroke)'
+              shape-rendering='crispEdges'
+            />
+            <rect
+              x={GX + GUTTER + COL + 20}
+              y={ry + 20}
+              width={barW1}
+              height='5'
+              fill='var(--cv-navy)'
+              opacity='0.78'
+              shape-rendering='crispEdges'
+            />
+            <rect
+              x={GX + GUTTER + 2 * COL + 20}
+              y={ry + 18}
+              width='9'
+              height='9'
+              fill={statusInk}
+              shape-rendering='crispEdges'
+            />
+            <rect
+              x={GX + GUTTER + 2 * COL + 38}
+              y={ry + 20}
+              width={48 + ((r * 7) % 3) * 18}
+              height='5'
               fill='var(--cv-muted)'
               shape-rendering='crispEdges'
             />
-          ))}
-          {r % 5 === 2 && (
-            <rect
-              x={GX + GUTTER + 2 * COL + 128}
-              y={GY + HEAD + r * ROW + 20}
-              width='8'
-              height='8'
-              fill='var(--cv-gold)'
+            <line
+              x1={GX + 1}
+              y1={ry + ROW}
+              x2={GX + W - 1}
+              y2={ry + ROW}
+              stroke='var(--cv-hairline)'
+              stroke-width='1'
               shape-rendering='crispEdges'
             />
-          )}
-          <line
-            x1={GX + 1}
-            y1={GY + HEAD + (r + 1) * ROW}
-            x2={GX + W - 1}
-            y2={GY + HEAD + (r + 1) * ROW}
-            stroke='var(--cv-muted)'
-            stroke-width='1'
-            opacity='0.65'
-            shape-rendering='crispEdges'
-          />
-        </g>
-      ))}
+          </g>
+        );
+      })}
     </g>
 
     <g class='cv-easy-cursor' style={`--cursor-y: ${ROW * 3}px`}>
@@ -133,7 +396,7 @@ const bars = [0.34, 0.56, 0.42, 0.78, 0.62, 1.0, 0.74, 0.48, 0.3];
         width={W - 2}
         height={ROW - 2}
         fill='var(--cv-gold)'
-        fill-opacity='0.08'
+        fill-opacity='var(--cv-tint-opacity)'
         stroke='var(--cv-gold)'
         stroke-width='1.5'
         shape-rendering='crispEdges'
@@ -141,7 +404,7 @@ const bars = [0.34, 0.56, 0.42, 0.78, 0.62, 1.0, 0.74, 0.48, 0.3];
       <rect
         x={GX + 1}
         y={GY + HEAD + 2 * ROW + 1}
-        width='4'
+        width='5'
         height={ROW - 2}
         fill='var(--cv-gold)'
         shape-rendering='crispEdges'
@@ -155,7 +418,7 @@ const bars = [0.34, 0.56, 0.42, 0.78, 0.62, 1.0, 0.74, 0.48, 0.3];
       y1={GY}
       x2={GX + GUTTER + c * COL}
       y2={GY + H}
-      stroke='var(--cv-muted)'
+      stroke='var(--cv-hairline)'
       stroke-width='1'
       shape-rendering='crispEdges'
     />
@@ -166,7 +429,7 @@ const bars = [0.34, 0.56, 0.42, 0.78, 0.62, 1.0, 0.74, 0.48, 0.3];
     y={GY + 1}
     width={W - 2}
     height={HEAD - 1}
-    fill='var(--cv-bg)'
+    fill='var(--cv-panel-alt)'
     shape-rendering='crispEdges'
   />
   <line
@@ -174,15 +437,15 @@ const bars = [0.34, 0.56, 0.42, 0.78, 0.62, 1.0, 0.74, 0.48, 0.3];
     y1={GY + HEAD}
     x2={GX + W}
     y2={GY + HEAD}
-    stroke='var(--cv-muted)'
+    stroke='var(--cv-stroke)'
     stroke-width='1'
     shape-rendering='crispEdges'
   />
-  <rect x={GX + 20} y={GY + 20} width='4' height='4' fill='var(--cv-gold)' shape-rendering='crispEdges' />
+  <rect x={GX + 18} y={GY + 20} width='4' height='4' fill='var(--cv-gold)' shape-rendering='crispEdges' />
   <text
     x={GX + GUTTER - 20}
-    y={GY + 28}
-    font-size='18'
+    y={GY + 27}
+    font-size='15'
     letter-spacing='2'
     text-anchor='end'
     fill='var(--cv-ink)'
@@ -192,8 +455,8 @@ const bars = [0.34, 0.56, 0.42, 0.78, 0.62, 1.0, 0.74, 0.48, 0.3];
   {columns.map((col, i) => (
     <text
       x={GX + GUTTER + i * COL + 20}
-      y={GY + 28}
-      font-size='18'
+      y={GY + 27}
+      font-size='15'
       letter-spacing='2'
       fill='var(--cv-text-muted)'
       style='font-family: var(--font-mono)'>
@@ -201,41 +464,43 @@ const bars = [0.34, 0.56, 0.42, 0.78, 0.62, 1.0, 0.74, 0.48, 0.3];
     </text>
   ))}
 
-  <line
-    x1={GX + W + 24}
-    y1={GY}
-    x2={GX + W + 24}
-    y2={GY + H}
-    stroke='var(--cv-muted)'
-    stroke-width='1'
-    shape-rendering='crispEdges'
-  />
-  <line
-    x1={GX + W + 20}
-    y1={GY}
-    x2={GX + W + 28}
-    y2={GY}
-    stroke='var(--cv-muted)'
-    stroke-width='1'
-    shape-rendering='crispEdges'
-  />
-  <line
-    x1={GX + W + 20}
-    y1={GY + H}
-    x2={GX + W + 28}
-    y2={GY + H}
-    stroke='var(--cv-muted)'
-    stroke-width='1'
-    shape-rendering='crispEdges'
-  />
-  <rect
-    class='cv-easy-thumb'
-    style='--thumb-travel: -416px'
-    x={GX + W + 21}
-    y={GY + H - 64}
-    width='6'
-    height='56'
-    fill='var(--cv-gold)'
-    shape-rendering='crispEdges'
-  />
+  <g fill='none' stroke='var(--cv-gold)' stroke-width='2' shape-rendering='crispEdges'>
+    <path d={`M ${GX} ${GY + 12} V ${GY} H ${GX + 12}`} />
+    <path d={`M ${GX + W - 12} ${GY} H ${GX + W} V ${GY + 12}`} />
+    <path d={`M ${GX} ${GY + H - 12} V ${GY + H} H ${GX + 12}`} />
+    <path d={`M ${GX + W - 12} ${GY + H} H ${GX + W} V ${GY + H - 12}`} />
+  </g>
+
+  <g>
+    <line
+      x1='1168'
+      y1='122'
+      x2='1168'
+      y2='654'
+      stroke='var(--cv-stroke)'
+      stroke-width='1'
+      shape-rendering='crispEdges'
+    />
+    {[122, 186, 287, 388, 489, 590, 654].map((ty) => (
+      <line
+        x1='1163'
+        y1={ty}
+        x2='1173'
+        y2={ty}
+        stroke='var(--cv-stroke)'
+        stroke-width='1'
+        shape-rendering='crispEdges'
+      />
+    ))}
+    <rect
+      class='cv-easy-thumb'
+      style='--thumb-travel: -430px'
+      x='1164'
+      y='592'
+      width='8'
+      height='54'
+      fill='var(--cv-gold)'
+      shape-rendering='crispEdges'
+    />
+  </g>
 </CoverFrame>

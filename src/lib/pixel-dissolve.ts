@@ -1,23 +1,29 @@
-// Shared pixel-dissolve animation for the preloader exit and page
-// transitions. Blocks appear/clear in ordered-dither (Bayer) sequence with a
-// touch of jitter: the same visual language as the footer's pixel hills.
-//
-// Full-page wipes run in the page colour only by default, so route
-// transitions read as quick, quiet cuts rather than noisy mosaics.
+// Stepped 4x4 Bayer ordered-dither page transitions and preloader reveal.
+// Tiles step through discrete chromatic Bayer densities from the site's five
+// theme inks before settling into (or clearing from) the page ground, keeping
+// the same square pixel grammar as Hero's portrait trail and Footer's horizon.
 
-import { readPixelPalette, rgba, tintFor, tintFromInks, type InkName, type PixelPalette } from "./pixel-palette";
+import { readPixelPalette, rgba, tintFor, tintFromInks, type InkName, type PixelPalette, type RGB } from "./pixel-palette";
 
-const BAYER = [
+const BAYER4 = [
   [0, 8, 2, 10],
   [12, 4, 14, 6],
   [3, 11, 1, 9],
   [15, 7, 13, 5],
 ];
 
-const CELL = 28;
-// Share of the run during which a cell sits tinted before it settles
-const FRONT_LAG = 0.16;
-const TINT_ALPHA = 0.28;
+const BAND = 0.5;
+
+export interface PixelOrigin {
+  x: number;
+  y: number;
+}
+
+export interface PixelTransitionOptions {
+  color?: string;
+  inks?: readonly InkName[] | null;
+  origin?: PixelOrigin | null;
+}
 
 export function getBgColor(): string {
   const c = getComputedStyle(document.documentElement)
@@ -26,86 +32,17 @@ export function getBgColor(): string {
   return c || "#030303";
 }
 
-interface Grid {
-  ctx: CanvasRenderingContext2D;
-  cols: number;
-  rows: number;
-  order: number[];
-  cell: number;
+function isLightTheme(): boolean {
+  const root = document.documentElement;
+  return (
+    root.classList.contains("light") ||
+    (!root.classList.contains("dark") &&
+      window.matchMedia("(prefers-color-scheme: light)").matches)
+  );
 }
 
-function prepareGridFor(
-  canvas: HTMLCanvasElement,
-  w: number,
-  h: number,
-  cell: number,
-): Grid | null {
-  // Flat 28px squares do not benefit from 2x/3x backing stores on mobile.
-  canvas.width = Math.max(1, Math.floor(w));
-  canvas.height = Math.max(1, Math.floor(h));
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-
-  const cols = Math.ceil(w / cell);
-  const rows = Math.ceil(h / cell);
-  const cells = cols * rows;
-
-  const order: number[] = new Array(cells);
-  for (let i = 0; i < cells; i++) order[i] = i;
-  const keys = new Float32Array(cells);
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      keys[y * cols + x] = BAYER[y % 4][x % 4] / 16 + Math.random() * 0.12;
-    }
-  }
-  order.sort((a, b) => keys[a] - keys[b]);
-
-  return { ctx, cols, rows, order, cell };
-}
-
-function prepareGrid(canvas: HTMLCanvasElement): Grid | null {
-  return prepareGridFor(canvas, window.innerWidth, window.innerHeight, CELL);
-}
-
-function animateCells(
-  grid: Grid,
-  duration: number,
-  drawCell: (ctx: CanvasRenderingContext2D, x: number, y: number) => void,
-  tintCell: ((ctx: CanvasRenderingContext2D, x: number, y: number, idx: number) => void) | null,
-): Promise<void> {
-  return new Promise((resolve) => {
-    const { ctx, cols, order, cell } = grid;
-    const total = order.length;
-    let front = 0;
-    let done = 0;
-    const start = performance.now();
-
-    const at = (i: number) => {
-      const idx = order[i];
-      return [(idx % cols) * cell, Math.floor(idx / cols) * cell, idx] as const;
-    };
-
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      const lag = tintCell ? FRONT_LAG : 0;
-      const frontTarget = Math.floor(Math.min(1, t / (1 - lag)) * total);
-      const doneTarget = Math.floor(Math.max(0, (t - lag) / (1 - lag)) * total);
-      while (front < frontTarget) {
-        const [x, y, idx] = at(front++);
-        if (tintCell) tintCell(ctx, x, y, idx);
-      }
-      while (done < doneTarget) {
-        const [x, y] = at(done++);
-        drawCell(ctx, x, y);
-      }
-      if (t < 1) {
-        requestAnimationFrame(tick);
-      } else {
-        resolve();
-      }
-    };
-    requestAnimationFrame(tick);
-  });
+function isCoarsePointer(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 }
 
 function prefersReducedMotion(): boolean {
@@ -115,72 +52,300 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-/** Strike a cell: clear it, then lay a translucent ink over whatever shows. */
-function makeTint(palette: PixelPalette, size: number, inks?: readonly InkName[]) {
-  const pick = inks ? (i: number) => tintFromInks(palette, inks, i) : (i: number) => tintFor(palette, i);
-  return (ctx: CanvasRenderingContext2D, x: number, y: number, idx: number) => {
-    ctx.clearRect(x, y, size + 0.5, size + 0.5);
-    ctx.fillStyle = rgba(pick(idx), TINT_ALPHA);
-    ctx.fillRect(x, y, size + 0.5, size + 0.5);
+const activeRaf = new WeakMap<HTMLCanvasElement, number>();
+
+function cancelAnimation(canvas: HTMLCanvasElement) {
+  const raf = activeRaf.get(canvas);
+  if (raf != null) {
+    cancelAnimationFrame(raf);
+    activeRaf.delete(canvas);
+  }
+}
+
+function normalizeOptions(options?: PixelTransitionOptions | string): {
+  color: string;
+  inks: readonly InkName[] | null;
+  origin: PixelOrigin | null;
+} {
+  if (typeof options === "string") {
+    return { color: options, inks: null, origin: null };
+  }
+  return {
+    color: options?.color ?? getBgColor(),
+    inks: options?.inks ?? null,
+    origin: options?.origin ?? null,
   };
 }
 
-/**
- * Fill the canvas block-by-block until fully covered. No front by default:
- * pass `inks` to strike cells in colour first.
- */
-export function pixelCover(
-  canvas: HTMLCanvasElement,
-  duration = 160,
-  color = getBgColor(),
-  inks: readonly InkName[] | null = null,
-): Promise<void> {
-  if (prefersReducedMotion()) {
-    clearCanvas(canvas);
-    return Promise.resolve();
-  }
-  const grid = prepareGrid(canvas);
-  if (!grid) return Promise.resolve();
-  return animateCells(
-    grid,
-    duration,
-    (ctx, x, y) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(x, y, CELL + 0.5, CELL + 0.5);
-    },
-    inks ? makeTint(readPixelPalette(), CELL, inks) : null,
-  );
+interface Grid {
+  ctx: CanvasRenderingContext2D;
+  w: number;
+  h: number;
+  dpr: number;
+  cols: number;
+  rows: number;
+  tile: number;
+  pitch: number;
+  dot: number;
+  offset: number;
+  delay: Float32Array;
+  tileColors: RGB[];
 }
 
-/**
- * Start fully covered, then clear block-by-block to reveal the page. No
- * front by default: pass `inks` to strike cells in colour first.
- */
-export function pixelUncover(
+function prepareGrid(
   canvas: HTMLCanvasElement,
-  duration = 240,
-  color = getBgColor(),
-  inks: readonly InkName[] | null = null,
+  palette: PixelPalette,
+  inks: readonly InkName[] | null,
+  origin: PixelOrigin | null,
+): Grid | null {
+  const coarse = isCoarsePointer();
+  const dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
+  const w = Math.max(1, window.innerWidth);
+  const h = Math.max(1, window.innerHeight);
+
+  canvas.width = Math.max(1, Math.floor(w * dpr));
+  canvas.height = Math.max(1, Math.floor(h * dpr));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+
+  const tile = coarse ? 24 : 20;
+  const pitch = coarse ? 6 : 5;
+  const dot = coarse ? 4 : 3;
+  const offset = 1;
+
+  const cols = Math.ceil(w / tile);
+  const rows = Math.ceil(h / tile);
+  const cells = cols * rows;
+
+  const delay = new Float32Array(cells);
+  const tileColors = new Array<RGB>(cells);
+
+  let maxDist = 1;
+  let oc = 0;
+  let or = 0;
+  const distFn = (tc: number, tr: number) =>
+    0.88 * Math.max(Math.abs(tc - oc), Math.abs(tr - or)) +
+    0.12 * Math.hypot(tc - oc, tr - or);
+
+  if (origin) {
+    oc = origin.x / tile;
+    or = origin.y / tile;
+    maxDist = Math.max(
+      1,
+      distFn(0, 0),
+      distFn(cols - 1, 0),
+      distFn(0, rows - 1),
+      distFn(cols - 1, rows - 1),
+    );
+  }
+
+  let minDelay = Infinity;
+  let maxDelay = -Infinity;
+
+  for (let tr = 0; tr < rows; tr++) {
+    const rowOff = tr * cols;
+    for (let tc = 0; tc < cols; tc++) {
+      const idx = rowOff + tc;
+      const hash = Math.abs(tc * 31 + tr * 17);
+      tileColors[idx] = inks ? tintFromInks(palette, inks, hash) : tintFor(palette, hash);
+
+      const base = origin
+        ? distFn(tc, tr) / maxDist
+        : (tc / Math.max(1, cols - 1)) * 0.65 + (tr / Math.max(1, rows - 1)) * 0.35;
+
+      const grain =
+        (BAYER4[tr & 3][tc & 3] / 16) * 0.14 +
+        (((tc * 73 + tr * 137) & 31) / 31) * 0.04;
+
+      const raw = base + grain;
+      delay[idx] = raw;
+      if (raw < minDelay) minDelay = raw;
+      if (raw > maxDelay) maxDelay = raw;
+    }
+  }
+
+  const span = Math.max(1e-4, maxDelay - minDelay);
+  for (let i = 0; i < cells; i++) {
+    delay[i] = (delay[i] - minDelay) / span;
+  }
+
+  return { ctx, w, h, dpr, cols, rows, tile, pitch, dot, offset, delay, tileColors };
+}
+
+function buildSprites(
+  grid: Grid,
+  color: string,
+  light: boolean,
+): Map<string, HTMLCanvasElement> {
+  const sprites = new Map<string, HTMLCanvasElement>();
+  const { dpr, tile, pitch, dot, offset, tileColors } = grid;
+  const pxSize = Math.ceil(tile * dpr);
+
+  const thresholds = [4, 8, 12, 10] as const;
+  const alphas = light
+    ? [0.56, 0.74, 0.88, 0.82]
+    : [0.64, 0.80, 0.92, 0.88];
+
+  for (const rgb of tileColors) {
+    const baseKey = `${rgb[0]},${rgb[1]},${rgb[2]}`;
+    if (sprites.has(`${baseKey}|1`)) continue;
+
+    for (let level = 1; level <= 4; level++) {
+      const off = document.createElement("canvas");
+      off.width = pxSize;
+      off.height = pxSize;
+      const sctx = off.getContext("2d");
+      if (!sctx) continue;
+      sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (level === 4) {
+        sctx.fillStyle = color;
+        sctx.fillRect(0, 0, tile, tile);
+      }
+
+      const thresh = thresholds[level - 1];
+      sctx.fillStyle = rgba(rgb, alphas[level - 1]);
+      for (let r = 0; r < 4; r++) {
+        const bRow = BAYER4[r];
+        for (let c = 0; c < 4; c++) {
+          if (bRow[c] < thresh) {
+            sctx.fillRect(offset + c * pitch, offset + r * pitch, dot, dot);
+          }
+        }
+      }
+
+      sprites.set(`${baseKey}|${level}`, off);
+    }
+  }
+
+  return sprites;
+}
+
+function runWave(
+  canvas: HTMLCanvasElement,
+  mode: "cover" | "uncover",
+  duration: number,
+  options?: PixelTransitionOptions | string,
 ): Promise<void> {
+  cancelAnimation(canvas);
+
   if (prefersReducedMotion()) {
     clearCanvas(canvas);
     return Promise.resolve();
   }
-  const grid = prepareGrid(canvas);
+
+  const { color, inks, origin } = normalizeOptions(options);
+  const palette = readPixelPalette();
+  const light = isLightTheme();
+  const grid = prepareGrid(canvas, palette, inks, origin);
   if (!grid) return Promise.resolve();
-  grid.ctx.fillStyle = color;
-  grid.ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
-  return animateCells(
-    grid,
-    duration,
-    (ctx, x, y) => {
-      ctx.clearRect(x, y, CELL + 0.5, CELL + 0.5);
-    },
-    inks ? makeTint(readPixelPalette(), CELL, inks) : null,
-  );
+
+  const { ctx, w, h, cols, tile, delay, tileColors } = grid;
+  const total = delay.length;
+  const sprites = buildSprites(grid, color, light);
+  const prevState = new Uint8Array(total);
+
+  if (mode === "uncover") {
+    // Synchronously cover before scheduling frames so callers hiding an
+    // underlying curtain right after calling pixelUncover never flash.
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, w, h);
+    prevState.fill(5);
+  }
+
+  return new Promise((resolve) => {
+    const start = performance.now();
+
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / Math.max(1, duration));
+      const head = t * (1 + BAND);
+
+      for (let i = 0; i < total; i++) {
+        const local = Math.max(0, Math.min(1, (head - delay[i]) / BAND));
+        const next =
+          mode === "cover"
+            ? Math.min(5, Math.floor(local * 5.999))
+            : Math.max(0, 5 - Math.floor(local * 5.999));
+
+        if (next === prevState[i]) continue;
+        prevState[i] = next;
+
+        const x = (i % cols) * tile;
+        const y = Math.floor(i / cols) * tile;
+
+        if (next === 0) {
+          ctx.clearRect(x, y, tile, tile);
+        } else if (next === 5) {
+          ctx.fillStyle = color;
+          ctx.fillRect(x, y, tile, tile);
+        } else {
+          if (next < 4) ctx.clearRect(x, y, tile, tile);
+          const rgb = tileColors[i];
+          const sprite = sprites.get(`${rgb[0]},${rgb[1]},${rgb[2]}|${next}`);
+          if (sprite) ctx.drawImage(sprite, x, y, tile, tile);
+        }
+      }
+
+      if (t < 1) {
+        activeRaf.set(canvas, requestAnimationFrame(tick));
+      } else {
+        activeRaf.delete(canvas);
+        if (mode === "cover") {
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, w, h);
+        } else {
+          ctx.clearRect(0, 0, w, h);
+        }
+        resolve();
+      }
+    };
+
+    activeRaf.set(canvas, requestAnimationFrame(tick));
+  });
+}
+
+export function paintSolid(canvas: HTMLCanvasElement, color = getBgColor()): void {
+  cancelAnimation(canvas);
+  if (prefersReducedMotion()) {
+    clearCanvas(canvas);
+    return;
+  }
+  const coarse = isCoarsePointer();
+  const dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
+  const w = Math.max(1, window.innerWidth);
+  const h = Math.max(1, window.innerHeight);
+  canvas.width = Math.max(1, Math.floor(w * dpr));
+  canvas.height = Math.max(1, Math.floor(h * dpr));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, w, h);
+}
+
+export function pixelCover(
+  canvas: HTMLCanvasElement,
+  duration = 210,
+  options?: PixelTransitionOptions | string,
+): Promise<void> {
+  return runWave(canvas, "cover", duration, options);
+}
+
+export function pixelUncover(
+  canvas: HTMLCanvasElement,
+  duration = 580,
+  options?: PixelTransitionOptions | string,
+): Promise<void> {
+  return runWave(canvas, "uncover", duration, options);
 }
 
 export function clearCanvas(canvas: HTMLCanvasElement) {
+  cancelAnimation(canvas);
   const ctx = canvas.getContext("2d");
-  if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (ctx) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
 }

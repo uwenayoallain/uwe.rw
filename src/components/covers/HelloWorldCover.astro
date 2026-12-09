@@ -6,157 +6,374 @@ interface Props {
 }
 const { class: className } = Astro.props;
 
-const TX = 504;
-const TY = 136;
-const TW = 636;
-const TH = 524;
-const HEAD = 44;
+const uid = `log-${crypto.randomUUID().slice(0, 8)}`;
 
-const rows: [string, string][] = [
-  ["STARTED", "30 OCT 2025"],
-  ["STACK", "ASTRO 7 · TAILWIND 4"],
-  ["HERO", "8X8 BAYER PORTRAIT"],
-  ["ABOUT", "CONWAY · UWE.SH"],
-  ["FOOTER", "5-WAVE DOT MATRIX"],
-  ["AI RULE", "CODE, NEVER CLAIMS"],
+const bayer4: number[][] = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
 ];
 
-const glider: [number, number][] = [
-  [1, 0],
+const ditherDots: [number, number][] = [];
+for (let r = 0; r < 4; r++) {
+  for (let c = 0; c < 4; c++) {
+    if (bayer4[r][c] < 7) {
+      ditherDots.push([c * 4, r * 4]);
+    }
+  }
+}
+
+const LX = 626;
+const LY = 198;
+const CELL = 42;
+const COLS = 12;
+const ROWS = 6;
+
+const gliderLive: [number, number][] = [
   [2, 1],
-  [0, 2],
-  [1, 2],
-  [2, 2],
+  [3, 2],
+  [1, 3],
+  [2, 3],
+  [3, 3],
 ];
+
+const beaconLive: [number, number][] = [
+  [7, 1],
+  [8, 1],
+  [7, 2],
+  [10, 3],
+  [9, 4],
+  [10, 4],
+];
+
+const trailCells: { c: number; r: number; level: number }[] = [
+  { c: 1, r: 1, level: 8 },
+  { c: 1, r: 2, level: 10 },
+  { c: 0, r: 2, level: 5 },
+  { c: 8, r: 2, level: 6 },
+  { c: 9, r: 3, level: 6 },
+];
+
+const waveCols = 38;
+const waveRows = 10;
+const waveDots: { x: number; y: number; color: string; opacity: number }[] = [];
+
+for (let col = 0; col < waveCols; col++) {
+  const t = col / (waveCols - 1);
+  const hBack = Math.round(4 + 3.2 * Math.sin(t * Math.PI * 2.4 + 0.4));
+  const hMid = Math.round(3 + 2.6 * Math.sin(t * Math.PI * 3.1 + 1.8));
+  const hFront = Math.round(2 + 2.2 * Math.sin(t * Math.PI * 4.2 + 0.9));
+
+  for (let row = 0; row < waveRows; row++) {
+    const ry = waveRows - 1 - row;
+    let color = "";
+    let opacity = 0;
+    if (ry === hFront || ry === hFront - 1) {
+      color = "var(--cv-gold)";
+      opacity = ry === hFront ? 0.96 : 0.42;
+    } else if (ry <= hMid && ry >= hMid - 1) {
+      color = "var(--cv-blush)";
+      opacity = 0.65;
+    } else if (ry <= hBack) {
+      color = "var(--cv-navy)";
+      opacity = ry === hBack ? 0.72 : 0.28;
+    }
+    if (color) {
+      waveDots.push({
+        x: 626 + col * 14,
+        y: 492 + row * 14,
+        color,
+        opacity,
+      });
+    }
+  }
+}
 ---
 
 <CoverFrame
-  label='Hello World: editorial build log folio for uwe.rw with Conway glider'
+  label='Hello World: build log artwork uniting Conway Game of Life, ordered-dither wave craft, and uwe.sh'
   index='LOG'
   name='Hello World'
   accent='gold'
-  figure='LOG'
-  caption='UWE.SH · BUILD'
+  tag='UWE.RW · BUILD LOG'
   class={className}>
+  <defs>
+    <pattern id={`${uid}-dither`} width='16' height='16' patternUnits='userSpaceOnUse'>
+      {ditherDots.map(([x, y]) => (
+        <rect x={x} y={y} width='2' height='2' fill='var(--cv-navy)' opacity='var(--cv-dither-opacity)' shape-rendering='crispEdges' />
+      ))}
+    </pattern>
+  </defs>
+
   <g>
-    {Array.from({ length: 3 }, (_, r) =>
-      Array.from({ length: 3 }, (_, c) => {
-        const alive = glider.some(([gx, gy]) => gx === c && gy === r);
-        return (
-          <rect
-            class={alive ? "cv-conway-cell" : undefined}
-            style={alive ? `--c: ${c + r}` : undefined}
-            x={96 + c * 28}
-            y={464 + r * 28}
-            width='22'
-            height='22'
-            fill={alive ? "var(--cv-gold)" : "none"}
-            stroke={alive ? "var(--cv-gold)" : "var(--cv-muted)"}
-            stroke-width='1'
-            shape-rendering='crispEdges'
-          />
-        );
-      }),
-    )}
+    <text
+      x='98'
+      y='252'
+      font-size='172'
+      font-weight='400'
+      letter-spacing='-2'
+      fill={`url(#${uid}-dither)`}
+      aria-hidden='true'
+      style='font-family: var(--font-family-display)'>
+      LOG
+    </text>
+    <text
+      x='94'
+      y='248'
+      font-size='172'
+      font-weight='400'
+      letter-spacing='-2'
+      fill='var(--cv-ink)'
+      style='font-family: var(--font-family-display)'>
+      LOG
+    </text>
+    <text
+      x='96'
+      y='294'
+      font-size='17'
+      font-weight='400'
+      letter-spacing='2.5'
+      fill='var(--cv-text-muted)'
+      style='font-family: var(--font-mono)'>
+      30 OCT 2025 · ASTRO 7
+    </text>
+    <line
+      x1='96'
+      y1='328'
+      x2='548'
+      y2='328'
+      stroke='var(--cv-hairline)'
+      stroke-width='1'
+      shape-rendering='crispEdges'
+    />
   </g>
 
-  <rect
-    x={TX}
-    y={TY}
-    width={TW}
-    height={TH}
-    fill='var(--cv-panel)'
-    stroke='var(--cv-muted)'
-    stroke-width='1'
-    shape-rendering='crispEdges'
-  />
-  <line
-    x1={TX}
-    y1={TY + HEAD}
-    x2={TX + TW}
-    y2={TY + HEAD}
-    stroke='var(--cv-muted)'
-    stroke-width='1'
-    shape-rendering='crispEdges'
-  />
-  <rect x={TX + 24} y={TY + 20} width='4' height='4' fill='var(--cv-gold)' shape-rendering='crispEdges' />
-  <text
-    x={TX + 40}
-    y={TY + 28}
-    font-size='18'
-    letter-spacing='2'
-    fill='var(--cv-ink)'
-    style='font-family: var(--font-mono)'>
-    ~/uwe.rw · ASTRO 7
-  </text>
-  <text
-    x={TX + TW - 24}
-    y={TY + 28}
-    font-size='18'
-    letter-spacing='2'
-    text-anchor='end'
-    fill='var(--cv-text-muted)'
-    style='font-family: var(--font-mono)'>
-    BUILD LOG
-  </text>
+  <g>
+    <rect
+      x='96'
+      y='360'
+      width='452'
+      height='294'
+      fill='var(--cv-panel)'
+      stroke='var(--cv-stroke)'
+      stroke-width='1.5'
+      shape-rendering='crispEdges'
+    />
+    <line
+      x1='96'
+      y1='404'
+      x2='548'
+      y2='404'
+      stroke='var(--cv-hairline)'
+      stroke-width='1'
+      shape-rendering='crispEdges'
+    />
+    <rect x='116' y='380' width='4' height='4' fill='var(--cv-gold)' shape-rendering='crispEdges' />
+    <text
+      x='132'
+      y='388'
+      font-size='16'
+      letter-spacing='2'
+      fill='var(--cv-ink)'
+      style='font-family: var(--font-mono)'>
+      uwe.sh
+    </text>
+    <text
+      x='528'
+      y='388'
+      font-size='15'
+      letter-spacing='1.5'
+      text-anchor='end'
+      fill='var(--cv-text-muted)'
+      style='font-family: var(--font-mono)'>
+      ~/uwe.rw
+    </text>
 
-  <rect
-    class='cv-log-scan'
-    style='--scan-travel: 280px'
-    x={TX + 16}
-    y={TY + 66}
-    width={TW - 32}
-    height='46'
-    fill='var(--cv-gold)'
-    fill-opacity='0.08'
-    stroke='var(--cv-gold)'
-    stroke-width='1'
-    opacity='0'
-    shape-rendering='crispEdges'
-  />
+    <text
+      x='124'
+      y='454'
+      font-size='20'
+      letter-spacing='1'
+      fill='var(--cv-text-muted)'
+      style='font-family: var(--font-mono)'>
+      $ cat stack.txt
+    </text>
+    <text
+      x='124'
+      y='498'
+      font-size='21'
+      letter-spacing='1'
+      fill='var(--cv-ink)'
+      style='font-family: var(--font-mono)'>
+      astro 7 · tailwind 4
+    </text>
+    <text
+      x='124'
+      y='536'
+      font-size='21'
+      letter-spacing='1'
+      fill='var(--cv-ink)'
+      style='font-family: var(--font-mono)'>
+      gsap · lenis · playwright
+    </text>
+    <text
+      x='124'
+      y='602'
+      font-size='21'
+      font-weight='700'
+      letter-spacing='1'
+      fill='var(--cv-gold)'
+      style='font-family: var(--font-mono)'>
+      ~/uwe.rw &gt;
+    </text>
+    <rect
+      class='cv-anim-blink'
+      x='266'
+      y='583'
+      width='12'
+      height='22'
+      fill='var(--cv-gold)'
+      shape-rendering='crispEdges'
+    />
+  </g>
 
-  {rows.map(([key, value], i) => {
-    const rowY = TY + 98 + i * 56;
-    return (
-      <g>
-        <text
-          x={TX + 28}
-          y={rowY}
-          font-size='20'
-          letter-spacing='2'
-          fill='var(--cv-text-muted)'
-          style='font-family: var(--font-mono)'>
-          {key}
-        </text>
-        <text
-          x={TX + 188}
-          y={rowY}
-          font-size='21'
-          letter-spacing='1'
-          fill='var(--cv-ink)'
-          style='font-family: var(--font-mono)'>
-          {value}
-        </text>
-        <line
-          x1={TX + 24}
-          y1={rowY + 20}
-          x2={TX + TW - 24}
-          y2={rowY + 20}
-          stroke='var(--cv-grid)'
+  <g>
+    <rect
+      x='592'
+      y='124'
+      width='592'
+      height='530'
+      fill='var(--cv-panel)'
+      stroke='var(--cv-stroke)'
+      stroke-width='1.5'
+      shape-rendering='crispEdges'
+    />
+    <line
+      x1='592'
+      y1='168'
+      x2='1184'
+      y2='168'
+      stroke='var(--cv-hairline)'
+      stroke-width='1'
+      shape-rendering='crispEdges'
+    />
+    <rect x='612' y='144' width='4' height='4' fill='var(--cv-navy)' shape-rendering='crispEdges' />
+    <text
+      x='628'
+      y='152'
+      font-size='15'
+      letter-spacing='2'
+      fill='var(--cv-text-muted)'
+      style='font-family: var(--font-mono)'>
+      GAME OF LIFE · SIGNAL HORIZON
+    </text>
+
+    {Array.from({ length: ROWS }, (_, r) =>
+      Array.from({ length: COLS }, (_, c) => (
+        <rect
+          x={LX + c * CELL}
+          y={LY + r * CELL}
+          width={CELL - 6}
+          height={CELL - 6}
+          fill='none'
+          stroke='var(--cv-hairline)'
           stroke-width='1'
           shape-rendering='crispEdges'
         />
-      </g>
-    );
-  })}
+      )),
+    )}
 
-  <rect
-    class='cv-anim-blink'
-    x={TX + 28}
-    y={TY + TH - 52}
-    width='10'
-    height='18'
-    fill='var(--cv-gold)'
-    shape-rendering='crispEdges'
-  />
+    {trailCells.map((cell) => {
+      const cx = LX + cell.c * CELL + 4;
+      const cy = LY + cell.r * CELL + 4;
+      return (
+        <g>
+          {Array.from({ length: 4 }, (_, dr) =>
+            Array.from({ length: 4 }, (_, dc) =>
+              bayer4[dr][dc] < cell.level ? (
+                <rect
+                  x={cx + dc * 7}
+                  y={cy + dr * 7}
+                  width='5'
+                  height='5'
+                  fill='var(--cv-navy)'
+                  opacity='0.7'
+                  shape-rendering='crispEdges'
+                />
+              ) : null,
+            ),
+          )}
+        </g>
+      );
+    })}
+
+    {gliderLive.map(([c, r], i) => {
+      const cx = LX + c * CELL + 4;
+      const cy = LY + r * CELL + 4;
+      return (
+        <g class='cv-conway-cell' style={`--c: ${i}`}>
+          {Array.from({ length: 4 }, (_, dr) =>
+            Array.from({ length: 4 }, (_, dc) =>
+              bayer4[dr][dc] < 14 ? (
+                <rect
+                  x={cx + dc * 7}
+                  y={cy + dr * 7}
+                  width='5'
+                  height='5'
+                  fill='var(--cv-gold)'
+                  shape-rendering='crispEdges'
+                />
+              ) : null,
+            ),
+          )}
+        </g>
+      );
+    })}
+
+    {beaconLive.map(([c, r], i) => {
+      const cx = LX + c * CELL + 4;
+      const cy = LY + r * CELL + 4;
+      return (
+        <g class='cv-conway-cell' style={`--c: ${i + 2}`}>
+          {Array.from({ length: 4 }, (_, dr) =>
+            Array.from({ length: 4 }, (_, dc) =>
+              bayer4[dr][dc] < 13 ? (
+                <rect
+                  x={cx + dc * 7}
+                  y={cy + dr * 7}
+                  width='5'
+                  height='5'
+                  fill={i < 3 ? "var(--cv-ink)" : "var(--cv-navy)"}
+                  shape-rendering='crispEdges'
+                />
+              ) : null,
+            ),
+          )}
+        </g>
+      );
+    })}
+
+    <line
+      x1='616'
+      y1='472'
+      x2='1160'
+      y2='472'
+      stroke='var(--cv-hairline)'
+      stroke-width='1'
+      shape-rendering='crispEdges'
+    />
+
+    {waveDots.map((dot) => (
+      <rect
+        x={dot.x}
+        y={dot.y}
+        width='9'
+        height='9'
+        fill={dot.color}
+        opacity={dot.opacity}
+        shape-rendering='crispEdges'
+      />
+    ))}
+  </g>
 </CoverFrame>

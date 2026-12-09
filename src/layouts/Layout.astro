@@ -149,15 +149,26 @@ const preloadFonts = [interRegular, groteskRegular, isHome ? caveat : interBold]
       aria-hidden='true'
       transition:persist='pixel-transition'></canvas>
     <script>
-      // Pixel-dissolve page transitions: cover the old page in dither blocks
-      // before the router swaps, then dissolve to reveal the new one. The
-      // canvas is transition:persist so the cover survives the DOM swap.
-      // Both wipes are short and in the page colour only: a navigation
-      // should feel like a cut, not a show.
-      import { pixelCover, pixelUncover, clearCanvas } from "../lib/pixel-dissolve";
+      import {
+        paintSolid,
+        pixelUncover,
+        clearCanvas,
+        type PixelOrigin,
+      } from "../lib/pixel-dissolve";
 
+      let pendingSwap = false;
       let covered = false;
       let transitionToken = 0;
+      let activeOrigin: PixelOrigin | null = null;
+      let lastPointer: { x: number; y: number; at: number } | null = null;
+
+      document.addEventListener(
+        "pointerdown",
+        (e: PointerEvent) => {
+          lastPointer = { x: e.clientX, y: e.clientY, at: performance.now() };
+        },
+        { passive: true },
+      );
 
       function skipTransition() {
         return typeof navigator !== "undefined" && navigator.webdriver;
@@ -167,36 +178,43 @@ const preloadFonts = [interRegular, groteskRegular, isHome ? caveat : interBold]
         return typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
       }
 
-      document.addEventListener("astro:before-preparation", (event: any) => {
-        if (skipTransition()) return;
+      function prefersReducedMotion() {
+        return (
+          typeof window !== "undefined" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        );
+      }
+
+      document.addEventListener("astro:before-preparation", () => {
+        if (skipTransition() || prefersReducedMotion()) return;
+        pendingSwap = true;
+        transitionToken++;
+        activeOrigin =
+          lastPointer && performance.now() - lastPointer.at < 900
+            ? { x: lastPointer.x, y: lastPointer.y }
+            : null;
+      });
+
+      document.addEventListener("astro:before-swap", () => {
+        if (!pendingSwap || skipTransition() || prefersReducedMotion()) return;
+        pendingSwap = false;
         const canvas = document.getElementById("pixel-transition") as HTMLCanvasElement;
         if (!canvas) return;
-        const token = ++transitionToken;
-        const originalLoader = event.loader;
-        event.loader = async function (...args: unknown[]) {
-          if (token !== transitionToken) return;
-          covered = true;
-          const coverMs = isCoarsePointer() ? 80 : 140;
-          // Fetch the next page while the cover draws, not after it: the
-          // wipe then costs no time on top of the network
-          await Promise.all([pixelCover(canvas, coverMs), originalLoader.apply(this, args)]);
-          if (token !== transitionToken || event.signal?.aborted) return;
-          if (event.defaultPrevented && token === transitionToken) {
-            covered = false;
-            clearCanvas(canvas);
-          }
-        };
+        covered = true;
+        paintSolid(canvas);
       });
 
       document.addEventListener("astro:page-load", async () => {
         if (!covered) return;
         const token = transitionToken;
+        const origin = activeOrigin;
         covered = false;
         const canvas = document.getElementById("pixel-transition") as HTMLCanvasElement;
         if (!canvas) return;
-        const uncoverMs = isCoarsePointer() ? 140 : 220;
-        await pixelUncover(canvas, uncoverMs);
+        const uncoverMs = isCoarsePointer() ? 400 : 580;
+        await pixelUncover(canvas, uncoverMs, { origin });
         if (token === transitionToken && !covered) {
+          activeOrigin = null;
           clearCanvas(canvas);
         }
       });

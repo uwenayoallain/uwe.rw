@@ -96,7 +96,9 @@
 
       // pixelUncover paints the full cover synchronously, so hiding the
       // preloader right after cannot flash the page underneath
-      const wipe = pixelUncover(canvas, 320);
+      const wipe = pixelUncover(canvas, 620, {
+        origin: { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+      });
       preloader.style.display = "none";
       document.dispatchEvent(new CustomEvent("preloader-complete"));
       await wipe;
